@@ -17,6 +17,13 @@ client: lời hiện dần · <Renderer> dựng hình từ mã đang stream · I
 - Câu hỏi của bé chỉ nằm trong khối dữ liệu JSON của user message, không vào system prompt.
 - Chống lạm dụng: Origin cùng origin, 10 lượt/phút/IP, body ≤ 1 KB, câu hỏi ≤ 200 ký tự.
 
+## Giọng Annie đọc to
+
+- Dùng đúng giọng trình duyệt vi-VN của app (`voice/browserVoice.ts`, một giọng duy nhất); công tắc "Annie đọc to" ở cột trái và thanh trên, nhớ lựa chọn trong localStorage, hiện tên giọng đang dùng.
+- Đọc từng dòng ngay khi dòng đó đủ (không chờ cả câu trả lời). Dòng bước nào đang đọc thì bước đó sáng trên hình (`focus_step`), đọc câu hỏi cuối thì bỏ sáng. Annie đổi sang trạng thái "đang nói" theo lời thật.
+- Bé bấm đáp án: Annie đọc phản hồi. Nút "Nghe Annie đọc lại" / "Dừng đọc" dưới lời giải; hỏi câu mới hoặc bấm Dừng thì ngắt lời.
+- Máy không có giọng tiếng Việt: Annie im lặng nhưng hình vẫn chạy theo nhịp chữ. Chrome chặn đọc khi chưa có tương tác, nên `?q=` tự hỏi sẽ không phát tiếng cho tới khi bấm gì đó.
+
 ## Sáu phép kiểm chứng (Inspector, tính từ dữ liệu thật của lượt hỏi)
 
 | Phép | Đạt khi |

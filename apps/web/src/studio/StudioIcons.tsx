@@ -16,7 +16,9 @@ export type StudioIconName =
   | "panel"
   | "flask"
   | "wifi-off"
-  | "clock";
+  | "clock"
+  | "volume"
+  | "volume-off";
 
 const PATHS: Record<StudioIconName, ReactElement> = {
   send: <path d="M5 12h13M12 5.5 18.5 12 12 18.5" />,
@@ -49,6 +51,8 @@ const PATHS: Record<StudioIconName, ReactElement> = {
       <path d="M12 7v5l3.5 2" />
     </>
   ),
+  volume: <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />,
+  "volume-off": <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM16 9.5l5 5M21 9.5l-5 5" />,
 };
 
 export function SIcon({ name, size = 20, ...rest }: { name: StudioIconName; size?: number } & SVGProps<SVGSVGElement>) {

@@ -6,13 +6,15 @@ import { AnnieAvatar, FocusStepProvider, KIND_TO_COMPONENT, PictureGlyph, edukit
 import { quizReply } from "@/voice/mockScript";
 import { SIcon } from "./StudioIcons";
 import { parseReply, type ParseSummary } from "./analyze";
+import { speakLine, stopSpeaking } from "./speech";
 import type { QuizTap, Turn } from "./useStudio";
 
 const AGE_LABEL = { "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" } as const;
 const STEP_COLORS = 8;
 
-function annieState(turn: Turn, happy: boolean): AnnieState {
+function annieState(turn: Turn, happy: boolean, talking: boolean): AnnieState {
   if (happy) return "happy";
+  if (talking) return "speaking";
   switch (turn.stage) {
     case "thinking":
     case "drawing":
@@ -23,6 +25,12 @@ function annieState(turn: Turn, happy: boolean): AnnieState {
       return "idle";
   }
 }
+
+function reactionText(tap: QuizTap): string {
+  return tap.correct === null ? `Cảm ơn bé đã chọn “${tap.choice}”!` : quizReply(tap.choice, tap.correct);
+}
+
+const STEP_LINE = /^\s*(\d+)[.)]\s+/;
 
 type NodeState = "wait" | "active" | "done" | "skip";
 
@@ -117,13 +125,17 @@ function summarize(r: { root: unknown; rootExpression?: unknown; meta: { incompl
 export interface TurnViewProps {
   turn: Turn;
   selected: boolean;
+  /** Lượt mới nhất: chỉ lượt này tự đọc to khi bật giọng. */
+  latest: boolean;
+  /** Bật giọng Annie đọc to (giọng trình duyệt vi-VN, xem speech.ts). */
+  voice: boolean;
   onInspect: (id: number) => void;
   onQuiz: (id: number, tap: QuizTap) => void;
   onParse: (id: number, summary: ParseSummary | null) => void;
   onMeasure: (id: number, bytes: number) => void;
 }
 
-export const TurnView = memo(function TurnView({ turn, selected, onInspect, onQuiz, onParse, onMeasure }: TurnViewProps) {
+export const TurnView = memo(function TurnView({ turn, selected, latest, voice, onInspect, onQuiz, onParse, onMeasure }: TurnViewProps) {
   const { id, plan, stage } = turn;
   const [focus, setFocus] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -132,6 +144,59 @@ export const TurnView = memo(function TurnView({ turn, selected, onInspect, onQu
   const drawing = stage === "drawing" || stage === "writing" || stage === "thinking";
   const last = turn.quiz[turn.quiz.length - 1];
   const happy = last?.correct === true;
+
+  // Giọng Annie: đọc từng dòng ngay khi dòng đó đủ (không chờ cả câu trả lời), bước nào đang đọc thì sáng bước đó trên hình.
+  const [talking, setTalking] = useState(0);
+  const spoken = useRef(0);
+  const quizSeen = useRef(0);
+  const sawStep = useRef(false);
+
+  const speakText = useCallback((line: string) => {
+    const n = STEP_LINE.exec(line)?.[1];
+    const ok = speakLine(line, {
+      onStart: () => {
+        if (n !== undefined) {
+          sawStep.current = true;
+          setPlaying(false);
+          setFocus(Number(n));
+        } else if (sawStep.current) {
+          setFocus(null); // câu hỏi cuối: bỏ sáng bước
+        }
+      },
+      onEnd: () => setTalking((c) => Math.max(0, c - 1)),
+    });
+    if (ok) setTalking((c) => c + 1);
+  }, []);
+
+  useEffect(() => {
+    if (stage === "error") return;
+    const lines = turn.reply.split("\n").map((l) => l.trim()).filter(Boolean);
+    const finished = stage !== "writing" && stage !== "thinking";
+    const complete = finished || turn.reply.endsWith("\n") ? lines.length : Math.max(0, lines.length - 1);
+    if (!voice || !latest) {
+      spoken.current = complete; // tắt giọng: bỏ qua những dòng đã có, bật lại không đọc dồn
+      return;
+    }
+    while (spoken.current < complete) speakText(lines[spoken.current++]!);
+  }, [voice, latest, stage, turn.reply, speakText]);
+
+  useEffect(() => {
+    if (turn.quiz.length <= quizSeen.current) return;
+    quizSeen.current = turn.quiz.length;
+    const tap = turn.quiz[turn.quiz.length - 1]!;
+    if (voice && latest) {
+      stopSpeaking();
+      speakText(reactionText(tap));
+    }
+  }, [turn.quiz, voice, latest, speakText]);
+
+  const replay = () => {
+    stopSpeaking();
+    sawStep.current = false;
+    setPlaying(false);
+    setFocus(null);
+    for (const line of turn.reply.split("\n").map((l) => l.trim()).filter(Boolean)) speakText(line);
+  };
 
   // Tự chạy từng bước: mỗi 2,2 s sáng bước kế, hết bước thì dừng và tắt focus.
   useEffect(() => {
@@ -190,12 +255,18 @@ export const TurnView = memo(function TurnView({ turn, selected, onInspect, onQu
 
       <div className="st-annie">
         <div className="st-annie-avatar">
-          <AnnieAvatar state={annieState(turn, happy)} size={56} />
+          <AnnieAvatar state={annieState(turn, happy, talking > 0)} size={56} />
         </div>
         <div className="st-annie-card">
           <Pipeline turn={turn} />
 
           {turn.reply ? <ReplyText reply={turn.reply} streaming={stage === "writing"} focus={focus} onFocus={toggleFocus} /> : null}
+          {stage === "done" && turn.reply ? (
+            <button type="button" className="st-link" onClick={talking > 0 ? stopSpeaking : replay} aria-pressed={talking > 0}>
+              <SIcon name={talking > 0 ? "volume-off" : "volume"} size={16} />
+              {talking > 0 ? "Dừng đọc" : "Nghe Annie đọc lại"}
+            </button>
+          ) : null}
           {stage === "thinking" ? (
             <p className="st-thinking" role="status">
               <span className="st-dots" aria-hidden="true">
@@ -264,7 +335,7 @@ export const TurnView = memo(function TurnView({ turn, selected, onInspect, onQu
           {last ? (
             <p className="st-react" data-correct={last.correct === true || undefined} role="status">
               <SIcon name={last.correct === false ? "x" : "check"} size={18} />
-              {last.correct === null ? `Cảm ơn bé đã chọn “${last.choice}”!` : quizReply(last.choice, last.correct)}
+              {reactionText(last)}
             </p>
           ) : null}
 

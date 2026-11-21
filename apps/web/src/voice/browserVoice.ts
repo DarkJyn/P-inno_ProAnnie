@@ -23,9 +23,17 @@ export function pickAnnieBrowserVoice(voices: readonly SpeechSynthesisVoice[]): 
   return [...vi].sort((a, b) => a.name.localeCompare(b.name))[0]!;
 }
 
+/** Mốc bắt đầu/kết thúc một câu (để đồng bộ hình với lời). Không có giọng vi-VN → mô phỏng theo độ dài chữ. */
+export interface SpeakHooks {
+  onStart?: () => void;
+  onEnd?: () => void;
+}
+
 export interface BrowserSpeaker {
-  speak(text: string): void;
+  speak(text: string, hooks?: SpeakHooks): void;
   cancel(): void;
+  /** Tên giọng vi-VN đang dùng (null nếu máy không có). Chờ danh sách giọng nạp xong. */
+  voiceName(): Promise<string | null>;
 }
 
 const VOICE_WAIT_MS = 1500;
@@ -45,6 +53,7 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
   let voice: SpeechSynthesisVoice | null = null;
   let resolved = false;
   const waiters: Array<() => void> = [];
+  let gen = 0; // cancel() tăng gen → câu đang chờ giọng nạp xong bị bỏ, nhưng voiceName() vẫn được trả lời
   const resolve = () => {
     if (resolved) return;
     const list = synth.getVoices();
@@ -62,24 +71,44 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
       waiters.splice(0).forEach((f) => f());
     }, VOICE_WAIT_MS);
   }
-  const say = (text: string) => {
-    if (!voice) return;
+  const say = (text: string, hooks?: SpeakHooks) => {
+    if (!voice) {
+      // Máy không có giọng tiếng Việt: im lặng, nhưng vẫn phát mốc để hình chạy đúng nhịp.
+      if (hooks) {
+        hooks.onStart?.();
+        setTimeout(() => hooks.onEnd?.(), Math.max(600, text.length * 55));
+      }
+      return;
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = 0.95;
     u.pitch = 1.1;
+    if (hooks?.onStart) u.onstart = () => hooks.onStart?.();
+    if (hooks?.onEnd) {
+      u.onend = () => hooks.onEnd?.();
+      u.onerror = () => hooks.onEnd?.();
+    }
     synth.speak(u);
   };
   shared = {
-    speak(text) {
+    speak(text, hooks) {
       if (!text) return;
-      if (resolved) say(text);
-      else waiters.push(() => say(text));
+      if (resolved) return say(text, hooks);
+      const g = gen;
+      waiters.push(() => {
+        if (g === gen) say(text, hooks);
+      });
     },
     cancel() {
-      waiters.length = 0;
+      gen++;
       synth.cancel();
+    },
+    voiceName() {
+      if (resolved) return Promise.resolve(voice?.name ?? null);
+      // tsconfig lib chưa có Promise.withResolvers → dùng dạng executor.
+      return new Promise<string | null>((res) => waiters.push(() => res(voice?.name ?? null)));
     },
   };
   return shared;

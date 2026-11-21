@@ -1595,3 +1595,28 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------ nút chữ nhỏ (nghe đọc lại) */
+.st-link {
+  appearance: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px 0 10px;
+  font-size: 0.875rem;
+  font-weight: var(--ek-font-weight-bold);
+  color: var(--ek-color-primary-strong);
+  background: var(--ek-color-primary-soft);
+  border: 2px solid transparent;
+  border-radius: var(--ek-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--ek-motion-fast) var(--ek-motion-ease-out);
+}
+.st-link:hover {
+  background: #d3e0ff;
+}
+.st-link[aria-pressed="true"] {
+  border-color: var(--ek-color-primary);
+}

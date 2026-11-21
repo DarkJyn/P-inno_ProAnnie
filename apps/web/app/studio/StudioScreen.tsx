@@ -12,12 +12,15 @@ import { AnnieAvatar, EduThemeProvider, PictureGlyph } from "@proannie/edukit";
 import { MAX_QUESTION_CHARS } from "@/studio/events";
 import { Inspector } from "@/studio/Inspector";
 import { SIcon } from "@/studio/StudioIcons";
+import { annieVoiceName, stopSpeaking } from "@/studio/speech";
 import { SUGGESTION_GROUPS } from "@/studio/suggestions";
 import { TurnView } from "@/studio/TurnView";
 import { useStudio } from "@/studio/useStudio";
 import type { ParseSummary } from "@/studio/analyze";
 
 const AGE_LABEL: Record<AgeBand, string> = { "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" };
+
+const VOICE_KEY = "proannie.studio.voice";
 
 const FLOW = [
   { n: 1, title: "Câu hỏi chữ", text: "Bé hoặc phụ huynh gõ câu hỏi." },
@@ -32,6 +35,8 @@ export function StudioScreen() {
   const [age, setAge] = useState<AgeBand>("5-6");
   const [draft, setDraft] = useState("");
   const [mock, setMock] = useState(false);
+  const [voice, setVoice] = useState(true);
+  const [voiceName, setVoiceName] = useState<string | null | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [parses, setParses] = useState<Record<number, ParseSummary | null>>({});
@@ -47,6 +52,7 @@ export function StudioScreen() {
     (question: string) => {
       const id = send(question, age, { mock });
       if (id !== null) {
+        stopSpeaking();
         setSelectedId(null);
         setDraft("");
         stick.current = true;
@@ -54,6 +60,27 @@ export function StudioScreen() {
     },
     [send, age, mock],
   );
+
+  // Giọng Annie: nhớ lựa chọn bật/tắt, hiện tên giọng vi-VN đang dùng, dừng đọc khi rời trang.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(VOICE_KEY) === "off") setVoice(false);
+    } catch {
+      /* localStorage bị chặn → giữ mặc định bật */
+    }
+    void annieVoiceName().then(setVoiceName);
+    return stopSpeaking;
+  }, []);
+
+  const toggleVoice = useCallback((on: boolean) => {
+    setVoice(on);
+    if (!on) stopSpeaking();
+    try {
+      window.localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+    } catch {
+      /* bỏ qua */
+    }
+  }, []);
 
   // QA / chụp màn hình: /studio?mock=1&q=Vì sao trời mưa?
   // setTimeout: StrictMode (dev) mount→unmount→mount sẽ huỷ timer đầu thay vì huỷ stream đã gửi.
@@ -152,6 +179,20 @@ export function StudioScreen() {
                   <small>Chạy không cần mạng hay khóa API</small>
                 </span>
               </label>
+              <label className="st-switch">
+                <input type="checkbox" role="switch" checked={voice} onChange={(e) => toggleVoice(e.target.checked)} />
+                <span className="st-switch-track" aria-hidden="true" />
+                <span>
+                  Annie đọc to
+                  <small>
+                    {voiceName === undefined
+                      ? "Trình duyệt này không hỗ trợ giọng đọc"
+                      : voiceName === null
+                        ? "Máy chưa có giọng tiếng Việt: Annie im lặng, hình vẫn chạy theo nhịp"
+                        : `Giọng: ${voiceName}`}
+                  </small>
+                </span>
+              </label>
               <div className="st-links">
                 <Link href="/talk">Trò chuyện bằng giọng</Link>
                 <Link href="/gallery">Thư viện hình</Link>
@@ -170,6 +211,10 @@ export function StudioScreen() {
                   <i aria-hidden="true" />
                   {source?.label ?? "Sẵn sàng"}
                 </span>
+                <button type="button" className="st-chip-btn" onClick={() => toggleVoice(!voice)} aria-pressed={voice} title={voiceName ? `Giọng: ${voiceName}` : undefined}>
+                  <SIcon name={voice ? "volume" : "volume-off"} size={16} />
+                  {voice ? "Annie đọc to" : "Đã tắt tiếng"}
+                </button>
                 <button type="button" className="st-chip-btn st-insp-toggle" onClick={() => setInspectorOpen(true)}>
                   <SIcon name="panel" size={16} />
                   Inspector
@@ -187,6 +232,8 @@ export function StudioScreen() {
                       key={t.id}
                       turn={t}
                       selected={selected?.id === t.id}
+                      latest={t.id === latest?.id}
+                      voice={voice}
                       onInspect={onInspect}
                       onQuiz={recordQuiz}
                       onParse={onParse}
@@ -219,7 +266,14 @@ export function StudioScreen() {
                   enterKeyHint="send"
                 />
                 {busy ? (
-                  <button type="button" className="st-send st-send--stop" onClick={stop}>
+                  <button
+                    type="button"
+                    className="st-send st-send--stop"
+                    onClick={() => {
+                      stop();
+                      stopSpeaking();
+                    }}
+                  >
                     <SIcon name="stop" size={18} />
                     Dừng
                   </button>
