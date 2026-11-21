@@ -44,4 +44,16 @@ describe("clientIp", () => {
     expect(clientIp(req({ "x-real-ip": "5.6.7.8" }))).toBe("5.6.7.8");
     expect(clientIp(req({}))).toBe("unknown");
   });
+
+  it("TRUSTED_CLIENT_IP_HEADER: uses only that header and ignores spoofable x-forwarded-for", () => {
+    const prev = process.env.TRUSTED_CLIENT_IP_HEADER;
+    process.env.TRUSTED_CLIENT_IP_HEADER = "CF-Connecting-IP";
+    try {
+      expect(clientIp(req({ "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "6.6.6.6" }))).toBe("9.9.9.9");
+      expect(clientIp(req({ "x-forwarded-for": "6.6.6.6", "x-real-ip": "7.7.7.7" }))).toBe("unknown");
+    } finally {
+      if (prev === undefined) delete process.env.TRUSTED_CLIENT_IP_HEADER;
+      else process.env.TRUSTED_CLIENT_IP_HEADER = prev;
+    }
+  });
 });

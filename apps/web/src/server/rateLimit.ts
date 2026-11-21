@@ -82,8 +82,13 @@ export function createRateLimiter(opts: RateLimiterOptions): RateLimiter {
  * Client IP for rate limiting: first hop of `x-forwarded-for`, else `x-real-ip`, else "unknown".
  * These headers are only trustworthy behind a proxy that overwrites them (Vercel, nginx…); when
  * the app is exposed directly a client can spoof them — use the platform's verified IP there.
+ *
+ * `TRUSTED_CLIENT_IP_HEADER` (e.g. `CF-Connecting-IP` behind Cloudflare, which appends to — not
+ * overwrites — `x-forwarded-for`): when set, ONLY that header is used; the others are ignored.
  */
 export function clientIp(req: Request): string {
+  const trusted = process.env.TRUSTED_CLIENT_IP_HEADER?.trim();
+  if (trusted) return req.headers.get(trusted)?.trim() || "unknown";
   const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (xff) return xff;
   return req.headers.get("x-real-ip")?.trim() || "unknown";
