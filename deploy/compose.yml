@@ -1,0 +1,27 @@
+# Production: proannie.proptit.com → Cloudflare Tunnel → 127.0.0.1:8798 → container :3000
+# Secrets live in deploy/.env on the server (chmod 600, never committed). See deploy/README.md.
+name: proannie
+services:
+  web:
+    image: proannie-web:latest
+    container_name: proannie
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # Behind Cloudflare: x-forwarded-for is client-controllable; CF-Connecting-IP is not.
+      TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
+    ports:
+      - "127.0.0.1:8798:3000" # localhost only — reachable solely through the tunnel
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/apps/web/.next/cache:size=128m,uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.env*
+!.env.example
+**/*.log
+**/*.tsbuildinfo
+**/coverage
+.git
+docs
+deploy
+apps/web/bench
+apps/web/test

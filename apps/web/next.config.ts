@@ -8,6 +8,10 @@ import type { NextConfig } from "next";
 loadEnvConfig(path.resolve(process.cwd(), "../.."), process.env.NODE_ENV !== "production", undefined, true);
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle for the Docker image (Dockerfile at repo root).
+  output: "standalone",
+  outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
+  poweredByHeader: false,
   transpilePackages: ["@proannie/contracts", "@proannie/edukit", "@proannie/illustrator"],
 };
 
