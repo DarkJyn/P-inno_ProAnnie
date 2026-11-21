@@ -13,11 +13,10 @@ import { ANNIE_SYSTEM_INSTRUCTION } from "./persona";
 export const DEFAULT_LIVE_MODEL = "gemini-3.8-live";
 
 /**
- * Phiên bản API cho ephemeral token. Docs hiện hành (aistudio.google.com/docs/live-api/ephemeral-tokens)
- * nói "only with the v1beta version"; SDK 3.6.1 vẫn in cảnh báo cũ về v1alpha (chỉ là warning).
- * Token tạo ở version nào thì client phải kết nối cùng version đó.
+ * Phiên bản API cho ephemeral token. Docs nói v1beta, SDK 3.6.1 yêu cầu v1alpha (in warning nếu khác).
+ * Kiểm chứng với API thật 2026-11-21: token + Live kết nối được ở cả hai; chọn v1alpha để khớp SDK, hết warning.
  */
-export const LIVE_API_VERSION = "v1beta";
+export const LIVE_API_VERSION = "v1alpha";
 
 /** Giọng dựng sẵn (bộ 30 giọng TTS). "Leda" = Youthful; dự phòng: "Sulafat" (Warm), "Achird" (Friendly). */
 export const LIVE_VOICE_NAME = "Leda";

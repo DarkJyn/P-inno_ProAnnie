@@ -154,3 +154,30 @@ describe("show_visual: chuẩn hoá args trước khi validate (#7)", () => {
     expect(shown({ ...validPlan, kind: "rocket" }).plan).toBeUndefined();
   });
 });
+
+describe("tool response scheduling (regression: Annie im lặng)", () => {
+  // gemini-3.8-live gọi tool rồi kết thúc lượt; nếu response là SILENT model không bao giờ nói tiếp.
+  // Đã kiểm chứng với API thật 2026-11-21: SILENT → 0 audio, WHEN_IDLE → Annie nói đầy đủ.
+  it("mọi response (ok, lỗi, tool lạ) dùng WHEN_IDLE để model tiếp tục nói", () => {
+    const s = setup();
+    handleToolCall(
+      {
+        functionCalls: [
+          { id: "a", name: TOOL_SHOW_VISUAL, args: validPlan },
+          { id: "b", name: TOOL_SHOW_VISUAL, args: { topic: "" } },
+          { id: "c", name: TOOL_FOCUS_STEP, args: { step: 2 } },
+          { id: "d", name: TOOL_FOCUS_STEP, args: { step: 0 } },
+          { id: "e", name: "unknown_tool", args: {} },
+        ],
+      },
+      s.handlers,
+      s.send,
+    );
+    const all = s.sent.flat();
+    expect(all).toHaveLength(5);
+    for (const r of all) {
+      expect(r.scheduling).toBe("WHEN_IDLE");
+      expect(r.response.scheduling).toBe("WHEN_IDLE");
+    }
+  });
+});

@@ -3,7 +3,8 @@
  * - Luôn trả lời MỌI function call ngay lập tức (kể cả khi args sai) để model không bị treo.
  * - `show_visual`: chuẩn hoá nhẹ (normalizePlanArgs: bỏ phần phụ hỏng thay vì bỏ cả hình) rồi safeParse;
  *   hợp lệ → handler.showVisual(plan, callId); sai (thiếu topic/keyIdea, kind lạ) → không gọi, trả lỗi ngắn.
- * - Tool đã khai báo NON_BLOCKING → response kèm scheduling SILENT: model ghi nhận, không nói về nó.
+ * - Tool khai báo NON_BLOCKING; response dùng scheduling WHEN_IDLE. KHÔNG dùng SILENT: gemini-3.8-live gọi tool
+ *   rồi kết thúc lượt, SILENT khiến model không bao giờ nói tiếp (đã kiểm chứng với API thật 2026-11-21).
  */
 import {
   AGE_BANDS,
@@ -30,7 +31,7 @@ export interface FunctionResponseOut {
   id?: string;
   name: string;
   response: Record<string, unknown>;
-  scheduling: "SILENT";
+  scheduling: "WHEN_IDLE";
 }
 
 export interface ToolCallHandlers {
@@ -46,19 +47,19 @@ export function buildToolResponses(
   const effects: ToolEffect[] = [];
   for (const fc of toolCall.functionCalls ?? []) {
     const name = fc.name ?? "";
-    const base = { id: fc.id, name, scheduling: "SILENT" as const };
+    const base = { id: fc.id, name, scheduling: "WHEN_IDLE" as const };
     if (name === TOOL_SHOW_VISUAL) {
       const parsed = visualPlanSchema.safeParse(normalizePlanArgs(fc.args));
       if (parsed.success) {
         const plan = parsed.data;
-        responses.push({ ...base, response: { output: { ok: true }, scheduling: "SILENT" } });
+        responses.push({ ...base, response: { output: { ok: true }, scheduling: "WHEN_IDLE" } });
         effects.push({ kind: "showVisual", plan, callId: fc.id });
       } else {
         responses.push({
           ...base,
           response: {
             error: `invalid plan: ${parsed.error.issues.map((i) => i.path.join(".") || "root").join(", ")}`,
-            scheduling: "SILENT",
+            scheduling: "WHEN_IDLE",
           },
         });
       }
@@ -66,13 +67,13 @@ export function buildToolResponses(
       const parsed = focusStepArgsSchema.safeParse(normalizeArgs(fc.args));
       if (parsed.success) {
         const step = parsed.data.step;
-        responses.push({ ...base, response: { output: { ok: true }, scheduling: "SILENT" } });
+        responses.push({ ...base, response: { output: { ok: true }, scheduling: "WHEN_IDLE" } });
         effects.push({ kind: "focusStep", step });
       } else {
-        responses.push({ ...base, response: { error: "invalid step", scheduling: "SILENT" } });
+        responses.push({ ...base, response: { error: "invalid step", scheduling: "WHEN_IDLE" } });
       }
     } else {
-      responses.push({ ...base, response: { error: `unknown tool ${name}`, scheduling: "SILENT" } });
+      responses.push({ ...base, response: { error: `unknown tool ${name}`, scheduling: "WHEN_IDLE" } });
     }
   }
   return { responses, effects };
