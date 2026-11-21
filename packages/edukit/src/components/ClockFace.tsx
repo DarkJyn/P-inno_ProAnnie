@@ -114,21 +114,25 @@ export const ClockFace = defineComponent({
             onLostPointerCapture={interactive ? endDrag : undefined}
             style={{ touchAction: interactive ? "none" : undefined, cursor: interactive ? "grab" : undefined, display: "block" }}
           >
-            <circle cx="100" cy="100" r="94" fill={C.surface} stroke={C.secondary} strokeWidth="9" />
+            <circle cx="100" cy="100" r="96" fill="var(--ek-ill-red-shade, #E03E4E)" stroke={C.ink} strokeWidth="3" />
+            <circle cx="98" cy="98" r="92" fill="var(--ek-ill-red, #FF6B6B)" />
+            <circle cx="100" cy="100" r="84" fill={C.surface} stroke={C.ink} strokeWidth="3" />
             {Array.from({ length: 60 }, (_, i) => {
               const a = (i * 6 * Math.PI) / 180;
               const big = i % 5 === 0;
-              const r1 = big ? 78 : 82;
-              return (
+              return big ? (
                 <line
                   key={i}
-                  x1={r2(100 + r1 * Math.sin(a))}
-                  y1={r2(100 - r1 * Math.cos(a))}
-                  x2={r2(100 + 86 * Math.sin(a))}
-                  y2={r2(100 - 86 * Math.cos(a))}
-                  stroke={C.inkSoft}
-                  strokeWidth={big ? 3 : 1.2}
+                  x1={r2(100 + 72 * Math.sin(a))}
+                  y1={r2(100 - 72 * Math.cos(a))}
+                  x2={r2(100 + 78 * Math.sin(a))}
+                  y2={r2(100 - 78 * Math.cos(a))}
+                  stroke={C.ink}
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
                 />
+              ) : (
+                <circle key={i} cx={r2(100 + 77 * Math.sin(a))} cy={r2(100 - 77 * Math.cos(a))} r={1.2} fill={C.inkSoft} />
               );
             })}
             {Array.from({ length: 12 }, (_, i) => {
@@ -137,10 +141,10 @@ export const ClockFace = defineComponent({
               return (
                 <text
                   key={n}
-                  x={r2(100 + 64 * Math.sin(a))}
-                  y={r2(100 - 64 * Math.cos(a) + 7)}
+                  x={r2(100 + 58 * Math.sin(a))}
+                  y={r2(100 - 58 * Math.cos(a) + (n % 3 === 0 ? 8.5 : 7))}
                   textAnchor="middle"
-                  fontSize="20"
+                  fontSize={n % 3 === 0 ? 25 : 19}
                   fontWeight={n === t.h ? 800 : 700}
                   fill={n === t.h ? C.primary : C.ink}
                   fontFamily="var(--ek-font-display, inherit)"
@@ -150,13 +154,15 @@ export const ClockFace = defineComponent({
               );
             })}
             <g data-ek-hand="hour" style={handStyle(hourDeg)}>
-              <line x1="100" y1="100" x2="100" y2="56" stroke={C.primary} strokeWidth="9" strokeLinecap="round" />
+              <line x1="100" y1="106" x2="100" y2="58" stroke={C.ink} strokeWidth="14" strokeLinecap="round" />
+              <line x1="100" y1="106" x2="100" y2="58" stroke={C.primary} strokeWidth="8.5" strokeLinecap="round" />
             </g>
             <g data-ek-hand="minute" style={handStyle(minDeg)}>
-              <line x1="100" y1="100" x2="100" y2="30" stroke={C.accentStrong} strokeWidth="6" strokeLinecap="round" />
+              <line x1="100" y1="108" x2="100" y2="32" stroke={C.ink} strokeWidth="10" strokeLinecap="round" />
+              <line x1="100" y1="108" x2="100" y2="32" stroke={C.accentStrong} strokeWidth="5" strokeLinecap="round" />
             </g>
             {interactive && <circle cx={r2(100 + 70 * Math.sin((minDeg * Math.PI) / 180))} cy={r2(100 - 70 * Math.cos((minDeg * Math.PI) / 180))} r="12" fill={C.accentStrong} opacity="0.3" />}
-            <circle cx="100" cy="100" r="7" fill={C.ink} />
+            <circle cx="100" cy="100" r="8" fill={C.secondary} stroke={C.ink} strokeWidth="3" />
           </svg>
         </motion.div>
         {props.showTime !== false && (

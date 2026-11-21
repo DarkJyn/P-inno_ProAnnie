@@ -24,6 +24,10 @@ export const FractionBar = defineComponent({
     shaded: z.number().describe("How many parts are colored"),
     shape: z.enum(["bar", "circle"]).optional(),
     label: z.string().optional().describe('Short caption, e.g. "Một nửa"'),
+    look: z
+      .enum(["plain", "pizza", "chocolate"])
+      .optional()
+      .describe('Food look: "pizza" (circle) or "chocolate" (bar); colored parts are the food, the rest is empty. Default "plain"'),
   }),
   component: ({ props }) => {
     const reduce = useReducedMotion();
@@ -31,26 +35,53 @@ export const FractionBar = defineComponent({
     const parts = Math.round(num(props.parts, 2, 1, 12));
     const shaded = Math.round(num(props.shaded, 1, 0, parts));
     const circle = props.shape === "circle";
-    const fill = (i: number) => (i < shaded ? C.primary : C.surface);
+    const food = props.look === "pizza" || props.look === "chocolate";
+    const fill = (i: number) => (i < shaded ? (food ? (circle ? "var(--ek-ill-sun, #FFD43B)" : "var(--ek-ill-brown, #C98B5A)") : C.primary) : C.surface);
+    const midAngle = (i: number) => (((i + 0.5) / parts) * 360 - 90) * (Math.PI / 180);
     return (
       <Panel kind="fraction" label={str(props.label)}>
         <motion.div {...enter} style={{ width: "100%", maxWidth: circle ? 280 : 620 }}>
           {circle ? (
-            <svg viewBox="0 0 100 100" width="100%" role="img" aria-label={`${shaded}/${parts}`}>
-              {Array.from({ length: parts }, (_, i) => (
-                <motion.path
-                  key={i}
-                  data-shaded={i < shaded ? "true" : "false"}
-                  d={slicePath(i, parts)}
-                  fill={fill(i)}
-                  stroke={C.ink}
-                  strokeWidth={2.2}
-                  strokeLinejoin="round"
-                  initial={reduce ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.15 + i * 0.08 }}
-                />
-              ))}
+            <svg viewBox="-2 -2 104 104" width="100%" role="img" aria-label={`${shaded}/${parts}`}>
+              {food && <circle cx={50} cy={50} r={50} fill="var(--ek-color-bg-sunk, #FFF1D6)" stroke={C.ink} strokeWidth={1.5} opacity={0.9} />}
+              {Array.from({ length: parts }, (_, i) => {
+                const on = i < shaded;
+                const a = midAngle(i);
+                return (
+                  <motion.g
+                    key={i}
+                    initial={reduce ? false : { opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.15 + i * 0.08 }}
+                    style={{ transformOrigin: "50px 50px" }}
+                  >
+                    <path
+                      data-shaded={on ? "true" : "false"}
+                      d={slicePath(i, parts, food ? 44 : 46)}
+                      fill={fill(i)}
+                      stroke={C.ink}
+                      strokeWidth={food && !on ? 1.6 : 2.2}
+                      strokeDasharray={food && !on ? "3 3" : undefined}
+                      strokeLinejoin="round"
+                    />
+                    {food && on && (
+                      <>
+                        <path
+                          d={slicePath(i, parts, 44).replace(/^M50 50L/, "M").replace(/Z$/, "")}
+                          fill="none"
+                          stroke="var(--ek-ill-brown, #C98B5A)"
+                          strokeWidth={5}
+                          strokeLinecap="round"
+                        />
+                        <circle cx={50 + 26 * Math.cos(a)} cy={50 + 26 * Math.sin(a)} r={parts > 6 ? 3.5 : 5} fill="var(--ek-ill-red, #FF6B6B)" stroke={C.ink} strokeWidth={1.4} />
+                        {parts <= 6 && (
+                          <circle cx={50 + 14 * Math.cos(a + 0.25)} cy={50 + 14 * Math.sin(a + 0.25)} r={3} fill="var(--ek-ill-red, #FF6B6B)" stroke={C.ink} strokeWidth={1.2} />
+                        )}
+                      </>
+                    )}
+                  </motion.g>
+                );
+              })}
             </svg>
           ) : (
             <div role="img" aria-label={`${shaded}/${parts}`} style={{ display: "flex", width: "100%", height: 96, gap: 0 }}>
@@ -64,7 +95,8 @@ export const FractionBar = defineComponent({
                   style={{
                     flex: 1,
                     background: fill(i),
-                    border: `3px solid ${C.ink}`,
+                    border: `3px ${food && i >= shaded ? "dashed" : "solid"} ${C.ink}`,
+                    boxShadow: food && i < shaded ? "inset 6px 6px 0 rgb(255 255 255 / .25), inset -6px -6px 0 rgb(31 42 68 / .18)" : undefined,
                     marginLeft: i === 0 ? 0 : -3,
                     borderRadius: i === 0 ? "18px 0 0 18px" : i === parts - 1 ? "0 18px 18px 0" : 0,
                   }}

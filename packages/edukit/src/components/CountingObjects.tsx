@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { PictureGlyph } from "../pictures";
 import { C, Panel, arr, num, speak, str, useEnter } from "./shared";
+import { Equation } from "./v2";
 
 const MAX_PER_GROUP = 20;
 const MAX_GROUPS = 4;
@@ -35,7 +36,7 @@ function Item({
       whileTap={reduce ? undefined : { scale: 0.9 }}
       style={{ width: 72, height: 72, padding: 4 }}
     >
-      <PictureGlyph name={picture} size={52} />
+      <PictureGlyph name={picture} size={56} />
       <AnimatePresence>
         {order != null && (
           <motion.span
@@ -102,7 +103,7 @@ export const CountingObjects = defineComponent({
           {render.map((group, gi) => (
             <Fragment key={gi}>
               {gi > 0 && <span className="ek-op" aria-hidden="true">{op ?? "+"}</span>}
-              <div className="ek-group" role="group" aria-label={`${group.length}`}>
+              <div className="ek-group ek-tray" data-tens={group.length > 5 ? "true" : undefined} role="group" aria-label={`${group.length}`}>
                 {group.map((it) => {
                   const pos = counted.indexOf(it.key);
                   return (
@@ -122,9 +123,7 @@ export const CountingObjects = defineComponent({
         </div>
         <div className="ek-row" aria-live="polite" style={{ gap: 12 }}>
           {groups.length >= 2 && op ? (
-            <span className="ek-big-num" data-ek-equation="">
-              {`${(op === "-" ? groups.slice(0, 2) : groups).join(` ${op} `)} = ${showTotal ? total : "?"}`}
-            </span>
+            <Equation text={`${(op === "-" ? groups.slice(0, 2) : groups).join(` ${op} `)} = ${showTotal ? total : "?"}`} />
           ) : showTotal ? (
             <span className="ek-big-num">{total}</span>
           ) : null}
@@ -137,7 +136,8 @@ export const CountingObjects = defineComponent({
                 gap: 6,
                 padding: "6px 16px",
                 borderRadius: 999,
-                background: done ? C.success : C.accent,
+                background: done ? `color-mix(in srgb, ${C.success} 18%, ${C.surface})` : `color-mix(in srgb, ${C.accent} 35%, ${C.surface})`,
+                border: `3px solid ${done ? C.success : C.accent}`,
                 color: C.ink,
                 fontWeight: 800,
                 fontSize: 28,

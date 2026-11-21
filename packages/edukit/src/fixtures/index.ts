@@ -22,9 +22,9 @@ quiz = Quiz("Bé còn mấy cái kẹo?", ["2", "3", "4"], "3", "count", "candy"
 groups = EqualGroups(3, 2, "orange", "multiply", false, "3 đĩa cam")
 quiz = Quiz("2 × 3 bằng mấy?", ["5", "6", "8"], "6", "count", "orange")`,
 
-  fraction: `root = Scene("Một nửa cái bánh", [half, quiz], "cake")
-half = FractionBar(2, 1, "circle", "Chia đôi bằng nhau")
-quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "cake")`,
+  fraction: `root = Scene("Một nửa cái bánh", [half, quiz], "pizza")
+half = FractionBar(2, 1, "circle", "Chia đôi bằng nhau", "pizza")
+quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "pizza")`,
 
   process_steps: `root = Scene("Hạt lớn thành cây", [steps, quiz], "sprout")
 steps = ProcessSteps([{label: "Gieo hạt xuống đất", picture: "seed"}, {label: "Tưới nước", picture: "water-drop"}, {label: "Hạt nảy mầm", picture: "sprout"}, {label: "Cây lớn lên", picture: "tree"}])

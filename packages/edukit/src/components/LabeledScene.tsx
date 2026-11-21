@@ -3,7 +3,7 @@ import { z } from "zod";
 import { motion, useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { PictureGlyph } from "../pictures";
-import { C, Label, Panel, arr, pictureItem, speak, str, useEnter, useNarrow, type PictureItem } from "./shared";
+import { C, Label, Panel, arr, cat, pictureItem, speak, str, useEnter, useNarrow, type PictureItem } from "./shared";
 
 const MAX_LABELS = 8;
 
@@ -61,12 +61,27 @@ function Tag({
         {...enter}
         animate={{ opacity: 1, scale: lit && !reduce ? 1.1 : 1, y: 0 }}
         style={{
-          padding: "8px 14px",
-          borderColor: lit ? C.primary : undefined,
-          maxWidth: 170,
+          padding: "8px 16px 8px 10px",
+          borderColor: lit ? C.primary : `color-mix(in srgb, ${cat(index + 1)} 65%, ${C.surface})`,
+          background: lit ? `color-mix(in srgb, ${C.primary} 10%, ${C.surface})` : C.surface,
+          borderRadius: 999,
+          maxWidth: 190,
         }}
       >
-        {item.picture ? <PictureGlyph name={item.picture} size={36} /> : null}
+        {item.picture ? (
+          <span
+            style={{
+              display: "flex",
+              borderRadius: 999,
+              padding: 3,
+              background: `color-mix(in srgb, ${cat(index + 1)} 22%, ${C.surface})`,
+            }}
+          >
+            <PictureGlyph name={item.picture} size={44} />
+          </span>
+        ) : (
+          <span className="ek-tagdot" style={{ background: cat(index + 1) }} aria-hidden="true" />
+        )}
         <Label size="sm">{label}</Label>
       </motion.button>
     </div>
@@ -111,26 +126,52 @@ export const LabeledScene = defineComponent({
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
             {labels.map((l, i) => {
               const p = pos(l, i, n);
+              const sx = 50 + (p.x - 50) * 0.3;
+              const sy = 50 + (p.y - 50) * 0.3;
+              const ex = 50 + (p.x - 50) * 0.74;
+              const ey = 50 + (p.y - 50) * 0.74;
+              // cong nhẹ: điểm điều khiển lệch vuông góc
+              const cx = (sx + ex) / 2 - (ey - sy) * 0.18;
+              const cy = (sy + ey) / 2 + (ex - sx) * 0.18;
+              const on = lit === i;
               return (
-                <line
-                  key={i}
-                  x1={50}
-                  y1={50}
-                  x2={50 + (p.x - 50) * 0.7}
-                  y2={50 + (p.y - 50) * 0.7}
-                  stroke={lit === i ? C.primary : C.inkSoft}
-                  strokeWidth={3}
-                  strokeDasharray="2 6"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                  opacity={0.6}
-                />
+                <g key={i} data-callout={i + 1}>
+                  <path
+                    d={`M${sx.toFixed(2)} ${sy.toFixed(2)} Q${cx.toFixed(2)} ${cy.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`}
+                    fill="none"
+                    stroke={C.ink}
+                    strokeWidth={on ? 7 : 6}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    opacity={0.85}
+                  />
+                  <path
+                    d={`M${sx.toFixed(2)} ${sy.toFixed(2)} Q${cx.toFixed(2)} ${cy.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`}
+                    fill="none"
+                    stroke={on ? C.primary : cat(i + 1)}
+                    strokeWidth={on ? 3.5 : 2.5}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </g>
               );
             })}
           </svg>
           <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)" }}>
-            <motion.div {...enter}>
-              <PictureGlyph name={props.picture} size={150} title={str(props.title) || str(props.picture)} />
+            <motion.div
+              {...enter}
+              style={{
+                width: 196,
+                height: 196,
+                borderRadius: 999,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: `radial-gradient(circle at 50% 45%, ${C.surface} 0 55%, var(--ek-color-bg-sunk, #FFF1D6) 56% 100%)`,
+                border: "3px dashed var(--ek-color-border, #F6E3BF)",
+              }}
+            >
+              <PictureGlyph name={props.picture} size={156} title={str(props.title) || str(props.picture)} />
             </motion.div>
           </div>
           {labels.map((l, i) => (

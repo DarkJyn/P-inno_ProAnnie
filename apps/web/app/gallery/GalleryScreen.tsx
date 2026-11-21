@@ -8,6 +8,7 @@ import {
   AnnieAvatar,
   EduThemeProvider,
   FocusStepProvider,
+  PICTURE_KEYS,
   PictureGlyph,
   annieStates,
   edukitFixtures,
@@ -57,6 +58,15 @@ export function GalleryScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [zoom]);
+
+  // QA chụp màn hình: /gallery?kind=cycle&step=2 (không bắt buộc).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const k = q.get("kind");
+    if (k && (VISUAL_KINDS as readonly string[]).includes(k)) setKind(k as VisualKind);
+    const st = Number(q.get("step"));
+    if (Number.isInteger(st) && st > 0 && st <= MAX_STEP) setStep(st);
+  }, []);
 
   const focus = step > 0 ? step : null;
 
@@ -142,6 +152,23 @@ export function GalleryScreen() {
                   </figure>
                 ))}
               </div>
+            </article>
+          ) : null}
+          {group === "all" && kind === "any" ? (
+            <article className="pa-gcard pa-gcard--full" data-kind="pictures">
+              <div className="pa-gcard-head">
+                <h2>
+                  Thư viện tranh <code>{PICTURE_KEYS.length} khoá</code>
+                </h2>
+              </div>
+              <ul className="pa-picture-sheet">
+                {PICTURE_KEYS.map((k) => (
+                  <li key={k}>
+                    <PictureGlyph name={k} size={56} />
+                    <code>{k}</code>
+                  </li>
+                ))}
+              </ul>
             </article>
           ) : null}
         </div>

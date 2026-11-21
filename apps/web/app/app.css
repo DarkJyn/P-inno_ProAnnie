@@ -561,7 +561,8 @@ body {
   float: right;
   z-index: 2;
 }
-.pa-modal-card h2 {
+.pa-modal-card > h2,
+.pa-modal-card h2:not(.ek-scene-title) {
   font-size: var(--ek-font-size-lg);
   margin: 0 0 var(--ek-space-3);
 }
@@ -640,6 +641,11 @@ body {
     padding: var(--ek-space-2) var(--ek-space-3);
     font-size: var(--ek-font-size-lg);
     text-align: left;
+  }
+  /* tranh trong lựa chọn: vừa hàng 72px (bản thân Quiz vẽ 68px khi xếp cột) */
+  .pa-stage [data-ek="quiz"] .ek-choice .ek-glyph {
+    width: 50px !important;
+    height: 50px !important;
   }
   .pa-top-nav {
     display: flex;
@@ -903,6 +909,32 @@ body {
   gap: var(--ek-space-2);
   font-size: var(--ek-font-size-sm);
   font-weight: var(--ek-font-weight-bold);
+}
+.pa-gcard--full {
+  grid-column: 1 / -1;
+}
+.pa-picture-sheet {
+  list-style: none;
+  margin: 0;
+  padding: var(--ek-space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--ek-space-3);
+}
+.pa-picture-sheet li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ek-space-1);
+  padding: var(--ek-space-2);
+  border-radius: var(--ek-radius-md);
+  background: var(--ek-color-bg);
+}
+.pa-picture-sheet code {
+  font-size: var(--ek-font-size-xs);
+  color: var(--ek-color-ink-soft);
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 @media (max-width: 599px) {
   .pa-gframe {

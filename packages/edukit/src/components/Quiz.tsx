@@ -5,6 +5,7 @@ import { defineComponent, useIsStreaming, useTriggerAction } from "@openuidev/re
 import { quizResultMessage } from "@proannie/contracts";
 import { PictureGlyph } from "../pictures";
 import { C, Label, Panel, arr, str, useEnter } from "./shared";
+import { ConfettiBurst } from "./v2";
 
 /**
  * SỰ KIỆN onAction CỦA QUIZ (W5 dựa vào hình dạng này):
@@ -97,7 +98,12 @@ function ChoiceButton({
       animate={{ opacity: disabled && result == null ? 0.55 : 1, scale: (result === "correct" || result === "picked") && !reduce ? 1.06 : 1, y: 0 }}
       whileTap={disabled || reduce ? undefined : { scale: 0.94 }}
     >
-      {choice.picture ? <PictureGlyph name={choice.picture} size={56} /> : null}
+      {choice.picture ? (
+        <span className="ek-choice-pic">
+          <PictureGlyph name={choice.picture} size={68} />
+        </span>
+      ) : null}
+      {result === "correct" ? <ConfettiBurst /> : null}
       <span>{choice.label}</span>
       <AnimatePresence>
         {result && (
@@ -157,7 +163,9 @@ export const Quiz = defineComponent({
     return (
       <Panel kind="quiz" style={{ border: `4px solid ${C.accent}` }}>
         <motion.div {...enter} className="ek-row" style={{ gap: 12 }}>
-          <PictureGlyph name={props.picture ? str(props.picture) : "unknown"} size={56} />
+          <span className="ek-scene-icon" style={{ width: 64, height: 64 }}>
+            <PictureGlyph name={props.picture ? str(props.picture) : "unknown"} size={48} />
+          </span>
           <Label size="lg">{str(props.question)}</Label>
         </motion.div>
         <div className="ek-quiz-choices" role="group" aria-label={str(props.question)}>

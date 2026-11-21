@@ -144,6 +144,51 @@
   --ek-annie-line: var(--ek-color-ink);
   --ek-annie-glow-listen: var(--ek-color-cat-5);
   --ek-annie-glow-think: var(--ek-color-cat-7);
+
+  /* Illustration layer (v2 "picture book"): pictures/art.tsx + scene backdrops.
+     Every drawing = base fill + darker shade crescent (bottom-right) + soft white highlight + ink outline.
+     Fills only, never text color. Backdrop tints stay very light (decorative, behind white panels). */
+  --ek-ill-line: var(--ek-color-ink);
+  --ek-ill-line-width: 2.5;
+  --ek-ill-highlight: var(--ek-p-white);
+  --ek-ill-cheek: var(--ek-color-accent);
+  --ek-ill-sun: #ffd43b;
+  --ek-ill-sun-shade: #f5a524;
+  --ek-ill-sky: #9ad8ff;
+  --ek-ill-sky-shade: #5bb4f5;
+  --ek-ill-water: #5ec2f2;
+  --ek-ill-water-shade: #2f8fdb;
+  --ek-ill-cloud: #ffffff;
+  --ek-ill-cloud-shade: #d6e2f3;
+  --ek-ill-rain-cloud: #c3d0e6;
+  --ek-ill-rain-cloud-shade: #97a7c4;
+  --ek-ill-leaf: #69db7c;
+  --ek-ill-leaf-shade: #2fa84f;
+  --ek-ill-frog: #8ce99a;
+  --ek-ill-frog-shade: #40c057;
+  --ek-ill-red: #ff6b6b;
+  --ek-ill-red-shade: #e03e4e;
+  --ek-ill-orange: #ffa94d;
+  --ek-ill-orange-shade: #f0802a;
+  --ek-ill-pink: #ffa8c5;
+  --ek-ill-pink-shade: #f06595;
+  --ek-ill-violet: #b197fc;
+  --ek-ill-violet-shade: #8061e8;
+  --ek-ill-brown: #c98b5a;
+  --ek-ill-brown-shade: #9a5f34;
+  --ek-ill-stone: #c1c8d4;
+  --ek-ill-stone-shade: #8f99aa;
+  --ek-ill-cream: #fff4d6;
+  --ek-ill-cream-shade: #f2d9a6;
+  --ek-ill-fur: #ffcf99;
+  --ek-ill-fur-shade: #e9a565;
+  --ek-ill-night: #3b4a7a;
+  /* backdrop tints (Scene) */
+  --ek-backdrop-sky: #e3f3ff;
+  --ek-backdrop-ground: #e6f7df;
+  --ek-backdrop-water: #dff5f9;
+  --ek-backdrop-space: #ebe7ff;
+  --ek-backdrop-warm: #fff0d9;
 }
 
 .ek-root {

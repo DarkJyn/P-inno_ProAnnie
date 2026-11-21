@@ -17,6 +17,7 @@ import { Timeline } from "./Timeline";
 import { ClockFace } from "./ClockFace";
 import { ShapeSet } from "./ShapeSet";
 import { Quiz } from "./Quiz";
+import { BACKDROPS, EdukitV2Styles, SceneBackdrop, pickBackdrop } from "./v2";
 
 /** Mọi component con được phép đặt trong Scene. */
 export const SCENE_CHILDREN = [
@@ -61,17 +62,28 @@ export const Scene = defineComponent({
     title: z.string().describe("Max 6 words, Vietnamese"),
     children: z.array(childRef).describe("Main visual first, Quiz last"),
     icon: z.string().optional().describe("Picture key shown next to the title"),
+    backdrop: z
+      .enum(BACKDROPS)
+      .optional()
+      .describe('Soft background theme: sky, garden, water, space, home, classroom or none. Omit for "auto" (chosen from the pictures)'),
   }),
   component: ({ props, renderNode }) => {
     const enter = useEnter(0);
     const title = str(props.title);
+    const theme = pickBackdrop(props.icon, props.children, props.backdrop);
     return (
       <MotionConfig reducedMotion="user">
         <EdukitStyles />
-        <div className="ek-scene" data-ek="scene">
+        <EdukitV2Styles />
+        <div className="ek-scene" data-ek="scene" data-backdrop={theme}>
+          <SceneBackdrop theme={theme} />
           {title || props.icon ? (
             <motion.header className="ek-scene-head" {...enter}>
-              {props.icon ? <PictureGlyph name={props.icon} size={56} /> : null}
+              {props.icon ? (
+                <span className="ek-scene-icon">
+                  <PictureGlyph name={props.icon} size={50} />
+                </span>
+              ) : null}
               <h2 className="ek-scene-title">{title}</h2>
             </motion.header>
           ) : null}

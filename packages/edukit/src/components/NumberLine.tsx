@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { useFocusStep } from "../focus";
 import { PictureGlyph } from "../pictures";
-import { C, Panel, num, str, useEnter } from "./shared";
+import { C, Panel, cat, num, str, useEnter } from "./shared";
 
 const X0 = 50;
 const X1 = 950;
@@ -70,34 +70,65 @@ export const NumberLine = defineComponent({
       <Panel kind="number_line" label={str(props.label)}>
         <motion.div {...enter} style={{ position: "relative", width: "100%", maxWidth: 900 }}>
           <svg viewBox="0 0 1000 200" width="100%" role="img" aria-label={`${from} ${sign < 0 ? "-" : "+"} ${abs} = ${hopTo(hops)}`}>
+            {/* lá sen ở chỗ xuất phát và chỗ dừng */}
+            {[from, hopTo(hops)].map((v, i) => (
+              <g key={`pad${i}`} aria-hidden="true">
+                <ellipse cx={xOf(v)} cy={130} rx={42} ry={15} fill={`color-mix(in srgb, ${cat(4)} ${i ? 70 : 40}%, ${C.surface})`} stroke={C.ink} strokeWidth={3} />
+                <path d={`M${xOf(v)} 130 l20 -12`} stroke={C.surface} strokeWidth={5} strokeLinecap="round" />
+              </g>
+            ))}
+            <line x1={X0 - 24} y1={130} x2={X1 + 24} y2={130} stroke={C.ink} strokeWidth={8} strokeLinecap="round" />
+            <line x1={X0 - 24} y1={130} x2={X1 + 24} y2={130} stroke={C.surface} strokeWidth={2} strokeLinecap="round" opacity={0.5} />
             {/* các cung nhảy */}
             {Array.from({ length: hops }, (_, k) => {
               const a = xOf(hopTo(k));
               const b = xOf(hopTo(k + 1));
               const active = focus === k + 1;
               const passed = focus == null || focus > k;
+              const h = Math.min(90, 30 + Math.abs(b - a) * 0.6);
+              const color = active ? C.primary : C.accentStrong;
+              const dir = b >= a ? 1 : -1;
               return (
-                <path
-                  key={k}
-                  data-step={k + 1}
-                  data-state={active ? "active" : passed ? "normal" : "dim"}
-                  d={`M${a} 120 Q${(a + b) / 2} ${120 - Math.min(90, 30 + Math.abs(b - a) * 0.6)} ${b} 120`}
-                  fill="none"
-                  stroke={active ? C.primary : C.accentStrong}
-                  strokeWidth={active ? 7 : 5}
-                  strokeDasharray={passed ? undefined : "8 8"}
-                  opacity={passed ? 1 : 0.4}
-                  strokeLinecap="round"
-                />
+                <g key={k}>
+                  <path
+                    data-step={k + 1}
+                    data-state={active ? "active" : passed ? "normal" : "dim"}
+                    d={`M${a} 118 Q${(a + b) / 2} ${118 - h} ${b} 118`}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={active ? 7 : 5}
+                    strokeDasharray={passed ? undefined : "8 8"}
+                    opacity={passed ? 1 : 0.4}
+                    strokeLinecap="round"
+                  />
+                  {passed && (
+                    <path d={`M${b - dir * 4} 104 L${b} 118 L${b - dir * 15} 112`} fill="none" stroke={color} strokeWidth={active ? 6 : 4.5} strokeLinecap="round" strokeLinejoin="round" />
+                  )}
+                  {hops <= 10 && (
+                    <g opacity={passed ? 1 : 0.45} aria-hidden="true">
+                      <circle cx={(a + b) / 2} cy={118 - h / 2 - 10} r={19} fill={active ? C.primary : C.surface} stroke={color} strokeWidth={3} />
+                      <text
+                        x={(a + b) / 2}
+                        y={118 - h / 2 - 1.5}
+                        textAnchor="middle"
+                        fontSize={24}
+                        fontWeight={800}
+                        fill={active ? C.onPrimary : C.ink}
+                        fontFamily="var(--ek-font-display, inherit)"
+                      >
+                        {k + 1}
+                      </text>
+                    </g>
+                  )}
+                </g>
               );
             })}
-            <line x1={X0 - 20} y1={130} x2={X1 + 20} y2={130} stroke={C.ink} strokeWidth={6} strokeLinecap="round" />
             {ticks.map((v) => {
               const major = (v - start) % tick === 0 || v === end;
               const hit = v === from || v === target;
               return (
                 <g key={v} data-ek-tick={v}>
-                  <line x1={xOf(v)} y1={major ? 116 : 122} x2={xOf(v)} y2={major ? 144 : 138} stroke={C.ink} strokeWidth={major ? 5 : 3} />
+                  <line x1={xOf(v)} y1={major ? 118 : 123} x2={xOf(v)} y2={major ? 142 : 137} stroke={C.ink} strokeWidth={major ? 5 : 3} strokeLinecap="round" />
                   {major || hit ? (
                     <text
                       x={xOf(v)}
@@ -121,9 +152,9 @@ export const NumberLine = defineComponent({
             initial={false}
             animate={playAll ? { left: lefts, y: ys } : { left: `${pct(target)}%`, y: reduce ? 0 : [0, -40, 0] }}
             transition={playAll ? { duration: 0.55 * hops, delay: 0.5, ease: "easeInOut" } : { duration: 0.5, ease: "easeOut" }}
-            style={{ position: "absolute", top: "calc(60% - 56px)", left: `${pct(playAll ? from : target)}%`, marginLeft: -28 }}
+            style={{ position: "absolute", top: "calc(62% - 64px)", left: `${pct(playAll ? from : target)}%`, marginLeft: -32 }}
           >
-            <PictureGlyph name={str(props.hopper, "frog")} size={56} />
+            <PictureGlyph name={str(props.hopper, "frog")} size={64} />
           </motion.div>
         </motion.div>
       </Panel>

@@ -267,3 +267,39 @@ Live mode: bỏ ô nhập, mic ở chính giữa dock.
 - [ ] (W2/W5) Nút icon-only có `aria-label` tiếng Việt; vùng chạm ≥ 64px; không cuộn ngang ở 375 / 768 / 1024 / 1366px
 - [ ] (W5) Kiểm tra chụp màn hình tablet ngang + phone dọc
 - Ghi chú: skill khuyên "không dùng emoji làm icon". Với nội dung cho trẻ (`Picture`), spec cho phép emoji/SVG. Với **nút điều khiển** (mic, gửi, home), nên dùng SVG nội bộ thay emoji để hiển thị giống nhau trên mọi thiết bị. Emoji trong mockup chỉ là ký hiệu minh hoạ.
+
+## 10. Minh hoạ v2 — "sách tranh" (2026-11-21)
+
+Nguồn quyết định: skill `ui-ux-pro-max` (style `claymorphism` — *Best for: educational apps, children's apps*; UX "Excessive Motion: animate 1–2 key elements per view", "Reduced Motion"), sub-skill `design` (icon design: rounded, round cap/join, ít node, `<title>`/aria), `design-system` (thêm lớp token component `--ek-ill-*`, `--ek-backdrop-*`), `ui-styling` (canvas: "visual communication first", lặp hệ thống, chữ tối thiểu). Giữ nguyên nền kem, Baloo 2/Nunito, viền mực navy — chỉ tiến hoá.
+
+### 10.1 Bộ tranh vẽ tay (`packages/edukit/src/pictures/art.tsx`)
+- 51 khoá hay dùng (thời tiết, vòng đời ếch/bướm/gà, cây, quả, cơ thể, đồ vật, ký hiệu) vẽ bằng SVG inline thay emoji; emoji còn lại làm đuôi dài (người, xe…). `PICTURE_KEYS` chỉ **thêm** (`chrysalis`, `pizza`), không bỏ khoá nào.
+- Lưới `viewBox 0 0 64 64`, chừa lề ~4px, phải đọc rõ ở 36px.
+- Mỗi khối = **màu nền + mảng bóng lưỡi liềm dưới‑phải (`-shade`) + vệt sáng trắng trên‑trái + viền mực `--ek-ill-line` 2.5** (helper `Clay`). Nét mảnh dùng "nét kép" (mực 3.5px dưới, màu trên).
+- Sinh vật và thời tiết thân thiện có mặt: 2 mắt chấm có đốm sáng, má hồng `--ek-ill-cheek`, miệng cười. Đồ vật/ký hiệu không có mặt.
+- Màu chỉ lấy từ `--ek-ill-*` (tokens.css, lớp component); không dùng làm màu chữ.
+- Khoá mới: thêm vào `ART` + `PICTURE_CATEGORIES` (giá trị `svg:<khoá>`), có test trong `test/v2-visuals.test.tsx`.
+
+### 10.2 Phông nền theo chủ đề (Scene)
+- `Scene(title, children, icon?, backdrop?)` — `backdrop` (tuỳ chọn, cuối): `sky | garden | water | space | home | classroom | none`; bỏ trống = tự chọn theo icon (×3) + khoá hình con (×1); không khớp → nền kem trơn.
+- Nền là SVG `aria-hidden`, nằm sau mọi panel trắng, tông rất nhạt (`--ek-backdrop-*`), không bao giờ nằm sau chữ trẻ cần đọc (tiêu đề đứng trên nền nhạt vẫn ≥ 12:1).
+- Icon tiêu đề đặt trong "huy hiệu" tròn trắng viền vàng.
+
+### 10.3 Bước, vòng, dòng thời gian
+- `StepTile` (v2): nền tô 13% màu `cat-n` của bước, viền 60%, hình trên "đĩa" tròn, số thứ tự trong vòng màu. **Active**: nền trắng, viền primary, phóng 1.08, vòng sáng + 1 vòng "thở" (`ek-pulse`, tắt khi reduced-motion). **Dim**: hình giảm bão hoà/0.68, nhãn `ink-soft` (7.3:1) — luôn đọc được, không dùng opacity cho chữ.
+- Cycle: ray tròn nhạt + cung mũi tên viền mực mang màu bước đích; cung dẫn vào bước active màu primary có vạch trắng chạy (`ek-flow`, 1 phần tử chuyển động liên tục). Phone: lưới 2 hàng với mũi tên clay màu.
+- ProcessSteps: "con đường" nhạt + mũi tên clay màu bước; mũi tên vào bước active nhích nhẹ.
+- Timeline: đường có vạch giữa, nút tròn viền `cat-n` + số thứ tự.
+
+### 10.4 Toán
+- Phép tính dạng thẻ số (`Equation`): `[3] + [2] = [?]`, ô "?" hồng viền đứt (không chỉ bằng màu: có dấu ?).
+- CountingObjects: khay vàng; nhóm > 5 xếp khung 10 (5 cột). EqualGroups: đĩa trắng có vành màu nhóm, viền mực. NumberLine: lá sen ở điểm đầu/cuối, mỗi cung có huy hiệu số bước + đầu mũi tên. FractionBar: `look` tuỳ chọn cuối `plain | pizza | chocolate` (phần tô = món ăn, phần còn lại viền đứt). Compare `> < =`: cái cân nghiêng về bên nhiều hơn. ClockFace: vành đỏ clay, số 12/3/6/9 to hơn, kim viền mực, tâm vàng.
+
+### 10.5 Nhãn & Quiz
+- LabeledScene: hình chính trên đĩa nắng nhạt; đường dẫn cong viền mực mang màu `cat-n` của nhãn; nhãn dạng viên thuốc có hình trong vòng màu.
+- Quiz: hình lựa chọn 68px trên đĩa vàng nhạt; **đúng** → pháo giấy 16 mảnh + sao (1.2s, không render khi reduced-motion, khi đó còn 3 sao tĩnh); **sai** → lắc nhẹ + dấu ↻/✗. Ý nghĩa luôn kèm biểu tượng, không chỉ màu.
+
+### 10.6 Chuyển động
+- Tối đa 1–2 phần tử chuyển động liên tục mỗi màn: vòng thở của bước active + cung/mũi tên dẫn vào nó. Mọi animation mới (`ek-pulse`, `ek-flow`, `ek-nudge`, pháo giấy) tắt dưới `prefers-reduced-motion`.
+
+Ảnh chụp v2: `docs/design/screenshots/v2/` (`1180-<kind>-s<bước>.png`, `390-…`, `tablet-talk-*`, `phone-talk-*`, `picture-sheet-a/b.png`). Ảnh cũ (trước) giữ ở `docs/design/screenshots/*.png`. Gallery hỗ trợ `/gallery?kind=cycle&step=2` để QA và có mục "Thư viện tranh" liệt kê mọi khoá.

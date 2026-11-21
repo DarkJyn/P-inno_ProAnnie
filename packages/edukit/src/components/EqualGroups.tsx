@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { PictureGlyph } from "../pictures";
 import { C, Panel, cat, num, str, useEnter } from "./shared";
+import { Equation } from "./v2";
 
 function Plate({ index, count, item }: { index: number; count: number; item: string }) {
   const enter = useEnter(index);
@@ -12,14 +13,14 @@ function Plate({ index, count, item }: { index: number; count: number; item: str
       data-ek-group={index + 1}
       role="group"
       aria-label={`${count}`}
+      className="ek-plate"
       style={{
-        minWidth: 96,
-        minHeight: 96,
-        maxWidth: 200,
-        padding: 12,
-        borderRadius: 999,
-        background: `color-mix(in srgb, ${cat(index + 1)} 18%, ${C.surface})`,
-        border: `4px solid ${cat(index + 1)}`,
+        ["--ek-tile" as string]: cat(index + 1),
+        minWidth: 112,
+        minHeight: 112,
+        maxWidth: 210,
+        padding: 18,
+        border: `3px solid ${C.ink}`,
         display: "flex",
         flexWrap: "wrap",
         alignItems: "center",
@@ -28,7 +29,7 @@ function Plate({ index, count, item }: { index: number; count: number; item: str
       }}
     >
       {Array.from({ length: count }, (_, i) => (
-        <PictureGlyph key={i} name={item} size={count > 6 ? 26 : 36} />
+        <PictureGlyph key={i} name={item} size={count > 6 ? 30 : 42} />
       ))}
     </motion.div>
   );
@@ -63,9 +64,7 @@ export const EqualGroups = defineComponent({
             <Plate key={i} index={i} count={per} item={item} />
           ))}
         </div>
-        <span className="ek-big-num" data-ek-equation="">
-          {eq}
-        </span>
+        <Equation text={eq} />
       </Panel>
     );
   },

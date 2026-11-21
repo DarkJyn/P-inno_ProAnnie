@@ -1,44 +1,45 @@
 import type { CSSProperties, ReactElement } from "react";
+import { ART } from "./art";
 
 /**
  * Thư viện hình nội bộ của EduKit (không tải ảnh mạng).
- * Mỗi khoá ổn định → emoji (hiển thị bằng phông emoji hệ thống) hoặc SVG vẽ tay.
+ * Mỗi khoá ổn định → tranh SVG vẽ tay v2 (pictures/art.tsx, cho các khoá hay dùng) hoặc emoji (đuôi dài, phông emoji hệ thống).
  * Khoá viết thường, nối bằng "-". Khoá lạ → hình dấu hỏi dễ thương.
  */
 export const PICTURE_CATEGORIES = {
   animals: {
-    cat: "🐱", dog: "🐶", chicken: "🐔", chick: "🐤", egg: "🥚", duck: "🦆", bird: "🐦",
-    fish: "🐟", frog: "🐸", tadpole: "svg:tadpole", butterfly: "🦋", caterpillar: "🐛",
-    cocoon: "svg:cocoon", bee: "🐝", ant: "🐜", snail: "🐌", cow: "🐮", buffalo: "🐃",
+    cat: "svg:cat", dog: "svg:dog", chicken: "🐔", chick: "svg:chick", egg: "svg:egg", duck: "svg:duck", bird: "svg:bird",
+    fish: "svg:fish", frog: "svg:frog", tadpole: "svg:tadpole", butterfly: "svg:butterfly", caterpillar: "svg:caterpillar",
+    cocoon: "svg:cocoon", chrysalis: "svg:chrysalis", bee: "🐝", ant: "🐜", snail: "🐌", cow: "🐮", buffalo: "🐃",
     pig: "🐷", horse: "🐴", rabbit: "🐰", monkey: "🐵", elephant: "🐘", tiger: "🐯",
     turtle: "🐢", whale: "🐳",
   },
   plants: {
-    seed: "svg:seed", sprout: "🌱", plant: "🪴", tree: "🌳", leaf: "🍃", flower: "🌸",
+    seed: "svg:seed", sprout: "svg:sprout", plant: "svg:plant", tree: "svg:tree", leaf: "svg:leaf", flower: "svg:flower",
     sunflower: "🌻", rice: "🌾", cactus: "🌵", mushroom: "🍄", root: "svg:root",
     "palm-tree": "🌴",
   },
   food: {
-    apple: "🍎", banana: "🍌", orange: "🍊", mango: "🥭", watermelon: "🍉", grapes: "🍇",
+    apple: "svg:apple", banana: "🍌", orange: "svg:orange", mango: "🥭", watermelon: "🍉", grapes: "🍇",
     strawberry: "🍓", carrot: "🥕", corn: "🌽", "rice-bowl": "🍚", bread: "🍞", milk: "🥛",
-    candy: "🍬", cookie: "🍪", cake: "🍰",
+    candy: "svg:candy", cookie: "🍪", cake: "svg:cake", pizza: "svg:pizza",
   },
   things: {
-    ball: "⚽", balloon: "🎈", star: "⭐", pencil: "✏️", book: "📕", crayon: "🖍️",
+    ball: "⚽", balloon: "svg:balloon", star: "svg:star", pencil: "✏️", book: "svg:book", crayon: "🖍️",
     block: "🧱", coin: "🪙", gift: "🎁", cup: "🥤", "glass-water": "svg:glass-water",
-    umbrella: "☂️", clock: "⏰", calendar: "📅", lightbulb: "💡", magnet: "🧲",
-    thermometer: "🌡️", stone: "🪨", wood: "🪵", house: "🏠", school: "🏫", lantern: "🏮",
+    umbrella: "☂️", clock: "svg:clock", calendar: "📅", lightbulb: "💡", magnet: "🧲",
+    thermometer: "🌡️", stone: "svg:stone", wood: "svg:wood", house: "svg:house", school: "🏫", lantern: "🏮",
     toothbrush: "🪥", soap: "🧼", bed: "🛏️", backpack: "🎒",
   },
   weather: {
-    sun: "☀️", cloud: "☁️", rain: "🌧️", "water-drop": "💧", rainbow: "🌈", snow: "❄️",
-    thunder: "⛈️", lightning: "⚡", wind: "🌬️", moon: "🌙", earth: "🌏", sea: "🌊",
+    sun: "svg:sun", cloud: "svg:cloud", rain: "svg:rain", "water-drop": "svg:water-drop", rainbow: "svg:rainbow", snow: "svg:snow",
+    thunder: "⛈️", lightning: "⚡", wind: "🌬️", moon: "svg:moon", earth: "🌏", sea: "svg:sea",
     steam: "svg:steam", fire: "🔥", ice: "🧊", mountain: "⛰️", sunrise: "🌅", night: "🌃",
     "hot-day": "🥵", "cold-day": "🥶",
   },
   body: {
-    eye: "👁️", ear: "👂", nose: "👃", mouth: "👄", tooth: "🦷", tongue: "👅", hand: "✋",
-    foot: "🦶", leg: "🦵", arm: "💪", brain: "🧠", heart: "❤️", lungs: "🫁", bone: "🦴",
+    eye: "👁️", ear: "👂", nose: "👃", mouth: "👄", tooth: "svg:tooth", tongue: "👅", hand: "✋",
+    foot: "🦶", leg: "🦵", arm: "💪", brain: "🧠", heart: "svg:heart", lungs: "svg:lungs", bone: "🦴",
     sleep: "😴", sneeze: "🤧", sick: "🤒", happy: "😊", sad: "😢", angry: "😠",
     baby: "👶", boy: "👦", girl: "👧", adult: "🧑", grandma: "👵", grandpa: "👴",
     family: "👨‍👩‍👧",
@@ -51,8 +52,8 @@ export const PICTURE_CATEGORIES = {
     circle: "svg:circle", square: "svg:square", triangle: "svg:triangle", rectangle: "svg:rectangle",
   },
   symbols: {
-    check: "svg:check", cross: "svg:cross", "arrow-up": "⬆️", "arrow-down": "⬇️",
-    "arrow-right": "➡️", plus: "➕", minus: "➖", sparkle: "✨",
+    check: "svg:check", cross: "svg:cross", "arrow-up": "svg:arrow-up", "arrow-down": "svg:arrow-down",
+    "arrow-right": "svg:arrow-right", plus: "svg:plus", minus: "svg:minus", sparkle: "svg:sparkle",
   },
 } as const satisfies Record<string, Record<string, string>>;
 
@@ -76,6 +77,8 @@ const ALIASES: Record<string, string> = {
   bicycle: "bike", scooter: "motorbike", airplane: "plane", aeroplane: "plane", sailboat: "boat",
   seedling: "sprout", bean: "seed", flowers: "flower", blossom: "flower", grass: "rice",
   rock: "stone", bulb: "lightbulb", light: "lightbulb", gem: "star", sweets: "candy",
+  pupa: "chrysalis", "nòng-nọc": "tadpole", "kén": "cocoon", "con-ếch": "frog", "giọt-nước": "water-drop",
+  "hơi-nước": "steam", "bánh": "cake", "răng": "tooth", "phổi": "lungs", "tim": "heart", "trái-tim": "heart",
   bowl: "rice-bowl", glass: "glass-water", "water-glass": "glass-water",
   // tiếng Việt không dấu / có dấu phổ biến
   "táo": "apple", tao: "apple", "chuối": "banana", "cam": "orange", "xoài": "mango",
@@ -114,6 +117,7 @@ export function isKnownPicture(raw: unknown): boolean {
 const INK = "var(--ek-color-ink, #1F2A44)";
 
 const SVGS: Record<string, () => ReactElement> = {
+  ...ART,
   unknown: () => (
     <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
       <circle cx="32" cy="34" r="26" fill="var(--ek-color-secondary, #FFC93C)" />
@@ -122,47 +126,6 @@ const SVGS: Record<string, () => ReactElement> = {
       <circle cx="33" cy="46" r="3.2" fill={INK} />
       <circle cx="19" cy="40" r="3" fill="var(--ek-color-accent, #FF8FB1)" opacity=".7" />
       <circle cx="45" cy="40" r="3" fill="var(--ek-color-accent, #FF8FB1)" opacity=".7" />
-    </svg>
-  ),
-  seed: () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <ellipse cx="32" cy="36" rx="15" ry="20" transform="rotate(-20 32 36)" fill="#A86B3C" stroke={INK} strokeWidth="2.5" />
-      <path d="M28 24c3 6 3 14 0 22" stroke="#7A4A26" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-    </svg>
-  ),
-  root: () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <path d="M32 6v20" stroke="#3FA34D" strokeWidth="5" strokeLinecap="round" />
-      <path d="M32 26v30M32 34l-12 12M32 34l12 10M32 44l-8 12M32 44l9 11" stroke="#A86B3C" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path d="M10 26h44" stroke="#7A4A26" strokeWidth="3" strokeDasharray="4 4" />
-    </svg>
-  ),
-  tadpole: () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <path d="M30 32c10-8 20 2 30-4" stroke="#3B4A3F" strokeWidth="5" fill="none" strokeLinecap="round" />
-      <circle cx="22" cy="32" r="13" fill="#4C5E50" stroke={INK} strokeWidth="2.5" />
-      <circle cx="18" cy="28" r="3" fill="#fff" />
-      <circle cx="18" cy="28" r="1.5" fill={INK} />
-    </svg>
-  ),
-  cocoon: () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <path d="M32 4v8" stroke="#7A4A26" strokeWidth="3" strokeLinecap="round" />
-      <ellipse cx="32" cy="36" rx="13" ry="24" fill="#B7D77A" stroke={INK} strokeWidth="2.5" />
-      <path d="M22 28h20M21 38h22M23 48h18" stroke="#7FA64A" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  ),
-  steam: () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      {[18, 32, 46].map((x) => (
-        <path key={x} d={`M${x} 56c-6-8 6-12 0-20s6-12 0-24`} stroke="#9BB8D3" strokeWidth="5" fill="none" strokeLinecap="round" />
-      ))}
-    </svg>
-  ),
-  "glass-water": () => (
-    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <path d="M16 8h32l-4 50H20z" fill="#EAF6FF" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M18.5 26h27l-2.6 30H21z" fill="#5EC2F2" />
     </svg>
   ),
   circle: () => (
@@ -235,10 +198,10 @@ export function PictureGlyph({
       </span>
     );
   }
-  const svg = SVGS[src ? src.slice(4) : "unknown"] ?? SVGS.unknown;
+  const Art = SVGS[src ? src.slice(4) : "unknown"] ?? SVGS.unknown;
   return (
-    <span className="ek-glyph" data-picture={src ? normalizePictureKey(name) : "unknown"} style={box} {...a11y}>
-      {svg()}
+    <span className="ek-glyph" data-picture={src ? normalizePictureKey(name) : "unknown"} data-art={src && ART[src.slice(4)] ? "v2" : undefined} style={box} {...a11y}>
+      <Art />
     </span>
   );
 }
