@@ -1,0 +1,269 @@
+# ProAnnie — Design system (W1)
+
+Ngày: 2026-11-21 · Nguồn quyết định: skill `ui-ux-pro-max` (`--design-system "kids education app playful friendly"`, domain `typography`, `google-fonts`, `color`, `ux`) + sub-skill `design-system` (kiến trúc token 3 lớp), `brand` (giọng thương hiệu), `design`/`ui-styling` (nhân vật, quy tắc style/responsive). Kết quả skill được điều chỉnh cho bối cảnh: trẻ 5–8 tuổi Việt Nam, app giọng nói, chưa biết đọc nhiều.
+
+Mã nguồn:
+- `packages/edukit/src/theme/tokens.css`: toàn bộ biến `--ek-*`
+- `packages/edukit/src/theme/fonts.css`: `@font-face` tự host
+- `packages/edukit/src/theme/index.ts`: `EduThemeProvider`, `annieStates`, `AnnieState`
+- `packages/edukit/src/assets/annie/AnnieAvatar.tsx` + `annie.css`: nhân vật Annie
+- `apps/web/public/fonts/*.woff2` + giấy phép OFL
+
+---
+
+## 1. Hướng phong cách
+
+**Style: "Soft clay"** (Claymorphism nhẹ). Skill xếp style này là *Best for: educational apps, children's apps*. Đặc trưng: khối bo tròn to, viền đậm màu mực (3–4px), bóng "đất nặn" hai lớp, màu tươi trên nền kem ấm. Hợp với trẻ 5–8 tuổi vì nhìn giống đồ chơi và cho thấy rõ cái gì bấm được. Hai điều chỉnh so với gợi ý gốc của skill:
+- **Nền kem ấm `#FFF8EC`** thay cho xanh lạnh `#EFF6FF`. Nền kem dịu mắt khi trẻ nhìn lâu, và các màu phân loại (đỏ/xanh/vàng) nổi hơn trên đó.
+- Bóng tô theo màu mực navy (`rgb(31 42 68 / …)`), không dùng đen thuần, để giữ cảm giác mềm.
+
+Skill cảnh báo tránh *"muted colors + low energy"* nên bảng màu giữ độ bão hoà cao. Riêng chữ thì luôn dùng màu mực đậm để đọc rõ.
+
+**Giọng thương hiệu (brand voice)**: Annie là "chị Annie" ấm áp, vui và kiên nhẫn.
+
+| Nét | Làm | Không làm |
+|---|---|---|
+| Ấm áp | "Bé hỏi hay quá!" | "Câu hỏi hợp lệ." |
+| Ngắn gọn | 1 câu ≤ 12 từ, nhãn ≤ 6 từ | đoạn văn dài |
+| Khen cụ thể | "Bé đếm đúng 5 quả táo rồi!" | "Giỏi." chung chung |
+| Kiên nhẫn | "Mình thử lại nhé!" | "Sai rồi." |
+
+## 2. Màu (token `--ek-color-*`)
+
+| Token | Giá trị | Vai trò | Tương phản đã kiểm |
+|---|---|---|---|
+| `bg` | `#FFF8EC` kem | nền app | ink 13.5:1 |
+| `bg-sunk` | `#FFF1D6` | vùng lõm (dock, khay) | ink-soft 6.6:1 |
+| `surface` | `#FFFFFF` | thẻ, sân khấu hình | ink 14.3:1 |
+| `ink` | `#1F2A44` navy | chữ chính, viền nét vẽ | — |
+| `ink-soft` | `#4A5578` | chữ phụ | bg 6.95:1, surface 7.3:1 |
+| `primary` (+`-strong`,`-soft`,`on-primary`) | `#2F5BEA` xanh học tập | nút mic, hành động chính | trắng/primary 5.5:1 |
+| `secondary` (+…) | `#FFC93C` vàng chơi | nhấn, sao, phần thưởng | ink/secondary 9.3:1 |
+| `accent` (+…) | `#FF8FB1` hồng | má Annie, nhấn vui | ink/accent 6.7:1 |
+| `success` (+`-soft`, `on-success`) | `#15803D` | đáp án đúng | trắng 5.0:1 |
+| `warning` (+…) | `#F59E0B` | gợi ý "thử lại" | ink 6.6:1 |
+| `danger` (+…) | `#D92D20` | lỗi (mic bị chặn) | trắng 4.8:1 |
+| `focus` | `#8B3DFF` tím | vòng focus bàn phím | bg 4.7:1 (cần ≥ 3:1) |
+| `cat-1..8` | coral `#FF6B6B`, cam `#FFA94D`, vàng `#FFD43B`, lá `#69DB7C`, bạc hà `#38D9A9`, trời `#4DABF7`, tím `#9775FA`, hồng `#F783AC` | tô vật thể, nhóm, bước | **chỉ dùng tô nền + viền ink, không làm màu chữ** |
+
+Quy tắc:
+- Đúng/sai **không chỉ phân biệt bằng màu**. Luôn kèm biểu tượng (✓ / ↻) và hoạt ảnh (nảy / lắc nhẹ).
+- Nhóm/bước dùng `cat-1..8` theo thứ tự. Số lượng do chính hình thể hiện, màu chỉ để tách nhóm.
+- Component không dùng `--ek-p-*` (lớp primitive) và không hard-code hex. Chỉ dùng token semantic/component, có thể kèm fallback `var(--ek-color-primary, #2F5BEA)`.
+
+## 3. Chữ
+
+- **Display: Baloo 2** (biến thiên 400–800). Skill gợi ý cặp "Kids/Education" là Baloo 2 + Comic Neue. Baloo 2 nét tròn, dày, thân thiện, và có subset `vietnamese`.
+- **Body: Nunito** (biến thiên 200–1000). **Đổi Comic Neue sang Nunito** vì Comic Neue không có subset tiếng Việt (dấu chồng sẽ rơi về phông hệ thống, lệch nét). Nunito có trong 2 cặp kid-friendly khác mà skill gợi ý (Fredoka+Nunito, Claymorphism Nunito), nét tròn và đọc rõ ở cỡ lớn.
+- Cả hai dùng giấy phép **SIL OFL 1.1**, lấy từ `@fontsource-variable/*@5.3.0`, tự host 3 subset latin / latin-ext / vietnamese, tách bằng `unicode-range`. Tổng ~158 KB, trình duyệt chỉ tải subset cần dùng.
+- **Đã kiểm glyph** bằng fontTools: cả hai phủ đủ `ẫ ậ ữ ợ ỷ đ Đ ă â ê ô ơ ư`, toàn bộ nguyên âm có dấu, và a–z/A–Z/0–9. Kết quả: thiếu 0 glyph.
+
+| Token | Giá trị | Dùng |
+|---|---|---|
+| `--ek-font-size-xs` | 14px | chú thích cho phụ huynh, **không dùng cho trẻ** |
+| `-sm` | 16px | thân bài màn phụ huynh |
+| `-md` | 20px | chữ mặc định trong `.ek-root`, nhãn hình |
+| `-lg` | 24px | lựa chọn quiz, nhãn to |
+| `-xl` | 32px | tiêu đề Scene |
+| `-2xl` | 44px | con số trong hình |
+| `-3xl` | 60px | số lớn / khen thưởng |
+
+`--ek-line-height-body: 1.5` (dấu chồng tiếng Việt cần ≥ 1.4), `--ek-line-height-tight: 1.15` cho tiêu đề. Độ đậm: `--ek-font-weight-regular 500`, `-bold 700`, `-black 800`.
+
+### Quy tắc chữ cho trẻ
+1. **Nhãn ≤ 6 từ**, tiêu đề Scene = biểu tượng + ≤ 6 từ. Câu hỏi quiz ≤ 10 từ, và Annie luôn đọc to câu hỏi.
+2. **Biểu tượng đi trước chữ.** Mọi nút cho trẻ phải hiểu được khi chỉ nhìn biểu tượng. Chữ là phụ (cho phụ huynh, và làm nhãn cho trình đọc màn hình).
+3. Không viết HOA toàn bộ (dấu tiếng Việt khó đọc), không in nghiêng, không chữ chạy.
+4. Chữ trẻ đọc dùng tối thiểu `--ek-font-size-md` (20px), màu `ink` hoặc `ink-soft`, không bao giờ đặt trên `cat-*`.
+5. Số dùng Baloo 2 cỡ `2xl`/`3xl` (chữ số tròn, dễ đếm).
+
+## 4. Hình khối, khoảng cách, bóng, chuyển động
+
+- Bo góc: `--ek-radius-sm 10px` (chip), `-md 16px` (nút, ô), `-lg 28px` (thẻ, sân khấu), `-pill 999px`.
+- Khoảng cách: `--ek-space-1..8` = 4, 8, 12, 16, 24, 32, 48, 64px. Chọn mật độ "rộng rãi" (density 2/10).
+- Bóng: `--ek-shadow-sm` (chip), `-md` (thẻ), `-pop` (nút chính, phần tử đang focus-step). `--ek-focus-ring` gồm vòng trắng 4px rồi vòng tím 4px.
+- Chuyển động: `--ek-motion-fast 150ms` (phản hồi nhấn), `-base 260ms` (vào/ra), `-slow 450ms` (nhấn mạnh); `--ek-motion-ease-bounce` cho thứ vui (xuất hiện, đúng), `-ease-out` cho thứ chức năng. Mỗi màn hình tối đa 1–2 phần tử chuyển động liên tục (Annie + phần tử đang focus).
+- **Reduced motion**: dưới `prefers-reduced-motion: reduce`, mọi `--ek-motion-*` về `0.01ms` và `ease-bounce` thành `linear`. Annie dừng mọi vòng lặp nhưng vẫn phân biệt được trạng thái nhờ tư thế tĩnh. Component có hoạt ảnh lặp phải tự tắt trong media query này.
+
+### Token lớp component
+| Token | Giá trị | Ý nghĩa |
+|---|---|---|
+| `--ek-touch-min` | 64px | **vùng chạm tối thiểu cho trẻ** (lớn hơn 44/48 của iOS/Android vì ngón tay nhỏ, thao tác chưa chính xác) |
+| `--ek-touch-gap` | 12px | khoảng cách tối thiểu giữa 2 vùng chạm |
+| `--ek-mic-size` | 112px | nút mic chính (phone: 96px) |
+| `--ek-annie-*` | skin, skin-shade, hair, shirt, clip, cheek, line, glow-listen, glow-think | màu nhân vật |
+
+## 5. Nhân vật Annie
+
+Annie là nhân vật gốc: bé gái mặt tròn, tóc bob nâu sẫm với hai búi nhỏ, kẹp tóc ngôi sao vàng, áo xanh `primary` có ngôi sao. Nhân vật vẽ bằng SVG inline (viewBox 200×200), viền mực 4px đồng bộ style clay, không tải tài nguyên mạng.
+
+`<AnnieAvatar state size={160} />` có `role="img"`, `aria-label` và `<title>` tiếng Việt, `data-state` để test/QA.
+
+| state | aria-label | Tư thế tĩnh | Hoạt ảnh |
+|---|---|---|---|
+| `idle` | Annie đang chờ bé | mắt mở, cười nhẹ, quầng xanh nhạt | thở nhẹ + chớp mắt |
+| `listening` | Annie đang nghe bé nói | mắt to, miệng mím cười, 3 vòng sóng âm bên phải, quầng xanh lá | nghiêng đầu về phía bé, sóng âm lan ra |
+| `thinking` | Annie đang suy nghĩ | mắt liếc lên, bong bóng "…", quầng hồng | lắc lư chậm, 3 chấm nảy |
+| `speaking` | Annie đang nói | miệng mở tròn | miệng mấp máy + gật nhẹ |
+| `happy` | Annie đang rất vui | mắt cười ^ ^, miệng cười to, 3 ngôi sao, quầng vàng | nhún nhảy + sao lấp lánh |
+
+Ánh xạ từ `VoiceState` (W4) sang AnnieState: `idle→idle`, `connecting→thinking`, `listening→listening`, `thinking→thinking`, `speaking→speaking`, `error→idle` (kèm thẻ lỗi thân thiện). `happy` dùng ~2 s sau khi trẻ trả lời quiz đúng.
+
+## 6. Tương tác & khả năng tiếp cận
+- Vùng chạm ≥ `--ek-touch-min` (64px), cách nhau ≥ 12px. Nút mic 112px.
+- Không có thao tác nào chỉ dựa vào hover. Nhấn có phản hồi trong ≤ `--ek-motion-fast`: nút lún xuống (bóng `pop` thành `sm`, `translateY(4px)`).
+- Mọi nút chỉ có biểu tượng phải có `aria-label` tiếng Việt. Focus hiện rõ bằng `--ek-focus-ring`.
+- Luôn có trạng thái phản hồi: trẻ không bao giờ phải chờ trong im lặng. Annie đổi state và nút mic đổi dạng ngay khi có sự kiện.
+- Thông báo lỗi (mic bị chặn, mất mạng) dùng 1 biểu tượng + ≤ 6 từ + Annie nói lời giải thích. Phần chi tiết cho phụ huynh đặt sau nút "ⓘ".
+
+## 7. Đặc tả layout (W5 triển khai)
+
+Breakpoint (mobile-first trong CSS, nhưng **tablet ngang là thiết kế chính**):
+
+| Tên | Điều kiện | Ghi chú |
+|---|---|---|
+| `phone` | `< 600px` (dọc) | phụ |
+| `tablet-portrait` | `600–899px` | dùng layout phone, phóng to |
+| `tablet-landscape` (chính) | `≥ 900px` **và** `orientation: landscape` | 1024×768, 1180×820, 1366×1024 |
+
+Chung: `html, body { height: 100% }`, khung app `height: 100dvh; overflow: hidden` (không cuộn ngang, sân khấu tự co). `padding: max(var(--ek-space-4), env(safe-area-inset-*))`. Bọc tất cả trong `<EduThemeProvider>`.
+
+### 7.1 Màn hình trò chuyện — tablet ngang
+```
+grid-template-columns: 300px 1fr;   gap: var(--ek-space-5)
+grid-template-rows:    64px 1fr 136px
+areas: "top   top"
+       "annie stage"
+       "dock  dock"
+```
+- `top` (64px): trái là nút ⌂/Gallery (64×64, icon-only, aria-label); phải là chip trạng thái chế độ (`Thử nghiệm` khi mock) và nút ⓘ phụ huynh.
+- `annie`: cột dọc, căn giữa. `<AnnieAvatar size={220}>`, dưới là chip trạng thái (icon + ≤ 3 từ: "Đang nghe…", "Đang nghĩ…", "Đang nói…"), dưới nữa là bong bóng phụ đề lời Annie gần nhất (`font-size-md`, tối đa 3 dòng, `line-clamp: 3`, nền `surface`, `radius-lg`). Phụ đề chỉ để phụ huynh đọc kèm, có thể ẩn.
+- `stage`: thẻ `surface`, `radius-lg`, `shadow-md`, `padding: var(--ek-space-5)`, `overflow: hidden`, chứa `<Renderer>` (Scene). **Vùng quiz** là phần cuối Scene: giữ `min-height: 180px` ở đáy stage cho Quiz (các lựa chọn ≥ 96×96, ≥ 2 cột). Khi chưa có hình, hiện placeholder (Annie nhỏ + "Bé hỏi Annie nhé!" + 3 thẻ gợi ý câu hỏi dạng icon, chạm vào là hỏi).
+- `dock` (136px, nền `bg-sunk`, `radius-lg` ở trên): nút mic `--ek-mic-size` (112px) ở giữa. **Chế độ mock**: ô nhập chữ nằm bên trái mic (`flex: 1; max-width: 560px; height: 64px; radius-pill; font-size-md`) + nút gửi ➤ 64px; giữa ô nhập và mic cách `space-5`.
+
+### 7.2 Màn hình trò chuyện — phone dọc
+```
+grid-template-rows: 72px 1fr auto auto    (top, stage, [typing], dock)
+```
+- `top` (72px): `<AnnieAvatar size={64}>` + chip trạng thái ở trái; nút ⌂ và ⓘ ở phải (64×64).
+- `stage`: như tablet, `padding: var(--ek-space-4)`. Quiz trong Scene dùng 2 cột, lựa chọn ≥ 72px cao.
+- `typing` (chỉ mock): ô nhập 56–64px + nút gửi 64px, ngay trên dock.
+- `dock` (112px): mic 96px ở giữa.
+
+### 7.3 Nút mic (trạng thái)
+| Trạng thái | Hình | aria-label |
+|---|---|---|
+| sẵn sàng | nền `primary`, icon 🎤 trắng, `shadow-pop` | "Bấm để nói với Annie" |
+| đang nghe | nền `success`, 2 vòng sóng lan (tắt khi reduced-motion) | "Annie đang nghe" |
+| Annie đang nói | nền `surface`, viền `primary`, icon ✋ | "Chạm để ngắt lời" |
+| đang kết nối/nghĩ | nền `primary-soft`, 3 chấm | "Đợi Annie một chút" |
+| lỗi/không có mic | nền `danger-soft`, icon mic gạch | "Không dùng được mic" (và mở ô nhập chữ) |
+
+### 7.4 Màn hình đồng ý phụ huynh
+Dành cho người lớn: được phép nhiều chữ hơn (`font-size-sm/md`), tối đa 640px rộng, căn giữa, thẻ `surface`.
+
+### 7.5 Gallery
+`grid-template-columns: repeat(auto-fill, minmax(340px, 1fr))`, `gap: var(--ek-space-5)`. Mỗi thẻ: tiêu đề (icon + tên kind), khung hình `aspect-ratio: 4/3`, nút "Phóng to" để mở modal toàn màn hình. Hàng chip lọc theo nhóm (Toán / Tự nhiên / Tất cả) cuộn ngang được bên trong hàng của nó, trang không cuộn ngang. Phone: 1 cột.
+
+## 8. Mockup văn bản
+
+### 8.1 Đồng ý phụ huynh (tablet ngang)
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│                         [Annie 160 · idle]                           │
+│                 Chào ba mẹ! Mình là Annie 👋                          │
+│ ┌──────────────────────────────────────────────────────────────────┐ │
+│ │ Trước khi bé trò chuyện, ba mẹ đọc giúp nhé:                     │ │
+│ │  🎤  Giọng bé được gửi tới Google (Gemini) để trả lời ngay.      │ │
+│ │  🚫  ProAnnie KHÔNG lưu ghi âm, không lưu lời nói của bé.         │ │
+│ │  🧒  Dành cho bé 5–8 tuổi, nên có người lớn ở gần.                │ │
+│ │  ⏹  Có thể dừng bất cứ lúc nào bằng nút ✋.                      │ │
+│ │  ⓘ  Chi tiết: Luật BVDLCN 91/2025 · NĐ 356/2025  [Xem thêm]      │ │
+│ │                                                                  │ │
+│ │  [☐] Tôi là cha/mẹ/người giám hộ và đồng ý      (ô 32px, nhãn    │ │
+│ │                                                   chạm cả dòng)  │ │
+│ │                                                                  │ │
+│ │        ┌──────────────────────────────┐                          │ │
+│ │        │   ✓  Đồng ý và bắt đầu       │  (64px, primary,          │ │
+│ │        └──────────────────────────────┘   disabled tới khi tick)  │ │
+│ │           Dùng chế độ gõ chữ (không mic)   (link phụ, ink-soft)   │ │
+│ └──────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### 8.2 Trò chuyện (tablet ngang, chế độ mock)
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ [⌂]  [🖼]                                        (Thử nghiệm)   [ⓘ]      │ 64
+├───────────────────┬──────────────────────────────────────────────────────┤
+│                   │ ┌──────────────────────────────────────────────────┐ │
+│   [ ANNIE 220 ]   │ │  🌧  Vì sao trời mưa?                (Scene title)│ │
+│    (speaking)     │ │                                                  │ │
+│                   │ │   ①☀️ Nắng ──▶ ②💨 Hơi nước ──▶ ③☁️ Mây ──▶ ④🌧    │ │
+│  ( 🔊 Đang nói… ) │ │         (bước 2 đang focus: phóng to + viền pop) │ │
+│                   │ │                                                  │ │
+│ ┌───────────────┐ │ │ ─ ─ ─ ─ ─ ─ ─ ─ quiz (min 180px) ─ ─ ─ ─ ─ ─ ─ ─ │ │
+│ │ "Nắng làm nước│ │ │  ❓ Mây làm từ gì?                                │ │
+│ │  bay lên đó!" │ │ │  ┌──────┐  ┌──────┐  ┌──────┐                   │ │
+│ └───────────────┘ │ │  │ 💧   │  │ 🪨   │  │ 🍬   │  (≥96px, chạm)    │ │
+│                   │ │  │ Nước │  │ Đá   │  │ Kẹo  │                   │ │
+│                   │ │  └──────┘  └──────┘  └──────┘                   │ │
+│                   │ └──────────────────────────────────────────────────┘ │
+├───────────────────┴──────────────────────────────────────────────────────┤
+│   ┌───────────────────────────────────────┐ [➤]        ╭──────╮          │
+│   │ ⌨ Bé hỏi Annie gì nào?                │            │  🎤  │ 112px    │ 136
+│   └───────────────────────────────────────┘            ╰──────╯          │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+Live mode: bỏ ô nhập, mic ở chính giữa dock.
+
+### 8.3 Trò chuyện (phone dọc)
+```
+┌──────────────────────────────┐
+│ [Annie64] (👂 Đang nghe) [⌂][ⓘ]│ 72
+├──────────────────────────────┤
+│ ┌──────────────────────────┐ │
+│ │ 🍎 3 + 2 = ?             │ │
+│ │  🍎🍎🍎   ➕   🍎🍎        │ │
+│ │                          │ │
+│ │ ❓ Có mấy quả táo?        │ │
+│ │ ┌────┐ ┌────┐            │ │
+│ │ │ 4  │ │ 5  │  (≥72px)   │ │
+│ │ └────┘ └────┘            │ │
+│ │ ┌────┐ ┌────┐            │ │
+│ │ │ 6  │ │ 3  │            │ │
+│ │ └────┘ └────┘            │ │
+│ └──────────────────────────┘ │
+│ [⌨ Bé hỏi gì nào?      ][➤] │ (mock)
+│           ╭────╮             │
+│           │ 🎤 │ 96px         │ 112
+│           ╰────╯             │
+└──────────────────────────────┘
+```
+
+### 8.4 Gallery (tablet ngang)
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ [←]  🖼 Thư viện hình                                                │
+│ ( Tất cả ) ( 🔢 Toán ) ( 🌱 Tự nhiên )          ← chip 48–64px        │
+├──────────────────────────────────────────────────────────────────────┤
+│ ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐       │
+│ │ 🔢 counting      │ │ 📏 number_line    │ │ 🧩 part_whole     │       │
+│ │ ┌──────────────┐ │ │ ┌──────────────┐ │ │ ┌──────────────┐ │       │
+│ │ │  (fixture    │ │ │ │  🐸 0─1─2─3─4 │ │ │ │   [ 5 ]      │ │       │
+│ │ │   render 4:3)│ │ │ │              │ │ │ │  [2]  [3]    │ │       │
+│ │ └──────────────┘ │ │ └──────────────┘ │ │ └──────────────┘ │       │
+│ │        [⤢ Phóng to]│ │      [⤢ Phóng to]│ │      [⤢ Phóng to]│       │
+│ └──────────────────┘ └──────────────────┘ └──────────────────┘       │
+│  … 12 kind + hàng "Annie" hiển thị 5 state AnnieAvatar               │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+## 9. Checklist trước khi giao (từ skill)
+- [x] Chữ đạt tương phản ≥ 4.5:1 (đã đo, xem bảng §2)
+- [x] Focus nhìn thấy rõ (`--ek-focus-ring`)
+- [x] Tôn trọng `prefers-reduced-motion` (token + `annie.css`)
+- [x] Phông tự host, có dấu tiếng Việt, OFL
+- [ ] (W2/W5) Nút icon-only có `aria-label` tiếng Việt; vùng chạm ≥ 64px; không cuộn ngang ở 375 / 768 / 1024 / 1366px
+- [ ] (W5) Kiểm tra chụp màn hình tablet ngang + phone dọc
+- Ghi chú: skill khuyên "không dùng emoji làm icon". Với nội dung cho trẻ (`Picture`), spec cho phép emoji/SVG. Với **nút điều khiển** (mic, gửi, home), nên dùng SVG nội bộ thay emoji để hiển thị giống nhau trên mọi thiết bị. Emoji trong mockup chỉ là ký hiệu minh hoạ.

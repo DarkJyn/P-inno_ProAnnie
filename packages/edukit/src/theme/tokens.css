@@ -1,0 +1,179 @@
+/*
+ * EduKit design tokens — ProAnnie (W1)
+ * Three layers: primitive (--ek-p-*) -> semantic (--ek-color-*, --ek-font-*, ...) -> component (--ek-annie-*, --ek-touch-*).
+ * Components MUST use semantic/component tokens only (never --ek-p-* or raw hex).
+ * Light theme only (kids app). Contrast verified (WCAG 2.2):
+ *   ink/bg 13.5:1 · ink/surface 14.3:1 · ink-soft/bg 6.95:1 · ink-soft/surface 7.3:1
+ *   on-primary/primary 5.5:1 · on-secondary/secondary 9.3:1 · on-accent/accent 6.7:1
+ *   on-success 5.0:1 · on-warning 6.6:1 · on-danger 4.8:1 · focus ring vs bg 4.7:1 (>=3:1 needed)
+ * Decision log: docs/design/design-system.md
+ */
+
+:root,
+.ek-root {
+  /* ---------- Layer 1: primitives ---------- */
+  --ek-p-cream-50: #fffdf7;
+  --ek-p-cream-100: #fff8ec;
+  --ek-p-cream-200: #fff1d6;
+  --ek-p-cream-300: #f6e3bf;
+  --ek-p-white: #ffffff;
+  --ek-p-navy-900: #1f2a44;
+  --ek-p-navy-600: #4a5578;
+  --ek-p-navy-300: #c9cfe0;
+  --ek-p-blue-100: #e7eeff;
+  --ek-p-blue-500: #2f5bea;
+  --ek-p-blue-700: #1e40af;
+  --ek-p-sun-100: #fff4cc;
+  --ek-p-sun-400: #ffc93c;
+  --ek-p-sun-600: #e8a400;
+  --ek-p-pink-100: #ffe4ee;
+  --ek-p-pink-300: #ff8fb1;
+  --ek-p-pink-500: #e0457b;
+  --ek-p-green-100: #dcfce7;
+  --ek-p-green-700: #15803d;
+  --ek-p-amber-100: #fef3c7;
+  --ek-p-amber-500: #f59e0b;
+  --ek-p-red-100: #fee4e2;
+  --ek-p-red-600: #d92d20;
+  --ek-p-violet-500: #8b3dff;
+  --ek-p-skin-200: #ffd9bf;
+  --ek-p-skin-300: #f7c2a0;
+  --ek-p-hair-900: #3b2a26;
+
+  /* ---------- Layer 2: semantic colors ---------- */
+  --ek-color-bg: var(--ek-p-cream-100);
+  --ek-color-bg-sunk: var(--ek-p-cream-200);
+  --ek-color-surface: var(--ek-p-white);
+  --ek-color-surface-raised: var(--ek-p-cream-50);
+  --ek-color-border: var(--ek-p-cream-300);
+  --ek-color-ink: var(--ek-p-navy-900);
+  --ek-color-ink-soft: var(--ek-p-navy-600);
+  --ek-color-ink-faint: var(--ek-p-navy-300); /* decorative only, never text */
+
+  --ek-color-primary: var(--ek-p-blue-500);
+  --ek-color-primary-strong: var(--ek-p-blue-700);
+  --ek-color-primary-soft: var(--ek-p-blue-100);
+  --ek-color-on-primary: var(--ek-p-white);
+
+  --ek-color-secondary: var(--ek-p-sun-400);
+  --ek-color-secondary-strong: var(--ek-p-sun-600);
+  --ek-color-secondary-soft: var(--ek-p-sun-100);
+  --ek-color-on-secondary: var(--ek-p-navy-900);
+
+  --ek-color-accent: var(--ek-p-pink-300);
+  --ek-color-accent-strong: var(--ek-p-pink-500);
+  --ek-color-accent-soft: var(--ek-p-pink-100);
+  --ek-color-on-accent: var(--ek-p-navy-900);
+
+  --ek-color-success: var(--ek-p-green-700);
+  --ek-color-success-soft: var(--ek-p-green-100);
+  --ek-color-on-success: var(--ek-p-white);
+  --ek-color-warning: var(--ek-p-amber-500);
+  --ek-color-warning-soft: var(--ek-p-amber-100);
+  --ek-color-on-warning: var(--ek-p-navy-900);
+  --ek-color-danger: var(--ek-p-red-600);
+  --ek-color-danger-soft: var(--ek-p-red-100);
+  --ek-color-on-danger: var(--ek-p-white);
+
+  --ek-color-focus: var(--ek-p-violet-500);
+
+  /* Categorical fills for objects/groups/steps (fills with ink outline; never as text color). */
+  --ek-color-cat-1: #ff6b6b; /* coral   - táo, đỏ */
+  --ek-color-cat-2: #ffa94d; /* orange  - cam */
+  --ek-color-cat-3: #ffd43b; /* sun     - vàng */
+  --ek-color-cat-4: #69db7c; /* leaf    - lá */
+  --ek-color-cat-5: #38d9a9; /* mint    - nước/biển */
+  --ek-color-cat-6: #4dabf7; /* sky     - trời */
+  --ek-color-cat-7: #9775fa; /* violet  - tím */
+  --ek-color-cat-8: #f783ac; /* pink    - hồng */
+
+  /* ---------- Typography ---------- */
+  --ek-font-display: "Baloo 2", "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --ek-font-body: "Nunito", ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ek-font-size-xs: 0.875rem;  /* 14px - parent fine print only */
+  --ek-font-size-sm: 1rem;      /* 16px - parent body, captions */
+  --ek-font-size-md: 1.25rem;   /* 20px - kid body / labels */
+  --ek-font-size-lg: 1.5rem;    /* 24px - quiz options, big labels */
+  --ek-font-size-xl: 2rem;      /* 32px - scene title */
+  --ek-font-size-2xl: 2.75rem;  /* 44px - numbers in visuals */
+  --ek-font-size-3xl: 3.75rem;  /* 60px - hero numbers / celebration */
+  --ek-font-weight-regular: 500;
+  --ek-font-weight-bold: 700;
+  --ek-font-weight-black: 800;
+  --ek-line-height-tight: 1.15;
+  --ek-line-height-body: 1.5; /* Vietnamese stacked diacritics need >=1.4 */
+
+  /* ---------- Shape & space ---------- */
+  --ek-radius-sm: 10px;
+  --ek-radius-md: 16px;
+  --ek-radius-lg: 28px;
+  --ek-radius-pill: 999px;
+
+  --ek-space-1: 4px;
+  --ek-space-2: 8px;
+  --ek-space-3: 12px;
+  --ek-space-4: 16px;
+  --ek-space-5: 24px;
+  --ek-space-6: 32px;
+  --ek-space-7: 48px;
+  --ek-space-8: 64px;
+
+  /* Soft "clay" shadows tinted with ink (never pure black). */
+  --ek-shadow-sm: 0 2px 0 rgb(31 42 68 / 0.1), 0 2px 6px rgb(31 42 68 / 0.08);
+  --ek-shadow-md: 0 4px 0 rgb(31 42 68 / 0.1), 0 10px 24px rgb(31 42 68 / 0.12);
+  --ek-shadow-pop: 0 6px 0 rgb(31 42 68 / 0.18), 0 16px 32px rgb(31 42 68 / 0.18);
+  --ek-focus-ring: 0 0 0 4px var(--ek-color-surface), 0 0 0 8px var(--ek-color-focus);
+
+  /* ---------- Motion ---------- */
+  --ek-motion-fast: 150ms;
+  --ek-motion-base: 260ms;
+  --ek-motion-slow: 450ms;
+  --ek-motion-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ek-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ---------- Layer 3: component tokens ---------- */
+  --ek-touch-min: 64px;       /* minimum kid touch target */
+  --ek-touch-gap: 12px;       /* min gap between targets */
+  --ek-mic-size: 112px;       /* main mic button */
+  --ek-annie-skin: var(--ek-p-skin-200);
+  --ek-annie-skin-shade: var(--ek-p-skin-300);
+  --ek-annie-hair: var(--ek-p-hair-900);
+  --ek-annie-shirt: var(--ek-color-primary);
+  --ek-annie-clip: var(--ek-color-secondary);
+  --ek-annie-cheek: var(--ek-color-accent);
+  --ek-annie-line: var(--ek-color-ink);
+  --ek-annie-glow-listen: var(--ek-color-cat-5);
+  --ek-annie-glow-think: var(--ek-color-cat-7);
+}
+
+.ek-root {
+  background: var(--ek-color-bg);
+  color: var(--ek-color-ink);
+  font-family: var(--ek-font-body);
+  font-size: var(--ek-font-size-md);
+  font-weight: var(--ek-font-weight-regular);
+  line-height: var(--ek-line-height-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ek-root :where(h1, h2, h3) {
+  font-family: var(--ek-font-display);
+  font-weight: var(--ek-font-weight-black);
+  line-height: var(--ek-line-height-tight);
+}
+
+.ek-root :where(button, [role="button"], a, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--ek-focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .ek-root {
+    --ek-motion-fast: 0.01ms;
+    --ek-motion-base: 0.01ms;
+    --ek-motion-slow: 0.01ms;
+    --ek-motion-ease-bounce: linear;
+  }
+}

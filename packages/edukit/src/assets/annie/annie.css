@@ -1,0 +1,136 @@
+/*
+ * Annie mascot animations. One gentle loop per state; colors come from --ek-annie-* tokens.
+ * Loop durations derive from --ek-motion-slow/base; under prefers-reduced-motion all loops stop
+ * and each state stays recognisable by its static pose (eyes, mouth, effect icons).
+ */
+.ek-annie {
+  display: inline-block;
+  overflow: visible;
+  flex: none;
+}
+.ek-annie :where(g, path, circle, ellipse) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ek-annie__halo {
+  fill: var(--ek-color-primary-soft);
+  transition: fill var(--ek-motion-base) var(--ek-motion-ease-out);
+}
+.ek-annie--listening .ek-annie__halo { fill: var(--ek-color-success-soft); }
+.ek-annie--thinking .ek-annie__halo { fill: var(--ek-color-accent-soft); }
+.ek-annie--speaking .ek-annie__halo { fill: var(--ek-color-primary-soft); }
+.ek-annie--happy .ek-annie__halo { fill: var(--ek-color-secondary-soft); }
+
+.ek-annie__head { transform-origin: 50% 92%; }
+.ek-annie__eyes { transform-origin: 50% 50%; }
+
+/* idle: slow breathing + blink */
+.ek-annie--idle .ek-annie__figure {
+  animation: ek-annie-breathe calc(var(--ek-motion-slow) * 7) ease-in-out infinite;
+}
+.ek-annie--idle .ek-annie__eyes,
+.ek-annie--listening .ek-annie__eyes,
+.ek-annie--speaking .ek-annie__eyes {
+  animation: ek-annie-blink calc(var(--ek-motion-slow) * 9) linear infinite;
+}
+
+/* listening: head tilts toward the child, sound rings pulse */
+.ek-annie--listening .ek-annie__head {
+  animation: ek-annie-tilt calc(var(--ek-motion-slow) * 4) ease-in-out infinite alternate;
+}
+.ek-annie__wave {
+  fill: none;
+  stroke: var(--ek-annie-glow-listen);
+  stroke-width: 5;
+  stroke-linecap: round;
+  animation: ek-annie-wave calc(var(--ek-motion-slow) * 3) var(--ek-motion-ease-out) infinite;
+}
+.ek-annie__wave:nth-child(2) { animation-delay: calc(var(--ek-motion-slow) * 0.6); }
+.ek-annie__wave:nth-child(3) { animation-delay: calc(var(--ek-motion-slow) * 1.2); }
+
+/* thinking: gentle sway, bouncing dots */
+.ek-annie--thinking .ek-annie__head {
+  animation: ek-annie-sway calc(var(--ek-motion-slow) * 6) ease-in-out infinite alternate;
+}
+.ek-annie__bubble { fill: var(--ek-color-surface); stroke: var(--ek-annie-line); stroke-width: 3; }
+.ek-annie__dot {
+  fill: var(--ek-annie-glow-think);
+  animation: ek-annie-dot calc(var(--ek-motion-slow) * 3) var(--ek-motion-ease-bounce) infinite;
+}
+.ek-annie__dot:nth-of-type(2) { animation-delay: calc(var(--ek-motion-slow) * 0.4); }
+.ek-annie__dot:nth-of-type(3) { animation-delay: calc(var(--ek-motion-slow) * 0.8); }
+
+/* speaking: mouth opens/closes, slight nod */
+.ek-annie--speaking .ek-annie__mouth {
+  animation: ek-annie-talk var(--ek-motion-base) ease-in-out infinite alternate;
+}
+.ek-annie--speaking .ek-annie__head {
+  animation: ek-annie-nod calc(var(--ek-motion-slow) * 4) ease-in-out infinite;
+}
+
+/* happy: little hop + twinkling sparkles */
+.ek-annie--happy .ek-annie__figure {
+  animation: ek-annie-hop calc(var(--ek-motion-slow) * 2.2) var(--ek-motion-ease-bounce) infinite;
+}
+.ek-annie__sparkle {
+  fill: var(--ek-annie-clip);
+  stroke: var(--ek-annie-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  animation: ek-annie-twinkle calc(var(--ek-motion-slow) * 3) ease-in-out infinite;
+}
+.ek-annie__sparkle:nth-of-type(2) { animation-delay: calc(var(--ek-motion-slow) * 1); }
+.ek-annie__sparkle:nth-of-type(3) { animation-delay: calc(var(--ek-motion-slow) * 2); }
+
+@keyframes ek-annie-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.012); }
+}
+@keyframes ek-annie-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes ek-annie-tilt {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(-8deg); }
+}
+@keyframes ek-annie-wave {
+  0% { opacity: 0; transform: scale(0.7); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+@keyframes ek-annie-sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+@keyframes ek-annie-dot {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-5px); }
+}
+@keyframes ek-annie-talk {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.35); }
+}
+@keyframes ek-annie-nod {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2deg); }
+}
+@keyframes ek-annie-hop {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-9px); }
+  55% { transform: translateY(0); }
+}
+@keyframes ek-annie-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.1) rotate(20deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ek-annie,
+  .ek-annie * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ek-annie__wave,
+  .ek-annie__sparkle { opacity: 1; }
+}
