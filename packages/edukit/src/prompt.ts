@@ -1,0 +1,64 @@
+import { VISUAL_KINDS } from "@proannie/contracts";
+import { edukitLibrary } from "./library";
+import { edukitFixtures } from "./fixtures";
+import { PICTURE_CATEGORIES } from "./pictures";
+
+/** Gợi ý component chính cho từng `plan.kind`. */
+export const KIND_TO_COMPONENT: Record<(typeof VISUAL_KINDS)[number], string> = {
+  counting: "CountingObjects",
+  number_line: "NumberLine",
+  part_whole: "PartWhole",
+  equal_groups: "EqualGroups",
+  fraction: "FractionBar",
+  process_steps: "ProcessSteps",
+  cycle: "Cycle",
+  labeled_scene: "LabeledScene",
+  compare: "Compare",
+  timeline: "Timeline",
+  clock: "ClockFace",
+  shapes: "ShapeSet",
+};
+
+/** Các ví dụ trong prompt (≥ 4 kind). */
+export const PROMPT_EXAMPLE_KINDS = ["cycle", "counting", "number_line", "labeled_scene", "clock", "equal_groups"] as const;
+
+const PREAMBLE = `You are the Illustrator of ProAnnie, a voice tutor for Vietnamese children aged 5-8 (kindergarten 5-6, grade 1, grade 2).
+You receive a VisualPlan JSON {topic, ageBand, kind, keyIdea, steps?, data?, quiz?} and must output ONE OpenUI Lang program that draws a kid-friendly, icon-first picture for it.
+Young children cannot read well: pictures carry the meaning, text is minimal. Annie speaks the explanation; the picture must match what she says.
+Output ONLY OpenUI Lang code: no markdown fences, no comments, no prose before or after.`;
+
+const RULES = [
+  "The first line is always `root = Scene(\"<title>\", [<main>, <quiz>], \"<icon>\")`. The root is ALWAYS Scene; never put Scene inside another component.",
+  "All visible text is Vietnamese with full diacritics. Every title and label has at most 6 words; Quiz questions at most 10 words.",
+  "Use exactly ONE main visual chosen from plan.kind: " +
+    Object.entries(KIND_TO_COMPONENT)
+      .map(([k, c]) => `${k} → ${c}`)
+      .join(", ") +
+    ". A Picture may be added only if it really helps.",
+  "If the plan has steps, the visual has the SAME number of steps in the SAME order (step 1 = plan.steps[0]) because Annie highlights step n with focus_step(n). Applies to ProcessSteps, Cycle and Timeline. For NumberLine each hop of the frog is one step.",
+  "If the plan has a quiz, put a Quiz LAST in Scene children. Use plan.quiz.question (shortened if needed) and plan.quiz.kind; plan.quiz.answer must be one of the choices and `answer` must be copied EXACTLY from that choice label; give 2-4 choices with exactly one correct. Do not show the answer in the main visual (use showTotal=false where available).",
+  "Use numbers from plan.data when present (e.g. {a:3,b:2,op:\"+\"} → CountingObjects(\"apple\", [3, 2], \"+\")). Keep math inside the age range: counting up to 20, number line up to 100, multiplication tables of 2 and 5 only for grade 2. Multiplication follows the Vietnamese convention: 2 × 3 means 2 taken 3 times (3 groups of 2).",
+  "Every picture/icon/item argument is a key from the picture library listed above. Prefer the most concrete object. Never invent image URLs.",
+  "Content must be scientifically correct and suitable for young children. No scary, violent or adult content.",
+  `The examples show, in order, the kinds: ${PROMPT_EXAMPLE_KINDS.join(", ")}. Follow their shape for other kinds too.`,
+  "Write `name = Component(...)` statements top-down: root first, then the main visual, then the Quiz. Keep it short (3-4 lines).",
+];
+
+function pictureSection(): string {
+  return (
+    "## Picture library keys (use only these)\n" +
+    Object.entries(PICTURE_CATEGORIES)
+      .map(([cat, keys]) => `- ${cat}: ${Object.keys(keys).join(", ")}`)
+      .join("\n")
+  );
+}
+
+/** System prompt cho Illustrator (sinh từ thư viện EduKit). */
+export function edukitPrompt(): string {
+  const base = edukitLibrary.prompt({
+    preamble: PREAMBLE + "\n\n" + pictureSection(),
+    additionalRules: RULES,
+    examples: PROMPT_EXAMPLE_KINDS.map((k) => edukitFixtures[k]),
+  });
+  return base;
+}

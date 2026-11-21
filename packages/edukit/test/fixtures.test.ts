@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { createParser, type ElementNode } from "@openuidev/react-lang";
+import { VISUAL_KINDS } from "@proannie/contracts";
+import { edukitFixtures } from "../src/fixtures";
+import { edukitJSONSchema } from "../src/library";
+import { KIND_TO_COMPONENT } from "../src/prompt";
+
+const parser = createParser(edukitJSONSchema(), "Scene");
+
+function collectTexts(node: unknown, out: { key: string; text: string }[] = [], comp = ""): typeof out {
+  if (Array.isArray(node)) node.forEach((n) => collectTexts(n, out, comp));
+  else if (node && typeof node === "object") {
+    const el = node as ElementNode;
+    if (el.type === "element") collectTexts(el.props, out, el.typeName);
+    else
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (typeof v === "string" && ["label", "title", "question"].includes(k)) out.push({ key: `${comp}.${k}`, text: v });
+        else collectTexts(v, out, comp);
+      }
+  }
+  return out;
+}
+
+describe("edukitFixtures", () => {
+  it("has exactly one fixture per VisualKind", () => {
+    expect(Object.keys(edukitFixtures).sort()).toEqual([...VISUAL_KINDS].sort());
+  });
+
+  for (const kind of VISUAL_KINDS) {
+    it(`${kind} parses with zero errors`, () => {
+      const src = edukitFixtures[kind];
+      expect(src.split("\n")[0]).toMatch(/^root = Scene\(/);
+      const r = parser.parse(src);
+      expect(r.meta.errors).toEqual([]);
+      expect(r.meta.unresolved).toEqual([]);
+      expect(r.meta.orphaned).toEqual([]);
+      expect(r.root).not.toBeNull();
+      expect(r.root!.typeName).toBe("Scene");
+      const children = r.root!.props.children as ElementNode[];
+      expect(children[0].typeName).toBe(KIND_TO_COMPONENT[kind]);
+      expect(children[children.length - 1].typeName).toBe("Quiz");
+    });
+
+    it(`${kind} keeps text short and the quiz answer among the choices`, () => {
+      const r = parser.parse(edukitFixtures[kind]);
+      for (const { key, text } of collectTexts(r.root)) {
+        const words = text.trim().split(/\s+/).length;
+        expect(words, `${key}: "${text}"`).toBeLessThanOrEqual(key.endsWith("question") ? 10 : 6);
+      }
+      const quiz = (r.root!.props.children as ElementNode[]).at(-1)!;
+      const labels = (quiz.props.choices as (string | { label: string })[]).map((c) => (typeof c === "string" ? c : c.label));
+      expect(labels.filter((l) => l === quiz.props.answer)).toHaveLength(1);
+    });
+  }
+});
