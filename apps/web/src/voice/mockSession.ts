@@ -70,6 +70,13 @@ export class MockLiveSession implements VoiceSession {
     this.setState("idle");
   }
 
+  interrupt(): void {
+    if (!this.busy) return;
+    this.cancelTurn();
+    this.em.emit("interrupted", undefined);
+    this.setState("listening");
+  }
+
   sendText(text: string): void {
     const q = text.trim();
     if (!q) return;

@@ -77,3 +77,27 @@ Trường: `realtimeInputConfig.automaticActivityDetection = { disabled, startOf
 | `show_visual` tới UI | song song với câu nói đầu, nhờ NON_BLOCKING |
 | Barge-in: `interrupted` tới → im | < 5 ms ở client (cộng thời gian VAD server phát hiện bé nói) |
 | Bấm mic → sẵn sàng nghe | xin mic ‖ WebSocket chạy song song; token và SDK đã tải sẵn lúc mount |
+
+## 11. Ranh giới lượt (W5, 2026-11-21) — không có token "<end>"
+Gemini Live **không** có token kết thúc kiểu `<end>`; ranh giới lượt là các trường có cấu trúc trong `LiveServerContent` (typings `@google/genai` 3.6.1, `genai.d.ts` ~dòng 13040; enum `TurnCompleteReason` ~19273; enum `InteractionStatus` ~11242):
+
+| Trường | Ý nghĩa (typings) | ProAnnie xử lý (`liveSession.ts`, `state.ts`) |
+|---|---|---|
+| (VAD tự động) `realtimeInputConfig.automaticActivityDetection` | server tự chốt hết lượt của bé | luôn bật, không push-to-talk |
+| `generationComplete: true` | model sinh xong nội dung của lượt; với phát realtime, `turnComplete` tới **sau** (server chờ client phát xong). Bị ngắt thì không có `generationComplete` (đi thẳng `interrupted` → `turnComplete`) | tín hiệu `generationComplete` → vẫn `speaking` tới khi hàng đợi phát rỗng, rồi `listening` (không cần chờ `turnComplete`) |
+| `turnComplete: true` | model xong lượt | `listening` khi hàng đợi phát đã rỗng (speaking→listening = drained **và** (turnComplete hoặc generationComplete)) |
+| `waitingForInput: true` | model không sinh vì đoán người dùng **chưa nói xong** | không chốt transcript của bé, giữ/quay về `listening`, phát `waitingForChild` (UI: "Annie chờ bé…") |
+| `turnCompleteReason` | `TURN_COMPLETE_REASON_UNSPECIFIED`, `MALFORMED_FUNCTION_CALL`, `RESPONSE_REJECTED`, `NEED_MORE_INPUT`, `PROHIBITED_INPUT_CONTENT`, `IMAGE_PROHIBITED_INPUT_CONTENT`, `INPUT_TEXT_CONTAIN_PROMINENT_PERSON_PROHIBITED`, … | `NEED_MORE_INPUT` = như `waitingForInput`; `MALFORMED_FUNCTION_CALL` → `console.warn`, giữ hình; `RESPONSE_REJECTED`/`*_PROHIBITED_*` → sự kiện `safetyRedirect` (UI: bong bóng trung tính "Mình hỏi chuyện khác nhé!", không báo lỗi) |
+| `interactionStatus` | enum `InteractionStatus`: `INTERACTION_STATUS_UNSPECIFIED` \| `IN_PROGRESS` (server còn xử lý/suy luận nền, có thể còn output) \| `REQUIRES_ACTION` (deprecated) \| `IDLE` (xong hết); "always sent alongside `turn_complete`" | chỉ ghi nhận; v1 không dùng để đổi trạng thái (chưa thấy thực tế, cần đo khi có key) |
+| `interrupted: true` | client (bé nói) ngắt generation | xoá hàng đợi phát ngay, giữ hình |
+
+Chưa kiểm chứng với server thật (chưa có key): thứ tự/tần suất thực tế của `waitingForInput` và `turnCompleteReason` trên `gemini-3.8-live`.
+
+## 12. Vọng âm & barge-in (W5)
+- **getUserMedia**: `echoCancellation`, `noiseSuppression`, `autoGainControl` = `true` (`capture.ts`). Worklet thu mic không có output nên không vọng ngược.
+- **Đường phát cho AEC**: audio Annie đi `AudioBufferSourceNode` (hàng đợi gapless như cũ) → `MediaStreamAudioDestinationNode` → `<audio>.srcObject` (`output.ts`), thay vì thẳng `ctx.destination`. Lý do: AEC của trình duyệt chắc chắn có tín hiệu tham chiếu với audio phát qua phần tử media/WebRTC; audio Web Audio phát thẳng ra loa thì tuỳ trình duyệt (Chrome desktop trước đây không trừ). `play()` gọi trong user gesture; bị chặn → tự quay về `ctx.destination`. Ngắt lời: `stop()` mọi source ngay, thẻ `<audio>` chỉ còn đệm vài chục ms.
+- **Hiệu quả AEC theo từng trình duyệt CHƯA được kiểm chứng** (Chrome/Edge/Safari iPad/Android). Cần thử bằng loa ngoài khi có key.
+- **Chế độ barge-in** (`NEXT_PUBLIC_BARGE_IN_MODE`, mặc định `tap`):
+  - `tap`: khi Annie đang nói (`state === "speaking"`), khung mic **bị bỏ** trong đường thu (`MicGate` trong `onMic`, không gửi, không đệm), nên tiếng Annie lọt mic không thể tự ngắt lời. Bé chạm Annie hoặc nút mic (✋) → `session.interrupt()`: xoá phát tại máy, phát `interrupted`, về `listening`, mic gửi lại; phần audio/lời còn lại của lượt đó bị bỏ tới khi server gửi `turnComplete`/`interrupted` hoặc bé bắt đầu nói.
+  - `voice`: mic gửi liên tục, VAD server tự ngắt (hành vi cũ; nên dùng với tai nghe/AEC tốt).
+- "Chạm để nghe" của EduKit (`speechSynthesis` trong LabeledScene/CountingObjects) bị tắt trong lúc Annie nói (`setTapToHearSuppressed`) và bị `cancel()` khi Annie bắt đầu nói, để hai giọng không chồng nhau.

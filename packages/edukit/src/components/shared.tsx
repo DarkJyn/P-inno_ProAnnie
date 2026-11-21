@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { motion, useReducedMotion, type Transition } from "motion/react";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PictureGlyph } from "../pictures";
 
 /** CSS variable với fallback (W1 định nghĩa giá trị thật trong theme/tokens.css). */
@@ -45,6 +45,26 @@ export const pictureItem = z.object({
 });
 export type PictureItem = z.infer<typeof pictureItem>;
 
+/**
+ * Khung chứa hẹp hơn `threshold` px? (ResizeObserver; không có RO — SSR/jsdom — thì coi là rộng.)
+ * Dùng để đổi bố cục vòng/nhãn quanh hình sang dạng lưới gọn trên phone (< ~440px).
+ */
+export function useNarrow<T extends HTMLElement>(threshold: number): [RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? el.clientWidth;
+      if (w > 0) setNarrow(w < threshold);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [threshold]);
+  return [ref, narrow];
+}
+
 /** Thời lượng & easing dùng chung (đọc từ token nếu có ở CSS; JS dùng hằng số tương đương). */
 export const MOTION = {
   enter: { type: "spring", stiffness: 420, damping: 26, mass: 0.8 } satisfies Transition,
@@ -61,8 +81,19 @@ export function useEnter(index = 0) {
   };
 }
 
+let tapToHearSuppressed = false;
+
+/**
+ * App gọi khi giọng Annie (voice) bắt đầu/ngừng nói: trong lúc đó "chạm để nghe" bị bỏ qua
+ * để hai giọng không chồng nhau (và không `cancel()` mất giọng Annie ở chế độ mock dùng speechSynthesis).
+ */
+export function setTapToHearSuppressed(suppressed: boolean) {
+  tapToHearSuppressed = suppressed;
+}
+
 /** Phát âm tên (vi-VN) bằng speechSynthesis của trình duyệt nếu có. Không bao giờ throw. */
 export function speak(text: string) {
+  if (tapToHearSuppressed) return;
   try {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     if (!synth || typeof SpeechSynthesisUtterance === "undefined" || !text) return;

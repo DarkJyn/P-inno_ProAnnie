@@ -13,4 +13,4 @@ export { Timeline } from "./Timeline";
 export { ClockFace, vietnameseTime } from "./ClockFace";
 export { ShapeSet, SHAPES } from "./ShapeSet";
 export { Quiz, QUIZ_ACTION_TYPE, isQuizAnswerEvent, normalizeAnswer, type QuizAnswerEvent } from "./Quiz";
-export { EDUKIT_CSS, EdukitStyles } from "./shared";
+export { EDUKIT_CSS, EdukitStyles, setTapToHearSuppressed } from "./shared";

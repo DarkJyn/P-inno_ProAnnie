@@ -4,6 +4,9 @@ import { motion, useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { C, Panel, num, str, useEnter } from "./shared";
 
+/** Làm tròn toạ độ SVG: số float khác nhau giữa server/client (Math.sin) gây lệch hydrate. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
 /** "3 giờ", "3 giờ rưỡi", "3 giờ 15 phút". */
 export function vietnameseTime(hour: number, minute: number): string {
   if (minute === 0) return `${hour} giờ`;
@@ -113,10 +116,10 @@ export const ClockFace = defineComponent({
               return (
                 <line
                   key={i}
-                  x1={100 + r1 * Math.sin(a)}
-                  y1={100 - r1 * Math.cos(a)}
-                  x2={100 + 86 * Math.sin(a)}
-                  y2={100 - 86 * Math.cos(a)}
+                  x1={r2(100 + r1 * Math.sin(a))}
+                  y1={r2(100 - r1 * Math.cos(a))}
+                  x2={r2(100 + 86 * Math.sin(a))}
+                  y2={r2(100 - 86 * Math.cos(a))}
                   stroke={C.inkSoft}
                   strokeWidth={big ? 3 : 1.2}
                 />
@@ -128,8 +131,8 @@ export const ClockFace = defineComponent({
               return (
                 <text
                   key={n}
-                  x={100 + 64 * Math.sin(a)}
-                  y={100 - 64 * Math.cos(a) + 7}
+                  x={r2(100 + 64 * Math.sin(a))}
+                  y={r2(100 - 64 * Math.cos(a) + 7)}
                   textAnchor="middle"
                   fontSize="20"
                   fontWeight={n === t.h ? 800 : 700}
@@ -146,7 +149,7 @@ export const ClockFace = defineComponent({
             <g data-ek-hand="minute" style={handStyle(minDeg)}>
               <line x1="100" y1="100" x2="100" y2="30" stroke={C.accentStrong} strokeWidth="6" strokeLinecap="round" />
             </g>
-            {interactive && <circle cx={100 + 70 * Math.sin((minDeg * Math.PI) / 180)} cy={100 - 70 * Math.cos((minDeg * Math.PI) / 180)} r="12" fill={C.accentStrong} opacity="0.3" />}
+            {interactive && <circle cx={r2(100 + 70 * Math.sin((minDeg * Math.PI) / 180))} cy={r2(100 - 70 * Math.cos((minDeg * Math.PI) / 180))} r="12" fill={C.accentStrong} opacity="0.3" />}
             <circle cx="100" cy="100" r="7" fill={C.ink} />
           </svg>
         </motion.div>

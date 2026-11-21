@@ -1,3 +1,5 @@
+import { ConsentScreen } from "./ConsentScreen";
+
 export default function Home() {
-  return <main>ProAnnie — đang dựng</main>;
+  return <ConsentScreen />;
 }

@@ -1,6 +1,15 @@
 import type { ReactNode } from "react";
+import type { Metadata, Viewport } from "next";
+import "./app.css";
 
-export const metadata = { title: "ProAnnie", description: "Annie — bạn học vui của bé" };
+export const metadata: Metadata = { title: "ProAnnie", description: "Annie — bạn học vui của bé" };
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#FFF8EC",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

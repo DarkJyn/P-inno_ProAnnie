@@ -33,6 +33,12 @@ export interface PlaybackQueueOptions {
   leadSeconds?: number;
   onPlayingChange?: (playing: boolean) => void;
   onInterrupted?: () => void;
+  /**
+   * Nút đích để nối source (mặc định `ctx.destination`). Phiên live truyền một
+   * MediaStreamAudioDestinationNode phát qua thẻ <audio> để khử vọng (AEC) của trình duyệt
+   * có tín hiệu tham chiếu — xem output.ts.
+   */
+  destination?: unknown;
 }
 
 export class PlaybackQueue {
@@ -43,12 +49,19 @@ export class PlaybackQueue {
   private active = new Set<AudioBufferSourceLike>();
   private nextTime = 0;
   private playing = false;
+  private dest: unknown;
 
   constructor(ctx: AudioContextLike, opts: PlaybackQueueOptions = {}) {
     this.ctx = ctx;
     this.opts = opts;
     this.sampleRate = opts.sampleRate ?? 24000;
     this.lead = opts.leadSeconds ?? 0.01;
+    this.dest = opts.destination ?? ctx.destination;
+  }
+
+  /** Đổi nút đích cho các chunk sau (vd: thẻ <audio> bị chặn autoplay → về ctx.destination). */
+  setDestination(dest: unknown): void {
+    this.dest = dest;
   }
 
   /** Số chunk đang phát hoặc đã hẹn giờ. */
@@ -71,7 +84,7 @@ export class PlaybackQueue {
     buffer.getChannelData(0).set(samples);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(this.ctx.destination as never);
+    src.connect(this.dest as never);
 
     const now = this.ctx.currentTime;
     const startAt = Math.max(now + (this.active.size === 0 ? this.lead : 0), this.nextTime);

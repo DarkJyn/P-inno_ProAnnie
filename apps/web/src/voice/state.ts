@@ -8,6 +8,8 @@ export type VoiceSignal =
   | "audioStart" // audio của Annie bắt đầu phát
   | "audioDrained" // hàng đợi phát rỗng
   | "turnComplete"
+  | "generationComplete" // server đã sinh xong nội dung của lượt (audio có thể còn trong hàng đợi phát)
+  | "waitingForInput" // model cho rằng bé chưa nói xong (waitingForInput / NEED_MORE_INPUT)
   | "interrupted"
   | "error"
   | "stop";
@@ -16,32 +18,49 @@ export interface VoiceMachine {
   state: VoiceState;
   /** server đã báo turnComplete cho lượt hiện tại */
   turnDone: boolean;
+  /** server đã báo generationComplete cho lượt hiện tại (chỉ chờ phát hết là xong lượt) */
+  genDone: boolean;
   playing: boolean;
 }
 
-export const initialMachine: VoiceMachine = { state: "idle", turnDone: true, playing: false };
+export const initialMachine: VoiceMachine = { state: "idle", turnDone: true, genDone: false, playing: false };
+
+/** Lượt của Annie coi như xong khi: hàng đợi phát đã rỗng VÀ (turnComplete hoặc generationComplete). */
+const annieDone = (m: VoiceMachine) => !m.playing && (m.turnDone || m.genDone);
 
 export function reduceVoice(m: VoiceMachine, s: VoiceSignal): VoiceMachine {
   if (m.state === "error" && s !== "start" && s !== "stop") return m;
   switch (s) {
     case "start":
-      return { state: "connecting", turnDone: true, playing: false };
+      return { state: "connecting", turnDone: true, genDone: false, playing: false };
     case "connected":
       return { ...m, state: "listening" };
     case "childSpoke":
       // Bé nói khi Annie đang nói → chờ `interrupted` từ server, không tự đổi trạng thái.
-      if (m.state === "listening") return { ...m, state: "thinking", turnDone: false };
+      if (m.state === "listening") return { ...m, state: "thinking", turnDone: false, genDone: false };
       return m;
     case "audioStart":
       if (m.state === "idle" || m.state === "connecting") return m;
-      return { ...m, state: "speaking", playing: true, turnDone: false };
-    case "audioDrained":
-      return { ...m, playing: false, state: m.turnDone && m.state === "speaking" ? "listening" : m.state };
+      // Lượt mới (không đi qua childSpoke, vd sau sendText) → xoá genDone cũ; giữa lượt (rè mạng) thì giữ.
+      return { ...m, state: "speaking", playing: true, turnDone: false, genDone: m.state === "speaking" ? m.genDone : false };
+    case "audioDrained": {
+      const n = { ...m, playing: false };
+      return { ...n, state: m.state === "speaking" && annieDone(n) ? "listening" : m.state };
+    }
     case "turnComplete":
       return { ...m, turnDone: true, state: !m.playing && (m.state === "speaking" || m.state === "thinking") ? "listening" : m.state };
+    case "generationComplete": {
+      // Vẫn "speaking" tới khi phát hết hàng đợi; chưa có audio (đang nghĩ) thì chờ turnComplete.
+      const n = { ...m, genDone: true };
+      return { ...n, state: m.state === "speaking" && annieDone(n) ? "listening" : m.state };
+    }
+    case "waitingForInput":
+      // Không kết thúc lượt của bé: quay về/giữ "listening". Annie đang phát dở thì để hàng đợi tự rỗng.
+      if (m.state === "thinking") return { ...m, turnDone: true, state: "listening" };
+      return { ...m, turnDone: true };
     case "interrupted":
       if (m.state === "idle" || m.state === "connecting") return m;
-      return { ...m, playing: false, turnDone: true, state: "listening" };
+      return { ...m, playing: false, turnDone: true, genDone: false, state: "listening" };
     case "error":
       return { ...m, state: "error", playing: false };
     case "stop":

@@ -81,3 +81,19 @@ export function buildLiveConnectConfig(
 export function liveModelFromEnv(env: Record<string, string | undefined> = process.env): string {
   return env.GEMINI_LIVE_MODEL?.trim() || DEFAULT_LIVE_MODEL;
 }
+
+/**
+ * Chế độ ngắt lời (barge-in):
+ * - "tap" (mặc định): trong lúc Annie đang nói, KHÔNG gửi mic lên Live (tránh tiếng Annie từ loa
+ *   lọt vào mic và tự ngắt lời — khử vọng của trình duyệt chưa chắc hiệu quả với Web Audio).
+ *   Bé chạm Annie hoặc nút mic để ngắt: xoá audio đang phát, rồi mic gửi lại bình thường.
+ * - "voice": gửi mic liên tục, để VAD của server tự phát hiện bé nói chen (cần khử vọng tốt / tai nghe).
+ * Cấu hình qua env NEXT_PUBLIC_BARGE_IN_MODE (Next inline lúc build).
+ */
+export type BargeInMode = "tap" | "voice";
+
+export function parseBargeInMode(v: string | undefined): BargeInMode {
+  return v?.trim().toLowerCase() === "voice" ? "voice" : "tap";
+}
+
+export const BARGE_IN_MODE: BargeInMode = parseBargeInMode(process.env.NEXT_PUBLIC_BARGE_IN_MODE);

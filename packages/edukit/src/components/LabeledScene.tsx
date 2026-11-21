@@ -3,7 +3,7 @@ import { z } from "zod";
 import { motion, useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { PictureGlyph } from "../pictures";
-import { C, Label, Panel, arr, pictureItem, speak, str, useEnter, type PictureItem } from "./shared";
+import { C, Label, Panel, arr, pictureItem, speak, str, useEnter, useNarrow, type PictureItem } from "./shared";
 
 const AT = {
   top: -90, "top-right": -35, right: 0, "bottom-right": 35,
@@ -22,13 +22,34 @@ function pos(item: TagItem, i: number, n: number) {
   return { x: 50 + 38 * Math.cos(rad), y: 50 + 38 * Math.sin(rad) };
 }
 
-function Tag({ item, index, n, onTap, lit }: { item: TagItem; index: number; n: number; onTap: () => void; lit: boolean }) {
+function Tag({
+  item,
+  index,
+  n,
+  onTap,
+  lit,
+  inline = false,
+}: {
+  item: TagItem;
+  index: number;
+  n: number;
+  onTap: () => void;
+  lit: boolean;
+  /** Bố cục gọn (khung hẹp): nhãn nằm trong hàng bên dưới hình, không định vị quanh hình. */
+  inline?: boolean;
+}) {
   const enter = useEnter(index + 1);
   const reduce = useReducedMotion();
   const p = pos(item, index, n);
   const label = str(item.label);
   return (
-    <div style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%,-50%)", width: "max-content", maxWidth: 180 }}>
+    <div
+      style={
+        inline
+          ? undefined
+          : { position: "absolute", left: `${p.x.toFixed(2)}%`, top: `${p.y.toFixed(2)}%`, transform: "translate(-50%,-50%)", width: "max-content", maxWidth: 180 }
+      }
+    >
       <motion.button
         type="button"
         className="ek-tap"
@@ -64,9 +85,27 @@ export const LabeledScene = defineComponent({
     const enter = useEnter(0);
     const [lit, setLit] = useState<number | null>(null);
     const n = Math.max(labels.length, 1);
+    const [box, narrow] = useNarrow<HTMLDivElement>(440);
+    const tap = (i: number, l: TagItem) => {
+      setLit(i);
+      speak(str(l.label));
+    };
     return (
       <Panel kind="labeled_scene" label={str(props.title)}>
-        <div style={{ position: "relative", width: "100%", maxWidth: 600, aspectRatio: "4 / 3" }}>
+        <div ref={box} style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {narrow ? (
+          <div data-layout="stack" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, width: "100%" }}>
+            <motion.div {...enter}>
+              <PictureGlyph name={props.picture} size={120} title={str(props.title) || str(props.picture)} />
+            </motion.div>
+            <div className="ek-row">
+              {labels.map((l, i) => (
+                <Tag key={i} item={l} index={i} n={n} lit={lit === i} inline onTap={() => tap(i, l)} />
+              ))}
+            </div>
+          </div>
+        ) : (
+        <div style={{ position: "relative", width: "100%", maxWidth: "var(--ek-figure-max, 600px)", aspectRatio: "4 / 3" }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
             {labels.map((l, i) => {
               const p = pos(l, i, n);
@@ -105,6 +144,8 @@ export const LabeledScene = defineComponent({
               }}
             />
           ))}
+        </div>
+        )}
         </div>
       </Panel>
     );

@@ -1,0 +1,41 @@
+// @vitest-environment node
+/**
+ * Route /api/illustrate chạy ở lớp react-server của Next, không import được component React của EduKit.
+ * Nên prompt + JSON schema + fixtures được sinh sẵn vào src/stage/illustratorAssets.generated.ts.
+ * Test này giữ file đó khớp với EduKit. Cập nhật:
+ *   UPDATE_ILLUSTRATOR_ASSETS=1 npx vitest run test/app/illustrator-assets.test.ts   (trong apps/web)
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { edukitFixtures, edukitJSONSchema, edukitPrompt } from "@proannie/edukit";
+
+const FILE = fileURLToPath(new URL("../../src/stage/illustratorAssets.generated.ts", import.meta.url));
+
+function render(): string {
+  return `/* eslint-disable */
+// SINH TỰ ĐỘNG từ @proannie/edukit — KHÔNG sửa tay. Xem test/app/illustrator-assets.test.ts để cập nhật.
+// (Route handler của Next chạy ở lớp react-server nên không import thẳng component React của EduKit.)
+import type { VisualKind } from "@proannie/contracts";
+
+export const ILLUSTRATOR_SYSTEM_PROMPT: string = ${JSON.stringify(edukitPrompt())};
+
+export const ILLUSTRATOR_SCHEMA: object = ${JSON.stringify(edukitJSONSchema())};
+
+export const ILLUSTRATOR_FIXTURES: Record<VisualKind, string> = ${JSON.stringify(edukitFixtures, null, 2)};
+`;
+}
+
+describe("illustratorAssets.generated.ts", () => {
+  it("khớp với EduKit (prompt, schema, fixtures)", () => {
+    const want = render();
+    if (process.env.UPDATE_ILLUSTRATOR_ASSETS) writeFileSync(FILE, want, "utf8");
+    let have = "";
+    try {
+      have = readFileSync(FILE, "utf8");
+    } catch {
+      /* chưa có */
+    }
+    expect(have === want, "file sinh sẵn đã cũ — chạy lại với UPDATE_ILLUSTRATOR_ASSETS=1").toBe(true);
+  });
+});

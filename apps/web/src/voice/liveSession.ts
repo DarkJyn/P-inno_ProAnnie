@@ -12,9 +12,18 @@
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import type { LiveTokenResponse } from "@proannie/contracts";
 import { MicDeniedError, requestMic, startCapture, type MicCapture } from "./capture";
-import { INPUT_MIME_TYPE, LIVE_API_VERSION, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
+import { MicGate } from "./bargeIn";
+import {
+  BARGE_IN_MODE,
+  INPUT_MIME_TYPE,
+  LIVE_API_VERSION,
+  OUTPUT_SAMPLE_RATE,
+  buildLiveConnectConfig,
+  type BargeInMode,
+} from "./config";
 import { VoiceEmitter } from "./emitter";
 import { base64ToPcm16, pcm16ToBase64, pcm16ToFloat32 } from "./pcm";
+import { createAnnieOutput, type AnnieOutput } from "./output";
 import { PlaybackQueue, type AudioContextLike } from "./playback";
 import { initialMachine, reduceVoice, type VoiceMachine, type VoiceSignal } from "./state";
 import { handleToolCall } from "./toolCalls";
@@ -26,6 +35,13 @@ export const LIVE_TOKEN_URL = "/api/live-token";
 const PREROLL_MAX_CHUNKS = 100; // 100 × 20 ms = 2 s
 const TOKEN_SAFETY_MS = 5000;
 const MAX_RECONNECTS = 3;
+/** turnCompleteReason (enum TurnCompleteReason) mà UI chỉ nên báo nhẹ nhàng, trung tính. */
+const SAFETY_REASONS = new Set([
+  "RESPONSE_REJECTED",
+  "PROHIBITED_INPUT_CONTENT",
+  "IMAGE_PROHIBITED_INPUT_CONTENT",
+  "INPUT_TEXT_CONTAIN_PROMINENT_PERSON_PROHIBITED",
+]);
 
 class VoiceError extends Error {
   constructor(
@@ -47,9 +63,18 @@ export async function fetchLiveToken(fetchImpl: typeof fetch = fetch): Promise<L
   return (await res.json()) as LiveTokenResponse;
 }
 
+export interface LiveSessionOptions {
+  /** Mặc định BARGE_IN_MODE (env NEXT_PUBLIC_BARGE_IN_MODE). */
+  bargeInMode?: BargeInMode;
+}
+
 export class LiveVoiceSession implements VoiceSession {
   readonly mode = "live" as const;
   private readonly em = new VoiceEmitter();
+  private readonly gate: MicGate;
+  /** Bé chạm để ngắt lời → bỏ phần audio/lời còn lại của lượt hiện tại tới khi server kết thúc lượt. */
+  private dropModelTurn = false;
+  private output: AnnieOutput | null = null;
   private machine: VoiceMachine = initialMachine;
 
   private token: LiveToken | null;
@@ -73,8 +98,13 @@ export class LiveVoiceSession implements VoiceSession {
   private annieText = "";
   private annieFinal = true;
 
-  constructor(token: LiveToken | null) {
+  constructor(token: LiveToken | null, opts: LiveSessionOptions = {}) {
     this.token = token;
+    this.gate = new MicGate(opts.bargeInMode ?? BARGE_IN_MODE);
+  }
+
+  get bargeInMode(): BargeInMode {
+    return this.gate.mode;
   }
 
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void): () => void {
@@ -91,8 +121,11 @@ export class LiveVoiceSession implements VoiceSession {
     const ctx = new AudioContext({ latencyHint: "interactive" });
     this.ctx = ctx;
     void ctx.resume().catch(() => {});
+    // Phát qua <audio> để AEC của trình duyệt có tín hiệu tham chiếu (xem output.ts).
+    this.output = createAnnieOutput(ctx, (dest) => this.playback?.setDestination(dest));
     this.playback = new PlaybackQueue(ctx as unknown as AudioContextLike, {
       sampleRate: OUTPUT_SAMPLE_RATE,
+      destination: this.output.destination,
       onPlayingChange: (p) => this.signal(p ? "audioStart" : "audioDrained"),
       onInterrupted: () => this.em.emit("interrupted", undefined),
     });
@@ -123,6 +156,19 @@ export class LiveVoiceSession implements VoiceSession {
     this.stopped = true;
     this.teardown();
     this.signal("stop");
+  }
+
+  /**
+   * Bé chạm Annie / nút mic để ngắt lời: im ngay tại máy, phát `interrupted`, mở lại mic.
+   * Phần audio còn lại của lượt này (server vẫn đang sinh) bị bỏ tới khi lượt kết thúc.
+   */
+  interrupt(): void {
+    if (this.machine.state !== "speaking") return;
+    this.dropModelTurn = true;
+    this.playback?.clear();
+    this.finalizeAnnie();
+    this.em.emit("interrupted", undefined);
+    this.signal("interrupted");
   }
 
   sendText(text: string): void {
@@ -198,6 +244,8 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   private onMic(pcm: Int16Array) {
+    // Barge-in "tap": Annie đang nói → bỏ khung mic (không gửi, không đệm).
+    if (!this.gate.open) return;
     if (this.session && this.open) this.sendAudio(pcm);
     else {
       this.preroll.push(pcm);
@@ -234,8 +282,13 @@ export class LiveVoiceSession implements VoiceSession {
     const sc = m.serverContent;
     if (!sc) return;
 
-    if (sc.interrupted) {
-      // Barge-in: dừng phát NGAY, giữ hình hiện tại.
+    // Đã ngắt lời tại máy: bỏ audio + lời còn lại của lượt đó, tới khi server kết thúc/ngắt lượt
+    // hoặc bé bắt đầu nói (lượt mới).
+    const dropping = this.dropModelTurn;
+    if (dropping && (sc.interrupted || sc.turnComplete || sc.inputTranscription?.text)) this.dropModelTurn = false;
+
+    if (sc.interrupted && !dropping) {
+      // Barge-in: dừng phát NGAY, giữ hình hiện tại. (Nếu đã ngắt tại máy thì đã im & đã báo rồi.)
       this.playback?.interrupt();
       this.finalizeAnnie();
       this.signal("interrupted");
@@ -253,7 +306,7 @@ export class LiveVoiceSession implements VoiceSession {
       this.signal("childSpoke");
     }
 
-    const parts = sc.modelTurn?.parts;
+    const parts = dropping ? undefined : sc.modelTurn?.parts;
     if (parts) {
       for (const p of parts) {
         const d = p.inlineData;
@@ -264,7 +317,7 @@ export class LiveVoiceSession implements VoiceSession {
       }
     }
 
-    const outText = sc.outputTranscription?.text;
+    const outText = dropping ? undefined : sc.outputTranscription?.text;
     if (outText) {
       this.finalizeChild();
       if (this.annieFinal) {
@@ -275,8 +328,24 @@ export class LiveVoiceSession implements VoiceSession {
       this.em.emit("transcript", { role: "annie", text: this.annieText, final: false });
     }
 
+    if (sc.generationComplete) this.signal("generationComplete");
+
+    // Ranh giới lượt của Live là các trường có cấu trúc (không có token "<end>"), xem gemini-live-notes.md §11.
+    const reason = sc.turnCompleteReason as string | undefined;
+    const needMore = sc.waitingForInput === true || reason === "NEED_MORE_INPUT";
+    if (needMore) {
+      // Model đoán bé chưa nói xong → KHÔNG chốt lượt của bé (giữ transcript đang dở), tiếp tục nghe.
+      this.signal("waitingForInput");
+      this.em.emit("waitingForChild", undefined);
+    }
+    if (reason === "MALFORMED_FUNCTION_CALL") {
+      console.warn("[voice] turnCompleteReason MALFORMED_FUNCTION_CALL (giữ nguyên hình hiện tại)");
+    } else if (reason && SAFETY_REASONS.has(reason)) {
+      this.em.emit("safetyRedirect", undefined);
+    }
+
     if (sc.turnComplete) {
-      this.finalizeChild();
+      if (!needMore) this.finalizeChild();
       this.finalizeAnnie();
       this.signal("turnComplete");
     }
@@ -315,6 +384,9 @@ export class LiveVoiceSession implements VoiceSession {
     this.session = null;
     this.playback?.clear();
     this.playback = null;
+    this.output?.close();
+    this.output = null;
+    this.dropModelTurn = false;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.preroll = [];
@@ -328,6 +400,7 @@ export class LiveVoiceSession implements VoiceSession {
   private signal(s: VoiceSignal) {
     const prev = this.machine.state;
     this.machine = reduceVoice(this.machine, s);
+    this.gate.setAnnieSpeaking(this.machine.state === "speaking");
     if (this.machine.state !== prev) this.em.emit("state", this.machine.state);
   }
 }
