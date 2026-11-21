@@ -1,0 +1,264 @@
+<div class="duck-lesson" style="max-width: 540px; margin: 0 auto; font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif; background: linear-gradient(180deg, #E8F8FF 0%, #C9EFFF 100%); border-radius: 28px; padding: 20px 16px; box-shadow: 0 12px 30px rgba(74, 150, 210, 0.2); color: #2C3E50; user-select: none;">
+
+  <!-- Header -->
+  <div style="text-align: center; margin-bottom: 16px;">
+    <h1 style="margin: 0; font-size: 26px; color: #0277BD; font-weight: 800; text-shadow: 0 2px 4px rgba(255,255,255,0.8);">
+      Có mấy con vịt? 🦆
+    </h1>
+    <p style="margin: 4px 0 0; font-size: 15px; color: #039BE5; font-weight: 700;">
+      3 con vịt thêm 2 là 5!
+    </p>
+  </div>
+
+  <!-- SVG Duck Template Definition -->
+  <svg style="display: none;">
+    <defs>
+      <g id="duck">
+        <!-- Ripple -->
+        <ellipse cx="38" cy="54" rx="26" ry="6" fill="#80DEEA" opacity="0.6"/>
+        <!-- Tail -->
+        <path d="M 16 34 C 8 28 10 40 20 42 Z" fill="#FBC02D"/>
+        <!-- Body -->
+        <path d="M 18 38 C 14 26 42 22 56 34 C 62 39 60 48 48 52 C 30 55 20 50 18 38 Z" fill="#FFEB3B"/>
+        <!-- Wing -->
+        <ellipse cx="34" cy="40" rx="9" ry="5" fill="#FDD835" transform="rotate(-10 34 40)"/>
+        <!-- Head -->
+        <circle cx="50" cy="24" r="13" fill="#FFEB3B"/>
+        <!-- Cheek blush -->
+        <circle cx="51" cy="28" r="3.5" fill="#FF8A80" opacity="0.7"/>
+        <!-- Eye -->
+        <circle cx="53" cy="20" r="3.2" fill="#263238"/>
+        <circle cx="54.2" cy="19" r="1.1" fill="#FFFFFF"/>
+        <!-- Beak -->
+        <path d="M 60 22 C 68 22 72 26 62 28 Z" fill="#FF9800"/>
+      </g>
+    </defs>
+  </svg>
+
+  <style>
+    @keyframes bobbing {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes swimRight {
+      0% { transform: translateX(-10px); }
+      50% { transform: translateX(4px); }
+      100% { transform: translateX(-10px); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulseChoice {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .duck-bob-1 { animation: bobbing 2.6s ease-in-out infinite; }
+    .duck-bob-2 { animation: bobbing 2.4s ease-in-out infinite 0.4s; }
+    .duck-bob-3 { animation: bobbing 2.8s ease-in-out infinite 0.8s; }
+    .swim-group { animation: swimRight 4s ease-in-out infinite; }
+    .step-card {
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 20px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(3, 155, 229, 0.12);
+      border: 2px solid #B3E5FC;
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      background: #0288D1;
+      color: #fff;
+      font-weight: 800;
+      border-radius: 50%;
+      font-size: 15px;
+      margin-right: 8px;
+      box-shadow: 0 2px 4px rgba(2, 136, 209, 0.4);
+    }
+    .num-tag {
+      font-weight: 900;
+      font-size: 16px;
+      background: #FF9800;
+      color: white;
+      border-radius: 12px;
+      padding: 2px 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+      position: absolute;
+      top: -2px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .quiz-btn {
+      flex: 1;
+      padding: 14px 8px;
+      font-size: 28px;
+      font-weight: 900;
+      color: #0277BD;
+      background: #FFFFFF;
+      border: 3px solid #4FC3F7;
+      border-radius: 20px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #0288D1;
+      transition: all 0.15s;
+    }
+    .quiz-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #0288D1;
+    }
+  </style>
+
+  <!-- Step 1: Đếm 3 con vịt -->
+  <div class="step-card">
+    <div style="display: flex; align-items: center; margin-bottom: 8px;">
+      <span class="step-badge">1</span>
+      <span style="font-weight: 800; font-size: 16px; color: #0277BD;">Đếm 3 con vịt</span>
+    </div>
+    <div style="display: flex; justify-content: space-around; align-items: center; background: #E1F5FE; border-radius: 16px; padding: 10px 4px;">
+      <div style="position: relative; text-align: center;" class="duck-bob-1">
+        <span class="num-tag">1</span>
+        <svg width="72" height="60" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-2">
+        <span class="num-tag">2</span>
+        <svg width="72" height="60" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-3">
+        <span class="num-tag">3</span>
+        <svg width="72" height="60" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Thêm 2 con vịt -->
+  <div class="step-card">
+    <div style="display: flex; align-items: center; margin-bottom: 8px;">
+      <span class="step-badge" style="background: #00897B;">2</span>
+      <span style="font-weight: 800; font-size: 16px; color: #00695C;">Thêm 2 con vịt</span>
+    </div>
+    <div style="display: flex; justify-content: center; align-items: center; gap: 12px; background: #E0F2F1; border-radius: 16px; padding: 10px 8px;">
+      <span style="font-size: 32px; font-weight: 900; color: #00897B; margin-right: 4px;">+</span>
+      <div style="position: relative; text-align: center;" class="duck-bob-2">
+        <span class="num-tag" style="background: #26A69A;">1</span>
+        <svg width="72" height="60" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-1">
+        <span class="num-tag" style="background: #26A69A;">2</span>
+        <svg width="72" height="60" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="font-size: 26px; animation: swimRight 2s infinite ease-in-out;">⏩</div>
+    </div>
+  </div>
+
+  <!-- Step 3: Đếm tất cả -->
+  <div class="step-card" style="border: 2px dashed #4CAF50; background: #F1F8E9;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+      <div style="display: flex; align-items: center;">
+        <span class="step-badge" style="background: #43A047;">3</span>
+        <span style="font-weight: 800; font-size: 16px; color: #2E7D32;">Đếm tất cả</span>
+      </div>
+      <span style="background: #4CAF50; color: white; font-weight: 800; font-size: 13px; padding: 3px 10px; border-radius: 20px;">
+        3 + 2 = 5
+      </span>
+    </div>
+
+    <!-- 5 ducks in a pond -->
+    <div class="swim-group" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 0; background: #DCEDC8; border-radius: 14px;">
+      <div style="position: relative; text-align: center;" class="duck-bob-1">
+        <span class="num-tag" style="background:#43A047;">1</span>
+        <svg width="58" height="50" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-2">
+        <span class="num-tag" style="background:#43A047;">2</span>
+        <svg width="58" height="50" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-3">
+        <span class="num-tag" style="background:#43A047;">3</span>
+        <svg width="58" height="50" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-1">
+        <span class="num-tag" style="background:#00897B;">4</span>
+        <svg width="58" height="50" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+      <div style="position: relative; text-align: center;" class="duck-bob-2">
+        <span class="num-tag" style="background:#00897B;">5</span>
+        <svg width="58" height="50" viewBox="0 0 76 60"><use href="#duck"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz Section -->
+  <div style="background: #FFF9C4; border-radius: 22px; padding: 14px 14px; text-align: center; border: 3px solid #FBC02D; box-shadow: 0 4px 10px rgba(251, 192, 45, 0.3);">
+    <div style="font-size: 17px; font-weight: 800; color: #F57F17; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+      <span>❓</span> Có tất cả mấy con vịt?
+    </div>
+    
+    <div style="display: flex; gap: 12px; justify-content: center; margin-bottom: 8px;">
+      <button class="quiz-btn" onclick="checkDuckAnswer(this, 3)">3</button>
+      <button class="quiz-btn" onclick="checkDuckAnswer(this, 5)">5</button>
+      <button class="quiz-btn" onclick="checkDuckAnswer(this, 4)">4</button>
+    </div>
+
+    <div id="quiz-duck-feedback" style="min-height: 32px; font-weight: 800; font-size: 16px; margin-top: 6px;"></div>
+  </div>
+
+  <script>
+    function playDuckBeep(good) {
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        if (good) {
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.3);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } else {
+          osc.frequency.setValueAtTime(220, ctx.currentTime);
+          osc.frequency.setValueAtTime(180, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.3);
+        }
+      } catch(e) {}
+    }
+
+    function checkDuckAnswer(btn, val) {
+      var fb = document.getElementById('quiz-duck-feedback');
+      var allBtns = btn.parentElement.querySelectorAll('.quiz-btn');
+      
+      if (val === 5) {
+        playDuckBeep(true);
+        allBtns.forEach(function(b) {
+          b.disabled = true;
+          b.style.opacity = '0.6';
+        });
+        btn.style.opacity = '1';
+        btn.style.background = '#C8E6C9';
+        btn.style.borderColor = '#4CAF50';
+        btn.style.boxShadow = '0 6px 0 #2E7D32';
+        btn.style.color = '#2E7D32';
+        fb.innerHTML = '<span style="color:#2E7D32; animation: popIn 0.3s forwards;">⭐ Bé giỏi quá! Có 5 con vịt! 🎉</span>';
+      } else {
+        playDuckBeep(false);
+        btn.style.background = '#FFCDD2';
+        btn.style.borderColor = '#E57373';
+        btn.style.color = '#C62828';
+        fb.innerHTML = '<span style="color:#D32F2F;">Bé thử lại nhé! 🦆</span>';
+        setTimeout(function() {
+          btn.style.background = '#FFFFFF';
+          btn.style.borderColor = '#4FC3F7';
+          btn.style.color = '#0277BD';
+        }, 800);
+      }
+    }
+  </script>
+</div>

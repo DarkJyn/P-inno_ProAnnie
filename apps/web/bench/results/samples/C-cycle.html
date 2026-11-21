@@ -1,0 +1,387 @@
+<div class="frog-lesson-container">
+  <style>
+    .frog-lesson-container {
+      font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #e8f9fd 0%, #d2f3e8 100%);
+      border-radius: 28px;
+      padding: 20px 16px 28px;
+      max-width: 650px;
+      margin: 0 auto;
+      box-shadow: 0 12px 30px rgba(46, 125, 50, 0.15);
+      border: 4px solid #a5e6c7;
+      box-sizing: border-box;
+      color: #235d3a;
+      user-select: none;
+    }
+
+    .title-banner {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .title-banner h2 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 900;
+      color: #1b5e20;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #ffffffdd;
+      padding: 8px 24px;
+      border-radius: 50px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+
+    .cycle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .step-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 12px 8px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.06);
+      border: 3px solid #e0f2e9;
+      position: relative;
+      transition: transform 0.25s ease;
+    }
+
+    .step-card:hover {
+      transform: translateY(-3px) scale(1.02);
+    }
+
+    .step-badge {
+      position: absolute;
+      top: -8px;
+      left: 14px;
+      background: #ff7043;
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 6px rgba(255, 112, 67, 0.4);
+    }
+
+    .svg-box {
+      width: 100%;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-text {
+      margin-top: 6px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #2e7d32;
+      text-align: center;
+    }
+
+    /* Animations */
+    @keyframes floatBubble {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes swimTail {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(10deg); }
+    }
+    @keyframes frogHop {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05) translateY(-4px); }
+    }
+    @keyframes pulseHeart {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .anim-float { animation: floatBubble 3s ease-in-out infinite; }
+    .anim-swim { transform-origin: 35px 45px; animation: swimTail 1s ease-in-out infinite; }
+    .anim-hop { animation: frogHop 2.5s ease-in-out infinite; }
+    .anim-pulse { animation: pulseHeart 2s infinite; }
+
+    /* Flow Arrows */
+    .arrow-flow {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      z-index: 2;
+      fill: #26a69a;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
+    }
+    .arrow-right { top: 22%; left: 47%; transform: translateX(-50%); }
+    .arrow-down { top: 48%; right: 2%; }
+    .arrow-left { bottom: 22%; left: 47%; transform: translateX(-50%) rotate(180deg); }
+
+    /* Quiz Area */
+    .quiz-box {
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 18px 16px;
+      border: 3px dashed #4caf50;
+      text-align: center;
+    }
+
+    .quiz-question {
+      font-size: 18px;
+      font-weight: 900;
+      color: #1b5e20;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .quiz-btn {
+      background: #f1fbf5;
+      border: 3px solid #81c784;
+      border-radius: 16px;
+      padding: 12px 6px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #1b5e20;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+    }
+
+    .quiz-btn:active {
+      transform: scale(0.95);
+    }
+
+    .quiz-btn.correct {
+      background: #c8e6c9 !important;
+      border-color: #2e7d32 !important;
+      color: #1b5e20 !important;
+      transform: scale(1.05);
+      animation: pulseHeart 0.6s ease infinite alternate;
+    }
+
+    .quiz-btn.wrong {
+      background: #ffcdd2 !important;
+      border-color: #e53935 !important;
+      color: #b71c1c !important;
+      opacity: 0.6;
+    }
+
+    .quiz-feedback {
+      min-height: 28px;
+      margin-top: 10px;
+      font-size: 16px;
+      font-weight: 900;
+    }
+  </style>
+
+  <!-- Title -->
+  <div class="title-banner">
+    <h2>🐸 Vòng Đời Của Ếch</h2>
+  </div>
+
+  <!-- Cycle Steps -->
+  <div class="cycle-grid">
+    <!-- Flow arrow 1->2 -->
+    <svg class="arrow-flow arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" stroke="#26a69a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <!-- Flow arrow 4<-3 -->
+    <svg class="arrow-flow arrow-left" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" stroke="#26a69a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+    <!-- Step 1: Trứng ếch -->
+    <div class="step-card">
+      <div class="step-badge">1</div>
+      <div class="svg-box">
+        <svg viewBox="0 0 100 100" width="90" height="90" class="anim-float">
+          <!-- Water Bubble Glow -->
+          <circle cx="50" cy="50" r="44" fill="#b3e5fc" opacity="0.35"/>
+          <!-- Jelly cluster -->
+          <g>
+            <!-- Bubble 1 -->
+            <circle cx="36" cy="42" r="16" fill="#e1f5fe" stroke="#81d4fa" stroke-width="2.5"/>
+            <circle cx="36" cy="42" r="6" fill="#212121"/>
+            <circle cx="34" cy="40" r="2" fill="#ffffff"/>
+            <!-- Bubble 2 -->
+            <circle cx="62" cy="40" r="17" fill="#e1f5fe" stroke="#81d4fa" stroke-width="2.5"/>
+            <circle cx="62" cy="40" r="6.5" fill="#212121"/>
+            <circle cx="60" cy="38" r="2.2" fill="#ffffff"/>
+            <!-- Bubble 3 -->
+            <circle cx="48" cy="62" r="18" fill="#e1f5fe" stroke="#81d4fa" stroke-width="2.5"/>
+            <circle cx="48" cy="62" r="7" fill="#212121"/>
+            <circle cx="46" cy="60" r="2.5" fill="#ffffff"/>
+            <!-- Small water shine -->
+            <circle cx="28" cy="36" r="3" fill="#ffffff" opacity="0.8"/>
+            <circle cx="56" cy="33" r="3" fill="#ffffff" opacity="0.8"/>
+          </g>
+        </svg>
+      </div>
+      <div class="step-text">Trứng ếch</div>
+    </div>
+
+    <!-- Step 2: Nòng nọc -->
+    <div class="step-card">
+      <div class="step-badge">2</div>
+      <div class="svg-box">
+        <svg viewBox="0 0 100 100" width="95" height="95">
+          <!-- Water wave lines -->
+          <path d="M10 75 Q 30 70 50 75 T 90 75" fill="none" stroke="#b2ebf2" stroke-width="3" stroke-linecap="round"/>
+          <!-- Tadpole body & wiggling tail -->
+          <g class="anim-swim">
+            <!-- Tail -->
+            <path d="M52 46 C68 44 80 52 92 48 C82 56 68 56 50 52 Z" fill="#66bb6a" stroke="#388e3c" stroke-width="2"/>
+            <path d="M54 48 C68 47 78 52 86 50" fill="none" stroke="#a5d6a7" stroke-width="2"/>
+            <!-- Head -->
+            <ellipse cx="38" cy="48" rx="20" ry="16" fill="#4caf50" stroke="#2e7d32" stroke-width="2.5"/>
+            <!-- Cute Eye -->
+            <circle cx="30" cy="42" r="5" fill="#ffffff"/>
+            <circle cx="29" cy="42" r="2.5" fill="#000000"/>
+            <!-- Smiling mouth -->
+            <path d="M24 53 Q 28 58 34 54" fill="none" stroke="#1b5e20" stroke-width="2" stroke-linecap="round"/>
+            <!-- Cheek blush -->
+            <circle cx="26" cy="49" r="2.5" fill="#ff8a80" opacity="0.8"/>
+          </g>
+          <!-- Bubbles -->
+          <circle cx="20" cy="30" r="4" fill="#b3e5fc" opacity="0.7"/>
+          <circle cx="15" cy="22" r="2.5" fill="#b3e5fc" opacity="0.7"/>
+        </svg>
+      </div>
+      <div class="step-text">Nòng nọc</div>
+    </div>
+
+    <!-- Step 3: Ếch con -->
+    <div class="step-card">
+      <div class="step-badge">3</div>
+      <div class="svg-box">
+        <svg viewBox="0 0 100 100" width="95" height="95" class="anim-float">
+          <!-- Tail shrinking -->
+          <path d="M68 54 C78 56 86 60 90 60 C84 63 74 62 66 58 Z" fill="#81c784" stroke="#388e3c" stroke-width="2"/>
+          <!-- Back leg -->
+          <path d="M56 60 Q 64 72 54 75" fill="none" stroke="#2e7d32" stroke-width="4" stroke-linecap="round"/>
+          <path d="M54 75 L 50 76 M 54 75 L 54 78" stroke="#2e7d32" stroke-width="3" stroke-linecap="round"/>
+          <!-- Front small leg -->
+          <path d="M38 65 Q 36 74 32 75" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Body -->
+          <ellipse cx="48" cy="52" rx="20" ry="16" fill="#66bb6a" stroke="#2e7d32" stroke-width="2.5"/>
+          <ellipse cx="45" cy="54" rx="13" ry="10" fill="#a5d6a7"/>
+          <!-- Eyes -->
+          <circle cx="36" cy="38" r="6" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>
+          <circle cx="36" cy="38" r="4" fill="#ffffff"/>
+          <circle cx="35" cy="38" r="2.2" fill="#000000"/>
+          
+          <circle cx="50" cy="38" r="5" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>
+          <circle cx="50" cy="38" r="3.5" fill="#ffffff"/>
+          <circle cx="49" cy="38" r="2" fill="#000000"/>
+          <!-- Smile -->
+          <path d="M38 49 Q 44 54 48 50" fill="none" stroke="#1b5e20" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="36" cy="48" r="2" fill="#ff8a80"/>
+        </svg>
+      </div>
+      <div class="step-text">Ếch con</div>
+    </div>
+
+    <!-- Step 4: Ếch lớn -->
+    <div class="step-card">
+      <div class="step-badge">4</div>
+      <div class="svg-box">
+        <svg viewBox="0 0 100 100" width="95" height="95" class="anim-hop">
+          <!-- Lily pad -->
+          <ellipse cx="50" cy="80" rx="42" ry="14" fill="#2e7d32"/>
+          <ellipse cx="50" cy="79" rx="38" ry="12" fill="#43a047"/>
+          <path d="M50 79 L 85 75" stroke="#2e7d32" stroke-width="2"/>
+          <!-- Frog Adult -->
+          <!-- Hind legs -->
+          <ellipse cx="26" cy="66" rx="9" ry="12" fill="#4caf50" stroke="#1b5e20" stroke-width="2"/>
+          <ellipse cx="74" cy="66" rx="9" ry="12" fill="#4caf50" stroke="#1b5e20" stroke-width="2"/>
+          <!-- Body -->
+          <ellipse cx="50" cy="58" rx="22" ry="18" fill="#4caf50" stroke="#1b5e20" stroke-width="2.5"/>
+          <!-- Big Belly -->
+          <ellipse cx="50" cy="62" rx="15" ry="12" fill="#c8e6c9"/>
+          <!-- Front feet -->
+          <ellipse cx="40" cy="74" rx="4" ry="3" fill="#4caf50" stroke="#1b5e20" stroke-width="1.5"/>
+          <ellipse cx="60" cy="74" rx="4" ry="3" fill="#4caf50" stroke="#1b5e20" stroke-width="1.5"/>
+          <!-- Big Frog Eyes -->
+          <circle cx="38" cy="40" r="8" fill="#4caf50" stroke="#1b5e20" stroke-width="2.5"/>
+          <circle cx="38" cy="40" r="5" fill="#ffffff"/>
+          <circle cx="39" cy="40" r="3" fill="#000000"/>
+          <circle cx="37" cy="38" r="1.2" fill="#ffffff"/>
+
+          <circle cx="62" cy="40" r="8" fill="#4caf50" stroke="#1b5e20" stroke-width="2.5"/>
+          <circle cx="62" cy="40" r="5" fill="#ffffff"/>
+          <circle cx="61" cy="40" r="3" fill="#000000"/>
+          <circle cx="59" cy="38" r="1.2" fill="#ffffff"/>
+          <!-- Big Grin -->
+          <path d="M40 54 Q 50 63 60 54" fill="none" stroke="#1b5e20" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Cheeks -->
+          <circle cx="36" cy="52" r="3" fill="#ff8a80" opacity="0.8"/>
+          <circle cx="64" cy="52" r="3" fill="#ff8a80" opacity="0.8"/>
+        </svg>
+      </div>
+      <div class="step-text">Ếch lớn</div>
+    </div>
+  </div>
+
+  <!-- Quiz Section -->
+  <div class="quiz-box">
+    <div class="quiz-question">
+      <span>❓ Ếch con lúc nhỏ gọi là gì?</span>
+    </div>
+    <div class="quiz-options">
+      <button class="quiz-btn" onclick="checkFrogAnswer(this, false)">
+        <span style="font-size:26px;">🐟</span>
+        <span>Cá vàng</span>
+      </button>
+      <button class="quiz-btn" onclick="checkFrogAnswer(this, true)">
+        <span style="font-size:26px;">🫧</span>
+        <span>Nòng nọc</span>
+      </button>
+      <button class="quiz-btn" onclick="checkFrogAnswer(this, false)">
+        <span style="font-size:26px;">🐢</span>
+        <span>Rùa con</span>
+      </button>
+    </div>
+    <div id="quiz-msg" class="quiz-feedback"></div>
+  </div>
+
+  <script>
+    function checkFrogAnswer(btn, isCorrect) {
+      const container = btn.closest('.quiz-box');
+      const allBtns = container.querySelectorAll('.quiz-btn');
+      const msg = document.getElementById('quiz-msg');
+
+      if (isCorrect) {
+        allBtns.forEach(b => b.classList.remove('correct', 'wrong'));
+        btn.classList.add('correct');
+        msg.style.color = '#2e7d32';
+        msg.textContent = '🎉 Giỏi quá! Chính là Nòng nọc!';
+      } else {
+        btn.classList.add('wrong');
+        msg.style.color = '#d32f2f';
+        msg.textContent = 'Bé chọn lại nhé! 🌸';
+        setTimeout(() => {
+          btn.classList.remove('wrong');
+        }, 1000);
+      }
+    }
+  </script>
+</div>

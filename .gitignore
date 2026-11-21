@@ -6,3 +6,4 @@ coverage
 *.log
 *.tsbuildinfo
 next-env.d.ts
+apps/web/bench/*.log

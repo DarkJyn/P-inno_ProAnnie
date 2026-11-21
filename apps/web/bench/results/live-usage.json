@@ -1,0 +1,153 @@
+[
+  {
+    "question": "Vì sao trời mưa?",
+    "firstAudioMs": 1788,
+    "audioSeconds": 12,
+    "toolCalls": 4,
+    "usage": [
+      {
+        "p": 2426,
+        "r": 120,
+        "th": 302,
+        "pa": 228,
+        "pt": 1971
+      },
+      {
+        "p": 2571,
+        "r": 91,
+        "th": 113,
+        "pa": 228,
+        "pt": 2060
+      },
+      {
+        "p": 2705,
+        "r": 87,
+        "pa": 309,
+        "pt": 2088
+      },
+      {
+        "p": 2842,
+        "r": 60,
+        "pa": 386,
+        "pt": 2118
+      },
+      {
+        "p": 2949,
+        "r": 133,
+        "pa": 436,
+        "pt": 2147
+      }
+    ],
+    "chars": 172
+  },
+  {
+    "question": "Con ếch lớn lên như thế nào?",
+    "firstAudioMs": 2153,
+    "audioSeconds": 6.6,
+    "toolCalls": 2,
+    "usage": [
+      {
+        "p": 2431,
+        "r": 127,
+        "th": 277,
+        "pa": 228,
+        "pt": 1976
+      },
+      {
+        "p": 2583,
+        "r": 83,
+        "th": 216,
+        "pa": 228,
+        "pt": 2069
+      },
+      {
+        "p": 2711,
+        "r": 109,
+        "pa": 301,
+        "pt": 2099
+      }
+    ],
+    "chars": 97
+  },
+  {
+    "question": "3 cộng 2 bằng mấy?",
+    "firstAudioMs": 4123,
+    "audioSeconds": 10,
+    "toolCalls": 1,
+    "usage": [
+      {
+        "p": 2428,
+        "r": 103,
+        "th": 973,
+        "pa": 228,
+        "pt": 1973
+      },
+      {
+        "p": 2556,
+        "r": 257,
+        "th": 459,
+        "pa": 228,
+        "pt": 2045
+      }
+    ],
+    "chars": 138
+  },
+  {
+    "question": "Hình tam giác có mấy cạnh?",
+    "firstAudioMs": 1380,
+    "audioSeconds": 5.1,
+    "toolCalls": 3,
+    "usage": [
+      {
+        "p": 2428,
+        "r": 103,
+        "th": 121,
+        "pa": 228,
+        "pt": 1973
+      },
+      {
+        "p": 2556,
+        "r": 144,
+        "th": 184,
+        "pa": 228,
+        "pt": 2045
+      }
+    ],
+    "chars": 106
+  },
+  {
+    "question": "Vì sao có ngày và đêm?",
+    "firstAudioMs": 2047,
+    "audioSeconds": 23.3,
+    "toolCalls": 4,
+    "usage": [
+      {
+        "p": 2428,
+        "r": 120,
+        "th": 380,
+        "pa": 228,
+        "pt": 1973
+      },
+      {
+        "p": 2573,
+        "r": 176,
+        "th": 232,
+        "pa": 228,
+        "pt": 2062
+      },
+      {
+        "p": 2816,
+        "r": 130,
+        "pa": 394,
+        "pt": 2106
+      },
+      {
+        "p": 3004,
+        "r": 169,
+        "pa": 514,
+        "pt": 2145
+      }
+    ],
+    "chars": 372
+  }
+]

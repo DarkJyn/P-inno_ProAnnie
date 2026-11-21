@@ -1,0 +1,3 @@
+root = Scene("Con ếch lớn lên như thế nào?", [cycle, quiz], "frog")
+cycle = Cycle([{label: "Trứng ếch", picture: "egg"}, {label: "Nòng nọc", picture: "tadpole"}, {label: "Ếch con", picture: "frog"}, {label: "Ếch lớn", picture: "frog"}], "water", "Vòng đời của ếch")
+quiz = Quiz("Ếch con lúc nhỏ gọi là gì?", [{label: "Nòng nọc", picture: "tadpole"}, {label: "Trứng", picture: "egg"}, {label: "Cá", picture: "fish"}], "Nòng nọc", "choose")

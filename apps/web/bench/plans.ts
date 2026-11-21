@@ -1,0 +1,29 @@
+import type { VisualPlan } from "@proannie/contracts";
+
+/** 24 câu hỏi thật của trẻ (2 / dạng hình), độc lập với fixtures để model không chép mẫu. */
+export const BENCH_PLANS: VisualPlan[] = [
+  { topic: "Có mấy con vịt?", ageBand: "5-6", kind: "counting", keyIdea: "Ba con vịt thêm hai con vịt là năm con vịt", steps: ["Đếm 3 con vịt", "Thêm 2 con vịt", "Đếm tất cả"], data: { a: 3, b: 2, op: "+" }, quiz: { question: "Có tất cả mấy con vịt?", kind: "count", answer: "5" } },
+  { topic: "Bé còn mấy cái bánh?", ageBand: "lop1", kind: "counting", keyIdea: "Có 7 cái bánh, bé ăn 3 cái thì còn 4 cái", data: { a: 7, b: 3, op: "-" }, quiz: { question: "Còn lại mấy cái bánh?", kind: "choose", answer: "4" } },
+  { topic: "6 cộng 3 bằng mấy?", ageBand: "lop1", kind: "number_line", keyIdea: "Đứng ở 6, nhảy thêm 3 bước tới 9", steps: ["Bắt đầu ở 6", "Nhảy 3 bước", "Dừng ở 9"], data: { start: 6, jump: 3 }, quiz: { question: "6 cộng 3 bằng mấy?", kind: "choose", answer: "9" } },
+  { topic: "10 trừ 4 bằng mấy?", ageBand: "lop1", kind: "number_line", keyIdea: "Từ 10 lùi lại 4 bước là 6", data: { start: 10, jump: -4 }, quiz: { question: "10 trừ 4 bằng mấy?", kind: "choose", answer: "6" } },
+  { topic: "Số 8 gồm mấy và mấy?", ageBand: "5-6", kind: "part_whole", keyIdea: "8 gồm 5 và 3", data: { whole: 8, parts: [5, 3] }, quiz: { question: "8 gồm 5 và mấy?", kind: "choose", answer: "3" } },
+  { topic: "Lớp có 9 bạn, 4 bạn nữ thì mấy bạn nam?", ageBand: "lop1", kind: "part_whole", keyIdea: "9 bạn gồm 4 bạn nữ và 5 bạn nam", data: { whole: 9, parts: [4, 5] }, quiz: { question: "Có mấy bạn nam?", kind: "choose", answer: "5" } },
+  { topic: "3 nhân 4 là gì?", ageBand: "lop2", kind: "equal_groups", keyIdea: "3 nhân 4 là 4 nhóm, mỗi nhóm 3, tất cả 12", data: { groups: 4, perGroup: 3 }, quiz: { question: "4 nhóm, mỗi nhóm 3 quả, có mấy quả?", kind: "choose", answer: "12" } },
+  { topic: "Chia đều 10 cái kẹo cho 2 bạn", ageBand: "lop2", kind: "equal_groups", keyIdea: "10 chia 2 được 5, mỗi bạn 5 cái kẹo", data: { total: 10, groups: 2 }, quiz: { question: "Mỗi bạn được mấy cái kẹo?", kind: "choose", answer: "5" } },
+  { topic: "Một phần tư cái bánh là bao nhiêu?", ageBand: "lop2", kind: "fraction", keyIdea: "Chia bánh thành 4 phần bằng nhau, lấy 1 phần", data: { parts: 4, shaded: 1 }, quiz: { question: "Bánh chia mấy phần bằng nhau?", kind: "choose", answer: "4" } },
+  { topic: "Một nửa quả táo", ageBand: "5-6", kind: "fraction", keyIdea: "Cắt táo thành 2 phần bằng nhau, mỗi phần là một nửa", data: { parts: 2, shaded: 1 }, quiz: { question: "Một nửa là mấy phần bằng nhau?", kind: "choose", answer: "2" } },
+  { topic: "Con bướm ra đời thế nào?", ageBand: "5-6", kind: "process_steps", keyIdea: "Trứng thành sâu, sâu làm kén, kén nở ra bướm", steps: ["Trứng", "Sâu bướm", "Kén", "Bướm"], quiz: { question: "Sâu bướm làm gì trước khi thành bướm?", kind: "choose", answer: "Làm kén" } },
+  { topic: "Làm sao để rửa tay sạch?", ageBand: "5-6", kind: "process_steps", keyIdea: "Làm ướt tay, xoa xà phòng, rửa nước, lau khô", steps: ["Làm ướt tay", "Xoa xà phòng", "Rửa sạch", "Lau khô"], quiz: { question: "Bước đầu tiên là gì?", kind: "choose", answer: "Làm ướt tay" } },
+  { topic: "Con ếch lớn lên như thế nào?", ageBand: "5-6", kind: "cycle", keyIdea: "Trứng ếch nở thành nòng nọc, nòng nọc thành ếch con rồi ếch lớn", steps: ["Trứng ếch", "Nòng nọc", "Ếch con", "Ếch lớn"], quiz: { question: "Ếch con lúc nhỏ gọi là gì?", kind: "choose", answer: "Nòng nọc" } },
+  { topic: "Vì sao có ngày và đêm?", ageBand: "lop1", kind: "cycle", keyIdea: "Trái Đất quay, phía hướng Mặt Trời là ngày, phía kia là đêm", steps: ["Buổi sáng", "Buổi trưa", "Buổi chiều", "Ban đêm"], quiz: { question: "Ban đêm thì ta thấy gì trên trời?", kind: "choose", answer: "Mặt Trăng" } },
+  { topic: "Cơ thể mình có những bộ phận nào?", ageBand: "5-6", kind: "labeled_scene", keyIdea: "Đầu, mắt, tay, chân giúp bé nhìn, cầm và đi", quiz: { question: "Bộ phận nào để nhìn?", kind: "choose", answer: "Mắt" } },
+  { topic: "Con cá có những bộ phận gì?", ageBand: "lop1", kind: "labeled_scene", keyIdea: "Cá có vây để bơi, mang để thở, đuôi để rẽ", quiz: { question: "Cá thở bằng gì?", kind: "choose", answer: "Mang" } },
+  { topic: "Con voi và con kiến, con nào to hơn?", ageBand: "5-6", kind: "compare", keyIdea: "Con voi to hơn con kiến rất nhiều", quiz: { question: "Con nào nhỏ hơn?", kind: "choose", answer: "Con kiến" } },
+  { topic: "Số 7 và số 4, số nào lớn hơn?", ageBand: "lop1", kind: "compare", keyIdea: "7 lớn hơn 4", data: { left: 7, right: 4 }, quiz: { question: "7 lớn hơn hay bé hơn 4?", kind: "choose", answer: "Lớn hơn" } },
+  { topic: "Một tuần có mấy ngày?", ageBand: "lop1", kind: "timeline", keyIdea: "Một tuần có 7 ngày, từ thứ Hai đến Chủ nhật", quiz: { question: "Một tuần có mấy ngày?", kind: "choose", answer: "7" } },
+  { topic: "Bốn mùa trong năm", ageBand: "lop2", kind: "timeline", keyIdea: "Xuân, hạ, thu, đông nối tiếp nhau", steps: ["Mùa xuân", "Mùa hạ", "Mùa thu", "Mùa đông"], quiz: { question: "Sau mùa hạ là mùa gì?", kind: "choose", answer: "Mùa thu" } },
+  { topic: "3 giờ là kim chỉ ở đâu?", ageBand: "lop1", kind: "clock", keyIdea: "Kim ngắn chỉ số 3, kim dài chỉ số 12", data: { hour: 3, minute: 0 }, quiz: { question: "Kim dài chỉ số mấy?", kind: "choose", answer: "12" } },
+  { topic: "Bé đi ngủ lúc 9 giờ tối", ageBand: "lop1", kind: "clock", keyIdea: "9 giờ tối kim ngắn chỉ số 9", data: { hour: 9, minute: 0 }, quiz: { question: "Kim ngắn chỉ số mấy?", kind: "choose", answer: "9" } },
+  { topic: "Hình tam giác có mấy cạnh?", ageBand: "5-6", kind: "shapes", keyIdea: "Hình tam giác có 3 cạnh và 3 góc", quiz: { question: "Hình nào có 3 cạnh?", kind: "choose", answer: "Hình tam giác" } },
+  { topic: "Quả bóng hình gì?", ageBand: "5-6", kind: "shapes", keyIdea: "Quả bóng có dạng khối cầu, tròn mọi phía", quiz: { question: "Quả bóng có dạng hình gì?", kind: "choose", answer: "Khối cầu" } },
+];

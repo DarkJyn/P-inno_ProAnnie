@@ -1,0 +1,253 @@
+{
+  "date": "2026-11-21T08:25:29.800Z",
+  "variants": [
+    {
+      "id": "A",
+      "label": "Hiện tại: 3.5 Flash-Lite + EduKit (OpenUI Lang)",
+      "model": "gemini-3.5-flash-lite",
+      "format": "openui",
+      "thinking": {
+        "thinkingLevel": "MINIMAL"
+      }
+    },
+    {
+      "id": "B",
+      "label": "3.5 Flash-Lite tự vẽ HTML/SVG",
+      "model": "gemini-3.5-flash-lite",
+      "format": "html",
+      "thinking": {
+        "thinkingLevel": "MINIMAL"
+      }
+    },
+    {
+      "id": "C",
+      "label": "LLM mạnh hơn (3.7 Flash) tự vẽ HTML/SVG, cấu hình mặc định",
+      "model": "gemini-3.7-flash",
+      "format": "html",
+      "subset": true
+    },
+    {
+      "id": "D",
+      "label": "3.7 Flash + EduKit (OpenUI Lang)",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "thinking": {
+        "thinkingLevel": "LOW"
+      },
+      "subset": true
+    },
+    {
+      "id": "E",
+      "label": "Gemini 4 Hydrogen tự vẽ HTML/SVG, cấu hình mặc định",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "subset": true
+    }
+  ],
+  "rows": [
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "counting",
+      "topic": "Có mấy con vịt?",
+      "ttfbMs": null,
+      "firstPaintMs": null,
+      "totalMs": 458.28640000000007,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "thinkingTokens": 0,
+      "outChars": 0,
+      "valid": false,
+      "errors": [],
+      "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to:"
+    },
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "process_steps",
+      "topic": "Con bướm ra đời thế nào?",
+      "ttfbMs": null,
+      "firstPaintMs": null,
+      "totalMs": 3597.9077,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "thinkingTokens": 0,
+      "outChars": 0,
+      "valid": false,
+      "errors": [],
+      "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n   "
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "counting",
+      "topic": "Có mấy con vịt?",
+      "ttfbMs": null,
+      "firstPaintMs": null,
+      "totalMs": 5309.9794,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "thinkingTokens": 0,
+      "outChars": 0,
+      "valid": false,
+      "errors": [],
+      "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n   "
+    },
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "labeled_scene",
+      "topic": "Cơ thể mình có những bộ phận nào?",
+      "ttfbMs": 9370.0992,
+      "firstPaintMs": 9370.9938,
+      "totalMs": 9374.5881,
+      "inputTokens": 3915,
+      "outputTokens": 164,
+      "thinkingTokens": 0,
+      "outChars": 472,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "number_line",
+      "topic": "6 cộng 3 bằng mấy?",
+      "ttfbMs": 67287.41900000001,
+      "firstPaintMs": 67287.8291,
+      "totalMs": 67513.66690000001,
+      "inputTokens": 3996,
+      "outputTokens": 80,
+      "thinkingTokens": 0,
+      "outChars": 183,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "cycle",
+      "topic": "Con ếch lớn lên như thế nào?",
+      "ttfbMs": 72283.4013,
+      "firstPaintMs": 72283.6735,
+      "totalMs": 73015.0131,
+      "inputTokens": 3988,
+      "outputTokens": 161,
+      "thinkingTokens": 0,
+      "outChars": 443,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "variant": "D",
+      "model": "gemini-3.7-flash",
+      "format": "openui",
+      "kind": "clock",
+      "topic": "3 giờ là kim chỉ ở đâu?",
+      "ttfbMs": 121192.9666,
+      "firstPaintMs": 121193.2411,
+      "totalMs": 121382.8326,
+      "inputTokens": 3935,
+      "outputTokens": 73,
+      "thinkingTokens": 0,
+      "outChars": 186,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "clock",
+      "topic": "3 giờ là kim chỉ ở đâu?",
+      "ttfbMs": 51325.047300000006,
+      "firstPaintMs": 64360.914300000004,
+      "totalMs": 67811.334,
+      "inputTokens": 297,
+      "outputTokens": 4073,
+      "thinkingTokens": 893,
+      "outChars": 9896,
+      "valid": false,
+      "errors": [
+        "contains <script>"
+      ]
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "labeled_scene",
+      "topic": "Cơ thể mình có những bộ phận nào?",
+      "ttfbMs": 58730.9451,
+      "firstPaintMs": 71124.30999999998,
+      "totalMs": 74582.57969999999,
+      "inputTokens": 279,
+      "outputTokens": 4104,
+      "thinkingTokens": 549,
+      "outChars": 9446,
+      "valid": false,
+      "errors": [
+        "contains <script>"
+      ]
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "cycle",
+      "topic": "Con ếch lớn lên như thế nào?",
+      "ttfbMs": 106837.6166,
+      "firstPaintMs": 119368.1543,
+      "totalMs": 135155.5939,
+      "inputTokens": 333,
+      "outputTokens": 7163,
+      "thinkingTokens": 1029,
+      "outChars": 16918,
+      "valid": false,
+      "errors": [
+        "contains <script>"
+      ]
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "number_line",
+      "topic": "6 cộng 3 bằng mấy?",
+      "ttfbMs": 145948.5793,
+      "firstPaintMs": null,
+      "totalMs": 190998.0235,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "thinkingTokens": 0,
+      "outChars": 9362,
+      "valid": false,
+      "errors": [],
+      "error": "got status: UNAVAILABLE. {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+    },
+    {
+      "variant": "E",
+      "model": "gemini-4-hydrogen",
+      "format": "html",
+      "kind": "process_steps",
+      "topic": "Con bướm ra đời thế nào?",
+      "ttfbMs": 169273.88,
+      "firstPaintMs": 178520.3144,
+      "totalMs": 191421.2833,
+      "inputTokens": 326,
+      "outputTokens": 6027,
+      "thinkingTokens": 687,
+      "outChars": 14263,
+      "valid": false,
+      "errors": [
+        "contains <script>"
+      ]
+    }
+  ]
+}
