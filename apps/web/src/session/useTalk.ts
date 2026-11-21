@@ -15,8 +15,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { VisualPlan } from "@proannie/contracts";
-import { isQuizAnswerEvent, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
-import { createVoiceSession, type VoiceErrorCode, type VoiceSession, type VoiceState } from "@/voice";
+import { isQuizAnswerEvent, setSpeaker, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
+import {
+  annieBrowserSpeaker,
+  createVoiceSession,
+  tapToHearMessage,
+  type VoiceErrorCode,
+  type VoiceSession,
+  type VoiceState,
+} from "@/voice";
 import { useIllustration, type IllustrationState } from "@/stage/useIllustration";
 import { consentGiven } from "./consent";
 
@@ -39,6 +46,8 @@ export interface UseTalkOptions {
 export interface Talk {
   ready: boolean;
   mode: "live" | "mock" | null;
+  /** Gõ chữ ở chế độ live (mic lỗi): vẫn là giọng Annie qua Gemini, không chuyển sang mock. */
+  textOnly: boolean;
   voiceState: VoiceState;
   annieState: AnnieState;
   plan: VisualPlan | null;
@@ -100,6 +109,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"live" | "mock" | null>(null);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  const voiceStateRef = useRef<VoiceState>("idle");
+  const [textOnly, setTextOnly] = useState(false);
   const [plan, setPlan] = useState<VisualPlan | null>(null);
   const [focusStep, setFocusStep] = useState<number | null>(null);
   const [caption, setCaption] = useState("");
@@ -128,6 +139,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           const speaking = st === "speaking";
           setTapToHearSuppressed(speaking);
           if (speaking) cancelBrowserSpeechForAnnie();
+          voiceStateRef.current = st;
           setVoiceState(st);
           if (st === "speaking" || st === "thinking") setCue(null);
         }),
@@ -148,6 +160,18 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         }),
         s.on("error", (e) => setError({ code: e.code, message: e.message })),
       );
+      // MỘT giọng: chạm-để-nghe dùng chính giọng Annie của phiên hiện tại.
+      if (s.mode === "live") {
+        setSpeaker((text, kind) => {
+          // Đếm: chỉ phản hồi bằng hình (mỗi lần chạm thành một lượt Gemini sẽ chồng giọng).
+          if (kind !== "label") return;
+          const st = voiceStateRef.current;
+          if (st === "listening" || st === "idle") s.sendText(tapToHearMessage(text));
+        });
+      } else {
+        const spk = annieBrowserSpeaker();
+        setSpeaker(spk ? (text) => spk.speak(text) : null);
+      }
       setReady(true);
     });
     return () => {
@@ -156,6 +180,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       sessionRef.current?.stop();
       sessionRef.current = null;
       setTapToHearSuppressed(false);
+      setSpeaker(null);
     };
     // factory cố định theo vòng đời trang
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,10 +230,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       if (!t || !s) return;
       setError(null);
       // Phiên live chưa mở → mở luôn (đang trong cú chạm); text được giữ lại tới khi kết nối xong.
-      if (s.mode === "live" && (voiceState === "idle" || voiceState === "error")) void s.start();
+      if (s.mode === "live" && (voiceState === "idle" || voiceState === "error")) void s.start(textOnly ? { mic: false } : undefined);
       s.sendText(t);
     },
-    [voiceState],
+    [voiceState, textOnly],
   );
 
   const onStageAction = useCallback((ev: unknown) => {
@@ -224,7 +249,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const typingFallback = useCallback(() => {
     setError(null);
     setVoiceState("idle");
-    setForceMock(true);
+    voiceStateRef.current = "idle";
+    // Có Gemini (live) → gõ chữ vẫn qua phiên live, cùng giọng Annie. Chỉ dùng mock khi không có live.
+    if (sessionRef.current?.mode === "live") setTextOnly(true);
+    else setForceMock(true);
   }, []);
 
   const dismissError = useCallback(() => setError(null), []);
@@ -234,6 +262,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   return {
     ready,
     mode,
+    textOnly,
     voiceState,
     annieState,
     plan,

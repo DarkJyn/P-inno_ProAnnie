@@ -29,7 +29,7 @@ import { createAnnieOutput, type AnnieOutput } from "./output";
 import { PlaybackQueue, type AudioContextLike } from "./playback";
 import { initialMachine, reduceVoice, type VoiceMachine, type VoiceSignal } from "./state";
 import { handleToolCall } from "./toolCalls";
-import type { VoiceErrorCode, VoiceEvents, VoiceSession } from "./types";
+import type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession } from "./types";
 
 type LiveToken = Extract<LiveTokenResponse, { mock: false }>;
 
@@ -121,7 +121,8 @@ export class LiveVoiceSession implements VoiceSession {
     return this.em.on(ev, cb);
   }
 
-  async start(): Promise<void> {
+  async start(opts: StartOptions = {}): Promise<void> {
+    const wantMic = opts.mic !== false;
     if (!this.stopped) return;
     this.stopped = false;
     const gen = ++this.generation;
@@ -147,11 +148,11 @@ export class LiveVoiceSession implements VoiceSession {
     }
 
     // --- Song song: mic ‖ token; WebSocket mở khi mic đã chắc có (hoặc quyền mic đã cấp sẵn) ---
-    const micTask = this.startMic(ctx, gen);
+    const micTask = wantMic ? this.startMic(ctx, gen) : Promise.resolve();
     const tokenTask = this.ensureToken();
     micTask.catch(() => {}); // lỗi được xử lý ở Promise.all bên dưới
     tokenTask.catch(() => {});
-    const parallel = await micPermissionGranted();
+    const parallel = wantMic ? await micPermissionGranted() : true;
     if (gen !== this.generation) return;
     const connTask = (parallel ? tokenTask : Promise.all([tokenTask, micTask]).then(([t]) => t)).then((tok) =>
       gen === this.generation ? this.connect(tok, gen) : undefined,

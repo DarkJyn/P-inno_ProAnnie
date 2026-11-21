@@ -23,10 +23,16 @@ export interface VoiceEvents {
   error: { code: VoiceErrorCode; message: string };
 }
 
+export interface StartOptions {
+  /** Mặc định true. */
+  mic?: boolean;
+}
+
 export interface VoiceSession {
   readonly mode: "live" | "mock";
   /** Xin mic, kết nối. Gọi trong handler của cú chạm (user gesture) để AudioContext được phép phát. */
-  start(): Promise<void>;
+  /** `mic: false` = chế độ gõ chữ: không xin mic nhưng vẫn nói bằng giọng Annie (live). */
+  start(opts?: StartOptions): Promise<void>;
   stop(): void;
   /**
    * Bé chạm để ngắt lời Annie: dừng tiếng ngay, phát `interrupted`, quay về nghe. Khi đang "thinking"

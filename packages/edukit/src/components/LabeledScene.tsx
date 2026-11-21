@@ -90,7 +90,7 @@ export const LabeledScene = defineComponent({
     const [box, narrow] = useNarrow<HTMLDivElement>(440);
     const tap = (i: number, l: TagItem) => {
       setLit(i);
-      speak(str(l.label));
+      speak(str(l.label), "label");
     };
     return (
       <Panel kind="labeled_scene" label={str(props.title)}>
@@ -142,7 +142,7 @@ export const LabeledScene = defineComponent({
               lit={lit === i}
               onTap={() => {
                 setLit(i);
-                speak(str(l.label));
+                speak(str(l.label), "label");
               }}
             />
           ))}

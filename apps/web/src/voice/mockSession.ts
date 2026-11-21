@@ -4,8 +4,9 @@
  * Đọc lời bằng speechSynthesis vi-VN nếu trình duyệt có; nhịp focusStep do timer quyết định.
  */
 import { VoiceEmitter } from "./emitter";
+import { annieBrowserSpeaker } from "./browserVoice";
 import { matchMockAnswer, parseQuizMessage, quizReply } from "./mockScript";
-import type { VoiceEvents, VoiceSession, VoiceState } from "./types";
+import type { StartOptions, VoiceEvents, VoiceSession, VoiceState } from "./types";
 
 export interface SpeechLike {
   speak(text: string): void;
@@ -19,24 +20,9 @@ export interface MockSessionOptions {
   stepMs?: number;
 }
 
+/** Loa trình duyệt dùng chung — cùng MỘT giọng với chạm-để-nghe ở chế độ mock (xem browserVoice.ts). */
 export function browserSpeech(): SpeechLike | null {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  const synth = window.speechSynthesis;
-  const pickVoice = () => synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith("vi")) ?? null;
-  return {
-    speak(text) {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "vi-VN";
-      const v = pickVoice();
-      if (v) u.voice = v;
-      u.rate = 0.95;
-      u.pitch = 1.15;
-      synth.speak(u);
-    },
-    cancel() {
-      synth.cancel();
-    },
-  };
+  return annieBrowserSpeaker();
 }
 
 export class MockLiveSession implements VoiceSession {
@@ -59,7 +45,7 @@ export class MockLiveSession implements VoiceSession {
     return this.em.on(ev, cb);
   }
 
-  async start(): Promise<void> {
+  async start(_opts?: StartOptions): Promise<void> {
     if (this.state !== "idle" && this.state !== "error") return;
     this.setState("connecting");
     this.setState("listening");

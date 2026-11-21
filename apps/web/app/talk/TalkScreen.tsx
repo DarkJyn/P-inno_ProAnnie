@@ -124,11 +124,16 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
     });
   };
 
-  const typing = t.mode === "mock";
+  // Ô gõ: chế độ mock, hoặc live khi mic lỗi (vẫn là giọng Annie qua Gemini).
+  const typing = t.mode === "mock" || t.textOnly;
   const mic = micVisual(t);
   const speaking = t.voiceState === "speaking";
 
   const onMic = () => {
+    if (t.textOnly && !speaking) {
+      inputRef.current?.focus();
+      return;
+    }
     if (typing && !speaking) {
       t.pressMic();
       inputRef.current?.focus();
@@ -206,7 +211,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
             </span>
           </div>
           <div className="pa-top-right">
-            {typing ? <span className="pa-chip pa-chip--mock">Thử nghiệm</span> : null}
+            {t.mode === "mock" ? <span className="pa-chip pa-chip--mock">Thử nghiệm</span> : null}
             <Link href="/gallery" className="pa-btn pa-btn--icon pa-btn--ghost pa-only-phone" aria-label="Thư viện hình">
               <Icon name="gallery" />
             </Link>

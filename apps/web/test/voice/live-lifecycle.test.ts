@@ -350,3 +350,16 @@ describe("toolCallCancellation (#19)", () => {
     expect(ev.cancelled()).toBe(1);
   });
 });
+
+describe("start({ mic: false }) — chế độ gõ chữ vẫn dùng giọng Annie", () => {
+  it("không xin mic, vẫn kết nối Gemini Live", async () => {
+    socketFactory();
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await s.start({ mic: false });
+    await flush();
+    expect(h.requestMic).not.toHaveBeenCalled();
+    expect(h.connect).toHaveBeenCalledTimes(1);
+    expect(ev.errors).toEqual([]);
+  });
+});

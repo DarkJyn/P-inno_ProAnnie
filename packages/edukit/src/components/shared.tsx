@@ -91,19 +91,27 @@ export function setTapToHearSuppressed(suppressed: boolean) {
   tapToHearSuppressed = suppressed;
 }
 
-/** Phát âm tên (vi-VN) bằng speechSynthesis của trình duyệt nếu có. Không bao giờ throw. */
-export function speak(text: string) {
-  if (tapToHearSuppressed) return;
+/** "count" = bé chạm đếm đồ vật (đọc số); "label" = bé chạm nhãn (đọc tên). */
+export type SpeakKind = "count" | "label";
+export type Speaker = (text: string, kind: SpeakKind) => void;
+
+let speaker: Speaker | null = null;
+
+/**
+ * App cắm "loa" cho chạm-để-nghe, để mọi lời nói dùng CHUNG một giọng với Annie
+ * (EduKit không tự chọn giọng trình duyệt). null = chỉ phản hồi bằng hình, không phát tiếng.
+ */
+export function setSpeaker(s: Speaker | null) {
+  speaker = s;
+}
+
+/** Chuyển lời chạm-để-nghe cho loa của app. Không bao giờ throw. */
+export function speak(text: string, kind: SpeakKind) {
+  if (tapToHearSuppressed || !speaker || !text) return;
   try {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    if (!synth || typeof SpeechSynthesisUtterance === "undefined" || !text) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "vi-VN";
-    u.rate = 0.9;
-    synth.speak(u);
+    speaker(text, kind);
   } catch {
-    /* không có giọng đọc → bỏ qua */
+    /* loa lỗi → bỏ qua, hình vẫn phản hồi */
   }
 }
 

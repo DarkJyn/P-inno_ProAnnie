@@ -9,7 +9,8 @@ import type { LiveTokenResponse } from "@proannie/contracts";
 import { MockLiveSession } from "./mockSession";
 import type { VoiceSession } from "./types";
 
-export type { VoiceErrorCode, VoiceEvents, VoiceSession, VoiceState } from "./types";
+export type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession, VoiceState } from "./types";
+export { annieBrowserSpeaker, pickAnnieBrowserVoice, tapToHearMessage } from "./browserVoice";
 export { ANNIE_SYSTEM_INSTRUCTION } from "./persona";
 export { MockLiveSession } from "./mockSession";
 export { MOCK_SAMPLE_QUESTIONS } from "./mockScript";

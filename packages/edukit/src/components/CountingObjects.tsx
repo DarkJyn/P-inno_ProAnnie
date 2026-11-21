@@ -91,7 +91,7 @@ export const CountingObjects = defineComponent({
         setCounted(counted.filter((k) => k !== key));
         return;
       }
-      speak(String(counted.length + 1));
+      speak(String(counted.length + 1), "count");
       setCounted([...counted, key]);
     };
 
