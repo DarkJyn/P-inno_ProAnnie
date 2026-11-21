@@ -21,6 +21,8 @@ class FakeSession implements VoiceSession {
   start = vi.fn(async (_o?: { mic?: boolean }) => {});
   stop = vi.fn();
   interrupt = vi.fn();
+  beginChildTurn = vi.fn(() => act(() => this.em.emit("childTurn", true)));
+  endChildTurn = vi.fn(() => act(() => this.em.emit("childTurn", false)));
   sendText = vi.fn();
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void) {
     return this.em.on(ev, cb);

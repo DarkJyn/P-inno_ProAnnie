@@ -104,3 +104,14 @@ Chưa kiểm chứng với server thật (chưa có key): thứ tự/tần suấ
   - Khi cổng mic `tap` đóng (Annie bắt đầu nói) client gửi `sendRealtimeInput({ audioStreamEnd: true })` để VAD server không giữ "hoạt động" dở; cổng mở lại thì gửi audio như thường (gửi audio là mở lại luồng).
   - `voice`: mic gửi liên tục, VAD server tự ngắt (hành vi cũ; nên dùng với tai nghe/AEC tốt).
 - "Chạm để nghe" của EduKit (`speechSynthesis` trong LabeledScene/CountingObjects) bị tắt trong lúc Annie nói (`setTapToHearSuppressed`) và bị `cancel()` khi Annie bắt đầu nói, để hai giọng không chồng nhau.
+
+## 13. Hội thoại theo lượt (đổi 2026-11-21 theo yêu cầu chủ dự án)
+
+Lý do: với VAD tự động, tiếng vọng từ loa / tiếng ồn xung quanh bị nhận là bé nói → lượt của Annie bị ngắt.
+
+- `realtimeInputConfig.automaticActivityDetection.disabled = true` (khoá luôn trong ephemeral token).
+- Bé bấm mic → `sendRealtimeInput({ activityStart: {} })`, mic gửi audio; bấm lần nữa / quá `CHILD_TURN_MAX_MS` (20 s) → `sendRealtimeInput({ activityEnd: {} })`.
+- Ngoài lượt của bé: khung mic bị bỏ ở client. Bấm mic khi Annie đang nói = dừng audio tại máy + `activityStart` (server dừng lượt cũ).
+- Bấm mic khi còn đang kết nối: lời bé được giữ (tối đa 20 s) và gửi bù đúng thứ tự start → audio → end khi kết nối xong.
+- Bỏ: chế độ barge-in `tap`/`voice` (`NEXT_PUBLIC_BARGE_IN_MODE` không còn tác dụng), `audioStreamEnd`.
+- Kiểm chứng với API thật (gemini-3.8-live): audio không kèm activityStart bị bỏ qua; một lượt đúng → transcript chính xác, audio đầu tiên ~1.7 s sau activityEnd; 4 s tiếng ồn gửi trong lúc Annie nói → **không** có `interrupted`, Annie nói trọn lượt.

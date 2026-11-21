@@ -1,0 +1,133 @@
+// @vitest-environment node
+/**
+ * Hội thoại THEO LƯỢT (không tự nhận diện giọng nói):
+ * - VAD tự động của Gemini tắt; lượt của bé mở/đóng bằng activityStart/activityEnd khi bé bấm mic.
+ * - Ngoài lượt của bé, khung mic KHÔNG được gửi → tiếng ồn / tiếng vọng không thể ngắt lời Annie.
+ * Đã kiểm chứng với API thật 2026-11-21: audio không có activityStart bị bỏ qua; ồn khi Annie nói không ngắt.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildLiveConnectConfig, CHILD_TURN_MAX_MS } from "@/voice/config";
+import { LiveVoiceSession } from "@/voice/liveSession";
+
+function connected(open = true) {
+  const s = new LiveVoiceSession(null);
+  const sendRealtimeInput = vi.fn();
+  const internals = s as unknown as {
+    session: unknown;
+    open: boolean;
+    signal(x: string): void;
+    onMic(pcm: Int16Array): void;
+    onMessage(m: unknown): void;
+    playback: unknown;
+    flushPendingTurn(): void;
+    stopped: boolean;
+  };
+  internals.session = { sendRealtimeInput, close: vi.fn() };
+  internals.open = open;
+  internals.stopped = false; // như sau start()
+  const clear = vi.fn();
+  internals.playback = { clear, enqueue: vi.fn(), interrupt: vi.fn() };
+  internals.signal("start");
+  if (open) internals.signal("connected");
+  const states: string[] = [];
+  const turns: boolean[] = [];
+  let interrupted = 0;
+  s.on("state", (x) => states.push(x));
+  s.on("childTurn", (x) => turns.push(x));
+  s.on("interrupted", () => interrupted++);
+  const kinds = () =>
+    sendRealtimeInput.mock.calls.map((c) => (c[0].audio ? "audio" : c[0].activityStart ? "start" : c[0].activityEnd ? "end" : Object.keys(c[0])[0]));
+  return { s, internals, sendRealtimeInput, clear, states, turns, kinds, interrupted: () => interrupted };
+}
+
+const frame = () => new Int16Array(320);
+
+afterEach(() => vi.useRealTimers());
+
+describe("cấu hình", () => {
+  it("tắt VAD tự động của Gemini (lượt do bé bấm mic quyết định)", () => {
+    const cfg = buildLiveConnectConfig({}) as { realtimeInputConfig?: { automaticActivityDetection?: { disabled?: boolean } } };
+    expect(cfg.realtimeInputConfig?.automaticActivityDetection?.disabled).toBe(true);
+  });
+});
+
+describe("lượt của bé", () => {
+  it("chưa bấm mic → không gửi audio", () => {
+    const t = connected();
+    t.internals.onMic(frame());
+    expect(t.kinds()).toEqual([]);
+  });
+
+  it("bấm → activityStart + audio; bấm lần nữa → activityEnd, Annie nghĩ, ngừng gửi audio", () => {
+    const t = connected();
+    t.s.beginChildTurn();
+    t.internals.onMic(frame());
+    t.internals.onMic(frame());
+    t.s.endChildTurn();
+    t.internals.onMic(frame());
+    expect(t.kinds()).toEqual(["start", "audio", "audio", "end"]);
+    expect(t.turns).toEqual([true, false]);
+    expect(t.states.at(-1)).toBe("thinking");
+  });
+
+  it("endChildTurn khi chưa mở lượt → không làm gì", () => {
+    const t = connected();
+    t.s.endChildTurn();
+    expect(t.kinds()).toEqual([]);
+    expect(t.turns).toEqual([]);
+  });
+
+  it("transcript của bé tới trong lúc bé còn nói → vẫn là lượt của bé (không nhảy sang 'thinking')", () => {
+    const t = connected();
+    t.s.beginChildTurn();
+    t.internals.onMessage({ serverContent: { inputTranscription: { text: "Vì sao" } } });
+    expect(t.states).not.toContain("thinking");
+    t.s.endChildTurn();
+    expect(t.states.at(-1)).toBe("thinking");
+  });
+
+  it(`tự gửi sau ${CHILD_TURN_MAX_MS} ms nếu bé quên bấm`, () => {
+    vi.useFakeTimers();
+    const t = connected();
+    t.s.beginChildTurn();
+    vi.advanceTimersByTime(CHILD_TURN_MAX_MS + 10);
+    expect(t.kinds()).toEqual(["start", "end"]);
+    expect(t.turns).toEqual([true, false]);
+  });
+});
+
+describe("Annie đang nói", () => {
+  it("tiếng ồn ở mic không được gửi, không ngắt lời Annie", () => {
+    const t = connected();
+    t.internals.signal("audioStart");
+    t.internals.onMic(frame());
+    t.internals.onMic(frame());
+    expect(t.kinds()).toEqual([]);
+    expect(t.interrupted()).toBe(0);
+    expect(t.states.at(-1)).toBe("speaking");
+  });
+
+  it("bé bấm mic khi Annie đang nói → Annie im ngay, mở lượt của bé", () => {
+    const t = connected();
+    t.internals.signal("audioStart");
+    t.s.beginChildTurn();
+    expect(t.clear).toHaveBeenCalled();
+    expect(t.interrupted()).toBe(1);
+    expect(t.kinds()).toEqual(["start"]);
+    expect(t.turns).toEqual([true]);
+  });
+});
+
+describe("bấm mic trước khi kết nối xong", () => {
+  it("giữ lời bé, gửi đúng thứ tự start → audio → end khi vừa kết nối", () => {
+    const t = connected(false);
+    t.s.beginChildTurn();
+    t.internals.onMic(frame());
+    t.internals.onMic(frame());
+    t.s.endChildTurn();
+    expect(t.kinds()).toEqual([]);
+    t.internals.open = true;
+    t.internals.flushPendingTurn();
+    expect(t.kinds()).toEqual(["start", "audio", "audio", "end"]);
+  });
+});

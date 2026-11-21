@@ -13,6 +13,8 @@ class FakeSession implements VoiceSession {
   start = vi.fn(async () => {});
   stop = vi.fn();
   interrupt = vi.fn();
+  beginChildTurn = vi.fn(() => act(() => this.em.emit("childTurn", true)));
+  endChildTurn = vi.fn(() => act(() => this.em.emit("childTurn", false)));
   sendText = vi.fn();
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void) {
     return this.em.on(ev, cb);
@@ -37,11 +39,11 @@ async function mounted() {
 }
 
 describe("useTalk: nút mic khi đang nghĩ / đang kết nối (#12)", () => {
-  it("thinking → bấm mic = interrupt()", async () => {
+  it("thinking → bấm mic = bé nói luôn (beginChildTurn tự dừng Annie)", async () => {
     const { s, r } = await mounted();
     s.setState("thinking");
     act(() => r.result.current.pressMic());
-    expect(s.interrupt).toHaveBeenCalledTimes(1);
+    expect(s.beginChildTurn).toHaveBeenCalledTimes(1);
     expect(s.stop).not.toHaveBeenCalled();
   });
 
@@ -66,5 +68,40 @@ describe("useTalk: chưa đồng ý thì không tạo phiên (#4)", () => {
   it("có consent → tạo phiên ngay lúc mount (tải sẵn)", async () => {
     const { factory } = await mounted();
     expect(factory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useTalk: hội thoại theo lượt", () => {
+  it("chưa kết nối: bấm mic = kết nối + mở lượt của bé ngay trong cú chạm", async () => {
+    const { s, r } = await mounted();
+    act(() => r.result.current.pressMic());
+    expect(s.start).toHaveBeenCalledTimes(1);
+    expect(s.beginChildTurn).toHaveBeenCalledTimes(1);
+    expect(r.result.current.childTurn).toBe(true);
+  });
+
+  it("đang nghe lượt của bé: bấm lần nữa = gửi (endChildTurn)", async () => {
+    const { s, r } = await mounted();
+    s.setState("listening");
+    act(() => r.result.current.pressMic());
+    expect(s.beginChildTurn).toHaveBeenCalledTimes(1);
+    act(() => r.result.current.pressMic());
+    expect(s.endChildTurn).toHaveBeenCalledTimes(1);
+    expect(r.result.current.childTurn).toBe(false);
+  });
+
+  it("Annie đang nói: bấm mic = mở lượt của bé (không cần chạm Annie trước)", async () => {
+    const { s, r } = await mounted();
+    s.setState("speaking");
+    act(() => r.result.current.pressMic());
+    expect(s.beginChildTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it("Annie: chờ bé bấm = idle; bé đang nói = listening", async () => {
+    const { s, r } = await mounted();
+    s.setState("listening");
+    expect(r.result.current.annieState).toBe("idle");
+    act(() => r.result.current.pressMic());
+    expect(r.result.current.annieState).toBe("listening");
   });
 });

@@ -29,14 +29,11 @@ export const INPUT_MIME_TYPE = `audio/pcm;rate=${INPUT_SAMPLE_RATE}`;
 export const CAPTURE_CHUNK_MS = 20;
 
 /**
- * VAD tự động (server) — tinh chỉnh cho trẻ em:
- * - start HIGH: trẻ nói nhỏ vẫn bắt được (cũng là mặc định của Gemini Live).
- * - end LOW + 700 ms im lặng: trẻ hay ngập ngừng giữa câu; 700 ms nằm trong khoảng docs
- *   khuyên (500–800 ms, mặc định server ~800 ms). Giảm số này = nhanh hơn nhưng dễ cắt lời bé.
- * - prefixPadding 60 ms: đủ để lọc tiếng "cạch" ngắn mà không làm chậm barge-in.
+ * Hội thoại THEO LƯỢT: VAD tự động của Gemini TẮT. Bé bấm mic để bắt đầu nói (activityStart) và bấm
+ * lần nữa để gửi (activityEnd). Ngoài lượt của bé, mic không gửi gì → tiếng ồn / tiếng vọng của loa
+ * không thể ngắt lời Annie. Quên bấm gửi → tự gửi sau CHILD_TURN_MAX_MS.
  */
-export const VAD_SILENCE_DURATION_MS = 700;
-export const VAD_PREFIX_PADDING_MS = 60;
+export const CHILD_TURN_MAX_MS = 20_000;
 
 /** Hai tool của Annie, đánh dấu NON_BLOCKING để model vừa gọi tool vừa nói tiếp (không chờ). */
 export function annieFunctionDeclarations(): FunctionDeclaration[] {
@@ -59,15 +56,8 @@ export function buildLiveConnectConfig(
     tools: [{ functionDeclarations: annieFunctionDeclarations() }],
     inputAudioTranscription: {},
     outputAudioTranscription: {},
-    realtimeInputConfig: {
-      automaticActivityDetection: {
-        disabled: false,
-        startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
-        endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-        prefixPaddingMs: VAD_PREFIX_PADDING_MS,
-        silenceDurationMs: VAD_SILENCE_DURATION_MS,
-      },
-    } as unknown as LiveConnectConfig["realtimeInputConfig"],
+    // Theo lượt: client tự báo activityStart/activityEnd (xem CHILD_TURN_MAX_MS).
+    realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
     // Phiên audio-only không nén bị cắt ở 15 phút; nén cửa sổ trượt để chạy lâu hơn.
     contextWindowCompression: { slidingWindow: {} },
   };
@@ -81,18 +71,3 @@ export function liveModelFromEnv(env: Record<string, string | undefined> = proce
   return env.GEMINI_LIVE_MODEL?.trim() || DEFAULT_LIVE_MODEL;
 }
 
-/**
- * Chế độ ngắt lời (barge-in):
- * - "tap" (mặc định): trong lúc Annie đang nói, KHÔNG gửi mic lên Live (tránh tiếng Annie từ loa
- *   lọt vào mic và tự ngắt lời — khử vọng của trình duyệt chưa chắc hiệu quả với Web Audio).
- *   Bé chạm Annie hoặc nút mic để ngắt: xoá audio đang phát, rồi mic gửi lại bình thường.
- * - "voice": gửi mic liên tục, để VAD của server tự phát hiện bé nói chen (cần khử vọng tốt / tai nghe).
- * Cấu hình qua env NEXT_PUBLIC_BARGE_IN_MODE (Next inline lúc build).
- */
-export type BargeInMode = "tap" | "voice";
-
-export function parseBargeInMode(v: string | undefined): BargeInMode {
-  return v?.trim().toLowerCase() === "voice" ? "voice" : "tap";
-}
-
-export const BARGE_IN_MODE: BargeInMode = parseBargeInMode(process.env.NEXT_PUBLIC_BARGE_IN_MODE);

@@ -14,7 +14,8 @@ Sản phẩm gồm 2 lớp (hướng "C" đã chốt):
 - Luồng end-to-end: trẻ nói → Annie trả lời bằng giọng → hình minh họa hiện dần trong lúc nói → câu đố nhỏ để trẻ thử.
 - Độ tuổi 5–6 tuổi đến lớp 2. Tiếng Việt.
 - Chủ đề: Toán (số trong 100, cộng/trừ, hình khối, xem giờ); Tự nhiên quanh bé (động vật, thực vật, thời tiết & nước, cơ thể, ngày–đêm); ~20 câu hỏi "vì sao" phổ biến.
-- Độ trễ: giọng Annie bắt đầu ≤ ~1 s sau khi trẻ ngừng nói; khung hình đầu tiên ≤ ~2 s.
+- Độ trễ: giọng Annie bắt đầu ≤ ~2 s sau khi trẻ bấm gửi (đo thật 2026-11-21: ~1.7 s); khung hình đầu tiên ≤ ~2 s.
+- Hội thoại **theo lượt** (đổi 2026-11-21 theo yêu cầu chủ dự án): trẻ bấm mic để nói, bấm lần nữa để gửi. Tiếng ồn / tiếng vọng khi Annie nói không được làm ngắt lượt của Annie.
 - EduKit chạy độc lập (không cần voice): text/plan vào → hình ra.
 
 **Không mục tiêu v1**: học vần/tập viết (chấm phát âm, nét chữ); tài khoản/đa người dùng; lớp 3–5; app mobile native; đa ngôn ngữ.
@@ -26,7 +27,7 @@ Sản phẩm gồm 2 lớp (hướng "C" đã chốt):
 - Trẻ phải chờ trong im lặng mà không có phản hồi (luôn có trạng thái "Annie đang nghe/nghĩ").
 
 ## 3. Ràng buộc
-- Voice: **Gemini Live API** (chủ dự án chốt) — tận dụng tối đa: native audio vi-VN, VAD/barge-in tích hợp, input/output transcription, function calling (ưu tiên non-blocking nếu model hỗ trợ), kết nối trực tiếp từ trình duyệt bằng **ephemeral token** (không proxy audio qua server).
+- Voice: **Gemini Live API** (chủ dự án chốt) — tận dụng tối đa: native audio vi-VN, lượt thủ công (VAD tự động TẮT; client gửi activityStart/activityEnd), input/output transcription, function calling (ưu tiên non-blocking nếu model hỗ trợ), kết nối trực tiếp từ trình duyệt bằng **ephemeral token** (không proxy audio qua server).
 - Visual: OpenUI Lang (`@openuidev/react-lang` 1.1.x, MIT) + bộ component riêng EduKit, bọc trong lớp adapter để có thể thay sau.
 - Pháp lý: Luật BVDLCN 91/2025 + NĐ 356/2025; không lưu audio; màn hình đồng ý của phụ huynh trước lần dùng đầu (v1: màn hình xác nhận đơn giản, cần luật sư rà soát sau). Lưu ý: audio đi qua Google — ghi trong màn hình đồng ý.
 - Toolchain: Node 22, npm workspaces, TypeScript, React 19, Next.js 16.
@@ -47,7 +48,7 @@ Biến thể C đã chốt: **người nói = Gemini Live**, **người vẽ = I
 Trình duyệt (apps/web)                                         Server (apps/web route handlers)
 ┌───────────────────────────────────────────────┐            ┌───────────────────────────────┐
 │ Mic (AudioWorklet 16 kHz PCM) ──WebSocket──────┼──────────► │ Gemini Live (Google)          │
-│ Loa  (24 kHz PCM playback) ◄───────────────────┼─────────── │  - nghe, nói, VAD, barge-in   │
+│ Loa  (24 kHz PCM playback) ◄───────────────────┼─────────── │  - nghe, nói (theo lượt)      │
 │                                                │            │  - transcription in/out       │
 │ LiveSession ── toolCall show_visual(plan) ─┐   │            │  - tool: show_visual, focus_step│
 │             ── toolCall focus_step(n) ──┐  │   │            └───────────────────────────────┘
@@ -61,12 +62,12 @@ Trình duyệt (apps/web)                                         Server (apps/w
 ```
 
 ### 5.1 Luồng một lượt (tối ưu độ trễ)
-1. Trẻ nói; Gemini Live tự phát hiện kết thúc câu (server VAD).
+1. Trẻ bấm mic → `activityStart`, mic gửi audio; trẻ bấm lần nữa (hoặc sau 20 s) → `activityEnd`. Ngoài lượt của trẻ, mic không gửi gì.
 2. Live **gọi ngay** `show_visual(plan)` ở đầu lượt (system prompt yêu cầu gọi trước khi nói dài), đồng thời bắt đầu nói câu mở đầu ngắn. Nếu model hỗ trợ `NON_BLOCKING`, Live không chờ kết quả tool.
 3. Client nhận toolCall → gọi `/api/illustrate` với `plan` → stream OpenUI Lang → Renderer vẽ dần (khung trước, chi tiết sau). Client trả `toolResponse` ngay `{ok:true}` (không chờ vẽ xong).
 4. Trong lúc giải thích từng bước, Live gọi `focus_step(n)` → hình phóng to/nhấp nháy bước n (đồng bộ lời ↔ hình).
 5. Cuối lượt, câu đố (component Quiz) hiện; trẻ chạm hoặc nói đáp án. Kết quả chạm → gửi vào Live dạng text `[Bé chọn: X — đúng/sai]` → Annie khen/gợi ý.
-6. Trẻ ngắt lời (barge-in) → dừng phát audio ngay, giữ hình hiện tại.
+6. Trẻ muốn nói khi Annie đang nói → bấm mic (hoặc chạm Annie): dừng phát audio ngay, giữ hình hiện tại, mở lượt của trẻ. Không có ngắt lời tự động bằng giọng.
 
 ### 5.2 Hợp đồng giữa các phần (bất biến — đổi phải hỏi chủ dự án)
 

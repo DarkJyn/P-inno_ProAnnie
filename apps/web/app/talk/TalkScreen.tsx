@@ -25,9 +25,9 @@ const SUGGESTIONS: { q: string; pic: string }[] = [
 ];
 
 const STATUS: Record<AnnieState | "connecting" | "error", string> = {
-  idle: "Sẵn sàng",
+  idle: "Bấm mic để nói",
   connecting: "Đang kết nối…",
-  listening: "Đang nghe…",
+  listening: "Annie đang nghe bé…",
   thinking: "Đang nghĩ…",
   speaking: "Đang nói…",
   happy: "Giỏi quá!",
@@ -37,7 +37,8 @@ const STATUS: Record<AnnieState | "connecting" | "error", string> = {
 function statusText(t: Talk): string {
   if (!t.ready) return "Đang chuẩn bị…";
   if (t.annieState === "happy") return STATUS.happy;
-  if (t.cue === "waiting" && t.voiceState === "listening") return "Annie chờ bé…";
+  if (t.childTurn) return STATUS.listening;
+  if (t.mode === "live" && t.voiceState === "listening") return STATUS.idle;
   if (t.mode === "mock" && (t.voiceState === "listening" || t.voiceState === "idle")) return "Chờ bé hỏi";
   return STATUS[t.voiceState];
 }
@@ -45,16 +46,19 @@ function statusText(t: Talk): string {
 type MicVisual = "ready" | "listening" | "speaking" | "busy" | "error";
 
 function micVisual(t: Talk): MicVisual {
-  if (!t.ready || t.voiceState === "connecting" || t.voiceState === "thinking") return "busy";
+  if (!t.ready) return "busy";
+  // Theo lượt: "listening" = bé đang nói (vòng sóng), bấm lần nữa để gửi.
+  if (t.childTurn) return "listening";
   if (t.error?.code === "mic_denied" || (t.voiceState === "error" && t.mode === "live")) return "error";
+  if (t.mode === "live") return t.voiceState === "connecting" ? "busy" : "ready"; // kể cả khi Annie nói/nghĩ: bấm = bé nói luôn
+  if (t.voiceState === "connecting" || t.voiceState === "thinking") return "busy";
   if (t.voiceState === "speaking") return "speaking";
-  if (t.voiceState === "listening" && t.mode === "live") return "listening";
   return "ready";
 }
 
 const MIC: Record<MicVisual, { icon: IconName | null; label: string }> = {
   ready: { icon: "mic", label: "Bấm để nói với Annie" },
-  listening: { icon: "mic", label: "Annie đang nghe" },
+  listening: { icon: "send", label: "Bé nói xong thì bấm để gửi" },
   speaking: { icon: "hand", label: "Chạm để ngắt lời" },
   busy: { icon: null, label: "Annie đang nghĩ — chạm để dừng" },
   error: { icon: "mic-off", label: "Không dùng được mic" },

@@ -48,6 +48,8 @@ export interface Talk {
   mode: "live" | "mock" | null;
   /** Gõ chữ ở chế độ live (mic lỗi): vẫn là giọng Annie qua Gemini, không chuyển sang mock. */
   textOnly: boolean;
+  /** Bé đã bấm mic và đang nói (lượt của bé); bấm lần nữa để gửi. */
+  childTurn: boolean;
   voiceState: VoiceState;
   annieState: AnnieState;
   plan: VisualPlan | null;
@@ -68,9 +70,13 @@ export interface Talk {
   dismissError(): void;
 }
 
-export function mapAnnieState(v: VoiceState, happy: boolean): AnnieState {
+export function mapAnnieState(v: VoiceState, happy: boolean, childTurn = false): AnnieState {
   if (happy) return "happy";
+  // Theo lượt: Annie chỉ "nghe" khi bé đã bấm mic; còn lại là chờ bé bấm.
+  if (childTurn) return "listening";
   switch (v) {
+    case "listening":
+      return "idle";
     case "connecting":
       return "thinking";
     case "error":
@@ -111,6 +117,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const voiceStateRef = useRef<VoiceState>("idle");
   const [textOnly, setTextOnly] = useState(false);
+  const [childTurn, setChildTurn] = useState(false);
   const [plan, setPlan] = useState<VisualPlan | null>(null);
   const [focusStep, setFocusStep] = useState<number | null>(null);
   const [caption, setCaption] = useState("");
@@ -141,9 +148,11 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           if (speaking) cancelBrowserSpeechForAnnie();
           voiceStateRef.current = st;
           setVoiceState(st);
+          if (st === "idle" || st === "error") setChildTurn(false);
           if (st === "speaking" || st === "thinking") setCue(null);
         }),
         s.on("waitingForChild", () => setCue("waiting")),
+        s.on("childTurn", (on) => setChildTurn(on)),
         s.on("safetyRedirect", () => setCue("redirect")),
         s.on("showVisual", (p) => {
           setFocusStep(null);
@@ -205,8 +214,15 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     const s = sessionRef.current;
     if (!s) return;
     setError(null);
-    if (voiceState === "speaking" || voiceState === "thinking") {
-      s.interrupt();
+    if (s.mode === "mock") {
+      // Mock = gõ chữ: mic chỉ "bật" phiên; câu hỏi đi qua ô gõ.
+      if (voiceState === "speaking" || voiceState === "thinking") s.interrupt();
+      else if (voiceState === "idle" || voiceState === "error") void s.start();
+      return;
+    }
+    // Live, THEO LƯỢT: bấm = bắt đầu nói, bấm lần nữa = gửi.
+    if (childTurn) {
+      s.endChildTurn();
       return;
     }
     if (voiceState === "connecting") {
@@ -216,12 +232,12 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       return;
     }
     if (voiceState === "idle" || voiceState === "error") {
-      // Phải gọi đồng bộ trong user gesture (AudioContext / quyền mic).
+      // Phải gọi đồng bộ trong user gesture (AudioContext / quyền mic); lời bé được giữ tới khi kết nối xong.
       void s.start();
-      return;
     }
-    if (voiceState === "listening" && s.mode === "live") s.stop();
-  }, [voiceState]);
+    // Annie đang nói / nghĩ → beginChildTurn tự dừng Annie rồi mở lượt của bé.
+    s.beginChildTurn();
+  }, [voiceState, childTurn]);
 
   const ask = useCallback(
     (text: string) => {
@@ -257,12 +273,13 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
 
   const dismissError = useCallback(() => setError(null), []);
 
-  const annieState = useMemo(() => mapAnnieState(voiceState, happy), [voiceState, happy]);
+  const annieState = useMemo(() => mapAnnieState(voiceState, happy, childTurn), [voiceState, happy, childTurn]);
 
   return {
     ready,
     mode,
     textOnly,
+    childTurn,
     voiceState,
     annieState,
     plan,

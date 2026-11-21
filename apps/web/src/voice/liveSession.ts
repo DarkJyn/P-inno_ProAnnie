@@ -14,15 +14,7 @@
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import type { LiveTokenResponse } from "@proannie/contracts";
 import { MicDeniedError, requestMic, startCapture, type MicCapture } from "./capture";
-import { MicGate } from "./bargeIn";
-import {
-  BARGE_IN_MODE,
-  INPUT_MIME_TYPE,
-  LIVE_API_VERSION,
-  OUTPUT_SAMPLE_RATE,
-  buildLiveConnectConfig,
-  type BargeInMode,
-} from "./config";
+import { CHILD_TURN_MAX_MS, INPUT_MIME_TYPE, LIVE_API_VERSION, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
 import { VoiceEmitter } from "./emitter";
 import { base64ToPcm16, pcm16ToBase64, pcm16ToFloat32 } from "./pcm";
 import { createAnnieOutput, type AnnieOutput } from "./output";
@@ -34,7 +26,8 @@ import type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession } from "./
 type LiveToken = Extract<LiveTokenResponse, { mock: false }>;
 
 export const LIVE_TOKEN_URL = "/api/live-token";
-const PREROLL_MAX_CHUNKS = 100; // 100 × 20 ms = 2 s
+/** Lời bé nói trong lúc còn đang kết nối (bấm mic ngay khi vào trang): giữ tối đa cả một lượt. */
+const PREROLL_MAX_CHUNKS = Math.ceil(CHILD_TURN_MAX_MS / 20);
 const TOKEN_SAFETY_MS = 5000;
 const MAX_RECONNECTS = 3;
 /** turnCompleteReason (enum TurnCompleteReason) mà UI chỉ nên báo nhẹ nhàng, trung tính. */
@@ -65,15 +58,20 @@ export async function fetchLiveToken(fetchImpl: typeof fetch = fetch): Promise<L
   return (await res.json()) as LiveTokenResponse;
 }
 
-export interface LiveSessionOptions {
-  /** Mặc định BARGE_IN_MODE (env NEXT_PUBLIC_BARGE_IN_MODE). */
-  bargeInMode?: BargeInMode;
-}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface LiveSessionOptions {}
 
 export class LiveVoiceSession implements VoiceSession {
   readonly mode = "live" as const;
   private readonly em = new VoiceEmitter();
-  private readonly gate: MicGate;
+  /** Đang trong lượt của bé (đã activityStart, chưa activityEnd). Ngoài lượt: không gửi mic. */
+  private childTurn = false;
+  /** Lượt của bé mở/đóng trước khi kết nối xong → gửi bù khi vừa kết nối (flushPendingTurn). */
+  private turnStartPending = false;
+  private turnEndPending = false;
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Cả lượt của bé đã gửi bù lúc vừa kết nối → sau "connected" chuyển ngay sang "thinking". */
+  private flushedWholeTurn = false;
   /** Bé chạm để ngắt lời → bỏ phần audio/lời còn lại của lượt hiện tại tới khi server kết thúc lượt. */
   private dropModelTurn = false;
   /** id của lời gọi show_visual đang hiện trên sân khấu (để khớp toolCallCancellation). */
@@ -108,13 +106,8 @@ export class LiveVoiceSession implements VoiceSession {
   private annieText = "";
   private annieFinal = true;
 
-  constructor(token: LiveToken | null, opts: LiveSessionOptions = {}) {
+  constructor(token: LiveToken | null, _opts: LiveSessionOptions = {}) {
     this.token = token;
-    this.gate = new MicGate(opts.bargeInMode ?? BARGE_IN_MODE);
-  }
-
-  get bargeInMode(): BargeInMode {
-    return this.gate.mode;
   }
 
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void): () => void {
@@ -167,6 +160,10 @@ export class LiveVoiceSession implements VoiceSession {
     }
     if (gen !== this.generation) return;
     this.signal("connected");
+    if (this.flushedWholeTurn) {
+      this.flushedWholeTurn = false;
+      this.signal("childSpoke");
+    }
   }
 
   /** Xin mic + nối worklet. Track mic luôn được dừng nếu lỗi giữa chừng hoặc phiên đã đổi (stop/fail). */
@@ -222,7 +219,64 @@ export class LiveVoiceSession implements VoiceSession {
     else this.pendingTexts.push(t);
   }
 
+  /**
+   * Bé bấm mic: mở lượt của bé. Annie đang nói/nghĩ → im ngay (activityStart cũng báo server dừng lượt cũ).
+   * Gọi được cả khi đang kết nối: lời bé được giữ lại và gửi bù khi kết nối xong.
+   */
+  beginChildTurn(): void {
+    if (this.childTurn || this.stopped) return;
+    if (this.machine.state === "speaking" || this.machine.state === "thinking") this.interrupt();
+    this.childTurn = true;
+    this.preroll = [];
+    if (this.session && this.open) this.sendActivity("activityStart");
+    else {
+      this.turnStartPending = true;
+      this.turnEndPending = false;
+    }
+    this.turnTimer = setTimeout(() => this.endChildTurn(), CHILD_TURN_MAX_MS);
+    this.em.emit("childTurn", true);
+  }
+
+  /** Bé bấm lần nữa (hoặc quá CHILD_TURN_MAX_MS): gửi lượt, Annie bắt đầu nghĩ. */
+  endChildTurn(): void {
+    if (!this.childTurn) return;
+    this.childTurn = false;
+    this.clearTurnTimer();
+    // Lời của bé mở lượt mới → câu trả lời của nó không được bỏ.
+    this.dropModelTurn = false;
+    if (this.session && this.open) this.sendActivity("activityEnd");
+    else this.turnEndPending = true;
+    this.em.emit("childTurn", false);
+    this.signal("childSpoke");
+  }
+
   // ---------------------------------------------------------------- internals
+
+  private clearTurnTimer() {
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    this.turnTimer = null;
+  }
+
+  private sendActivity(kind: "activityStart" | "activityEnd") {
+    try {
+      this.session?.sendRealtimeInput({ [kind]: {} });
+    } catch {
+      /* socket đang đóng — onclose sẽ xử lý */
+    }
+  }
+
+  /** Vừa kết nối: gửi bù lượt của bé đã bấm trong lúc chờ (đúng thứ tự start → audio → end). */
+  private flushPendingTurn() {
+    if (this.turnStartPending) this.sendActivity("activityStart");
+    for (const pcm of this.preroll) this.sendAudio(pcm);
+    this.preroll = [];
+    if (this.turnStartPending && this.turnEndPending) {
+      this.sendActivity("activityEnd");
+      this.flushedWholeTurn = true;
+    }
+    this.turnStartPending = this.turnEndPending = false;
+  }
+
 
   private async ensureToken(): Promise<LiveToken> {
     const t = this.token;
@@ -269,8 +323,7 @@ export class LiveVoiceSession implements VoiceSession {
     }
     this.session = session;
     this.open = true;
-    for (const pcm of this.preroll) this.sendAudio(pcm);
-    this.preroll = [];
+    this.flushPendingTurn();
     for (const t of this.pendingTexts) session.sendRealtimeInput({ text: t });
     this.pendingTexts = [];
   }
@@ -340,9 +393,9 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   private onMic(pcm: Int16Array) {
-    // Barge-in "tap": Annie đang nói → bỏ khung mic (không gửi, không đệm).
-    if (!this.gate.open) return;
-    if (this.session && this.open) this.sendAudio(pcm);
+    // Theo lượt: chỉ gửi khi bé đang trong lượt của mình (tiếng ồn / tiếng Annie từ loa bị bỏ).
+    if (!this.childTurn) return;
+    if (this.session && this.open && !this.turnStartPending) this.sendAudio(pcm);
     else {
       this.preroll.push(pcm);
       if (this.preroll.length > PREROLL_MAX_CHUNKS) this.preroll.shift();
@@ -419,7 +472,8 @@ export class LiveVoiceSession implements VoiceSession {
       this.childText += inText;
       this.em.emit("transcript", { role: "child", text: this.childText, final: !!sc.inputTranscription?.finished });
       if (sc.inputTranscription?.finished) this.childFinal = true;
-      this.signal("childSpoke");
+      // Theo lượt: bé còn đang nói (chưa bấm gửi) thì chưa sang "thinking"; endChildTurn() sẽ báo.
+      if (!this.childTurn) this.signal("childSpoke");
     }
 
     const parts = dropping ? undefined : sc.modelTurn?.parts;
@@ -511,6 +565,8 @@ export class LiveVoiceSession implements VoiceSession {
     this.ctx = null;
     this.preroll = [];
     this.pendingTexts = [];
+    this.childTurn = this.turnStartPending = this.turnEndPending = false;
+    this.clearTurnTimer();
     this.childText = this.annieText = "";
     this.childFinal = this.annieFinal = true;
     this.resumeHandle = undefined;
@@ -521,25 +577,9 @@ export class LiveVoiceSession implements VoiceSession {
     const prev = this.machine.state;
     if (s === "resumed") this.dropModelTurn = false;
     this.machine = reduceVoice(this.machine, s);
-    const gateWasOpen = this.gate.open;
-    this.gate.setAnnieSpeaking(this.machine.state === "speaking");
-    if (gateWasOpen && !this.gate.open) this.endAudioStream();
     if (this.machine.state !== prev) {
       this.em.emit("state", this.machine.state);
       if (this.machine.state === "listening") this.maybeRotateConnection();
-    }
-  }
-
-  /**
-   * Cổng mic "tap" vừa đóng (Annie bắt đầu nói): báo server luồng audio tạm dừng để VAD không giữ
-   * "hoạt động" dở của khung cuối. Mở lại cổng thì cứ gửi audio như thường (gửi audio là mở lại luồng).
-   */
-  private endAudioStream() {
-    if (!this.session || !this.open) return;
-    try {
-      this.session.sendRealtimeInput({ audioStreamEnd: true });
-    } catch {
-      /* socket đang đóng — onclose sẽ xử lý */
     }
   }
 }

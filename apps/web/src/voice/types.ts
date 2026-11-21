@@ -10,6 +10,8 @@ export interface VoiceEvents {
   showVisual: VisualPlan;
   focusStep: number;
   interrupted: void;
+  /** Lượt của bé (theo lượt): true = đang ghi âm lời bé (đã bấm mic), false = đã gửi / huỷ. */
+  childTurn: boolean;
   /** Model đoán bé chưa nói xong (waitingForInput / NEED_MORE_INPUT): Annie vẫn nghe, UI hiện "Annie đang chờ bé nói tiếp…". */
   waitingForChild: void;
   /** Model từ chối trả lời (RESPONSE_REJECTED / nội dung bị chặn): UI hiện tín hiệu trung tính, không báo lỗi đáng sợ. */
@@ -39,6 +41,12 @@ export interface VoiceSession {
    * thì huỷ câu trả lời sắp tới. Không làm gì ở trạng thái khác.
    */
   interrupt(): void;
+  /**
+   * Hội thoại theo lượt: bé bấm mic → beginChildTurn() (Annie đang nói thì im ngay);
+   * bấm lần nữa → endChildTurn() gửi lượt. Mock (gõ chữ) không dùng.
+   */
+  beginChildTurn(): void;
+  endChildTurn(): void;
   /** Dùng cho kết quả quiz (`quizResultMessage`) & ô gõ ở chế độ mock. */
   sendText(text: string): void;
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void): () => void;

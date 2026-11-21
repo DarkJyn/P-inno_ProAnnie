@@ -30,7 +30,7 @@ describe("state machine: generationComplete / waitingForInput", () => {
 });
 
 function live() {
-  const s = new LiveVoiceSession(null, { bargeInMode: "voice" });
+  const s = new LiveVoiceSession(null);
   const i = s as unknown as { session: unknown; open: boolean; signal(x: string): void; onMessage(m: unknown): void; playback: unknown };
   i.session = { sendRealtimeInput: vi.fn(), close: vi.fn() };
   i.open = true;

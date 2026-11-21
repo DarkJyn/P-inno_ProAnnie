@@ -100,7 +100,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function started(mode: "tap" | "voice" = "voice") {
+async function started(_label?: string) {
   socketFactory();
   const { stream, track: t } = fakeStream();
   h.requestMic.mockResolvedValue(stream);
@@ -110,7 +110,7 @@ async function started(mode: "tap" | "voice" = "voice") {
     onChunk = cb;
     return cap;
   });
-  const s = new LiveVoiceSession(TOKEN, { bargeInMode: mode });
+  const s = new LiveVoiceSession(TOKEN);
   const ev = track(s);
   await s.start();
   return { s, ev, mic: (p = new Int16Array(320)) => onChunk(p), cap, micTrack: t, sock: () => sockets.at(-1)! };
@@ -253,25 +253,18 @@ describe("dropModelTurn (#2)", () => {
   });
 });
 
-describe("tap gate → audioStreamEnd (#18)", () => {
-  it("cổng mic đóng khi Annie nói → gửi audioStreamEnd một lần; sau khi ngắt lời gửi audio lại", async () => {
-    const { s, sock, mic } = await started("tap");
+describe("theo lượt qua phiên thật (start → socket)", () => {
+  it("mic chỉ gửi trong lượt của bé; Annie đang nói thì tiếng ồn bị bỏ, không ngắt lời", async () => {
+    const { s, sock, mic, ev } = await started();
+    const kinds = () => sock().sendRealtimeInput.mock.calls.map((c) => (c[0]?.audio ? "audio" : Object.keys(c[0] ?? {})[0]));
+    mic(); // chưa bấm → bỏ
+    s.beginChildTurn();
     mic();
-    sock().cb.onmessage(audioMsg); // Annie nói → cổng đóng
-    sock().cb.onmessage(audioMsg);
-    const ends = () => sock().sendRealtimeInput.mock.calls.filter((c) => c[0]?.audioStreamEnd === true).length;
-    const audios = () => sock().sendRealtimeInput.mock.calls.filter((c) => c[0]?.audio).length;
-    expect(ends()).toBe(1);
-    mic();
-    expect(audios()).toBe(1);
-    s.interrupt();
-    mic();
-    expect(audios()).toBe(2);
-  });
-
-  it("voice mode: không gửi audioStreamEnd", async () => {
-    const { sock } = await started("voice");
-    sock().cb.onmessage(audioMsg);
+    s.endChildTurn();
+    sock().cb.onmessage(audioMsg); // Annie nói
+    mic(); // tiếng ồn / tiếng vọng → bỏ
+    expect(kinds()).toEqual(["activityStart", "audio", "activityEnd"]);
+    expect(ev.states.at(-1)).toBe("speaking");
     expect(sock().sendRealtimeInput.mock.calls.some((c) => c[0]?.audioStreamEnd)).toBe(false);
   });
 });
