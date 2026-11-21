@@ -14,12 +14,13 @@
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import type { LiveTokenResponse } from "@proannie/contracts";
 import { MicDeniedError, requestMic, startCapture, type MicCapture } from "./capture";
-import { CHILD_TURN_MAX_MS, INPUT_MIME_TYPE, LIVE_API_VERSION, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
+import { CHILD_NO_SPEECH_MS, CHILD_SILENCE_END_MS, CHILD_TURN_MAX_MS, INPUT_MIME_TYPE, LIVE_API_VERSION, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
 import { VoiceEmitter } from "./emitter";
 import { base64ToPcm16, pcm16ToBase64, pcm16ToFloat32 } from "./pcm";
 import { createAnnieOutput, type AnnieOutput } from "./output";
 import { PlaybackQueue, type AudioContextLike } from "./playback";
 import { initialMachine, reduceVoice, type VoiceMachine, type VoiceSignal } from "./state";
+import { SilenceDetector } from "./silence";
 import { handleToolCall } from "./toolCalls";
 import type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession } from "./types";
 
@@ -70,6 +71,9 @@ export class LiveVoiceSession implements VoiceSession {
   private turnStartPending = false;
   private turnEndPending = false;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private noSpeechTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Bé nói xong rồi im một chút → tự gửi lượt. */
+  private readonly silence = new SilenceDetector({ silenceMs: CHILD_SILENCE_END_MS });
   /** Cả lượt của bé đã gửi bù lúc vừa kết nối → sau "connected" chuyển ngay sang "thinking". */
   private flushedWholeTurn = false;
   /** Bé chạm để ngắt lời → bỏ phần audio/lời còn lại của lượt hiện tại tới khi server kết thúc lượt. */
@@ -233,7 +237,11 @@ export class LiveVoiceSession implements VoiceSession {
       this.turnStartPending = true;
       this.turnEndPending = false;
     }
+    this.silence.reset();
     this.turnTimer = setTimeout(() => this.endChildTurn(), CHILD_TURN_MAX_MS);
+    this.noSpeechTimer = setTimeout(() => {
+      if (!this.silence.heardSpeech) this.endChildTurn();
+    }, CHILD_NO_SPEECH_MS);
     this.em.emit("childTurn", true);
   }
 
@@ -254,7 +262,8 @@ export class LiveVoiceSession implements VoiceSession {
 
   private clearTurnTimer() {
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.turnTimer = null;
+    if (this.noSpeechTimer) clearTimeout(this.noSpeechTimer);
+    this.turnTimer = this.noSpeechTimer = null;
   }
 
   private sendActivity(kind: "activityStart" | "activityEnd") {
@@ -400,6 +409,8 @@ export class LiveVoiceSession implements VoiceSession {
       this.preroll.push(pcm);
       if (this.preroll.length > PREROLL_MAX_CHUNKS) this.preroll.shift();
     }
+    // Bé nói xong rồi im một chút → tự gửi lượt (mic đóng ngay, tiếng ồn sau đó không lọt vào).
+    if (this.silence.push(pcm)) this.endChildTurn();
   }
 
   private sendAudio(pcm: Int16Array) {

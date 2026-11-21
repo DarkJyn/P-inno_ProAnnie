@@ -6,7 +6,7 @@
  * Đã kiểm chứng với API thật 2026-11-21: audio không có activityStart bị bỏ qua; ồn khi Annie nói không ngắt.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildLiveConnectConfig, CHILD_TURN_MAX_MS } from "@/voice/config";
+import { buildLiveConnectConfig, CHILD_NO_SPEECH_MS, CHILD_TURN_MAX_MS } from "@/voice/config";
 import { LiveVoiceSession } from "@/voice/liveSession";
 
 function connected(open = true) {
@@ -129,5 +129,41 @@ describe("bấm mic trước khi kết nối xong", () => {
     t.internals.open = true;
     t.internals.flushPendingTurn();
     expect(t.kinds()).toEqual(["start", "audio", "audio", "end"]);
+  });
+});
+
+describe("tự gửi khi bé im lặng một chút", () => {
+  const speech = () => {
+    const f = new Int16Array(320);
+    for (let i = 0; i < 320; i++) f[i] = Math.round(6000 * Math.sin((2 * Math.PI * 220 * i) / 16000));
+    return f;
+  };
+  const quiet = () => new Int16Array(320);
+
+  it("nói rồi im ~1 s → tự activityEnd (không cần bấm lần hai)", () => {
+    const t = connected();
+    t.s.beginChildTurn();
+    for (let i = 0; i < 40; i++) t.internals.onMic(speech());
+    for (let i = 0; i < 60; i++) t.internals.onMic(quiet());
+    expect(t.kinds().at(-1)).toBe("end");
+    expect(t.turns).toEqual([true, false]);
+    expect(t.states.at(-1)).toBe("thinking");
+  });
+
+  it(`bấm mà không nói gì → tự kết thúc sau ${CHILD_NO_SPEECH_MS} ms`, () => {
+    vi.useFakeTimers();
+    const t = connected();
+    t.s.beginChildTurn();
+    vi.advanceTimersByTime(CHILD_NO_SPEECH_MS + 10);
+    expect(t.turns).toEqual([true, false]);
+  });
+
+  it("đã nói thì không bị cắt bởi hạn 'không nói gì'", () => {
+    vi.useFakeTimers();
+    const t = connected();
+    t.s.beginChildTurn();
+    for (let i = 0; i < 20; i++) t.internals.onMic(speech());
+    vi.advanceTimersByTime(CHILD_NO_SPEECH_MS + 10);
+    expect(t.turns).toEqual([true]);
   });
 });

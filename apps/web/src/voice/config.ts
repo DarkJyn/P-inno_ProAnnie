@@ -31,9 +31,14 @@ export const CAPTURE_CHUNK_MS = 20;
 /**
  * Hội thoại THEO LƯỢT: VAD tự động của Gemini TẮT. Bé bấm mic để bắt đầu nói (activityStart) và bấm
  * lần nữa để gửi (activityEnd). Ngoài lượt của bé, mic không gửi gì → tiếng ồn / tiếng vọng của loa
- * không thể ngắt lời Annie. Quên bấm gửi → tự gửi sau CHILD_TURN_MAX_MS.
+ * không thể ngắt lời Annie. Bé nói xong rồi im CHILD_SILENCE_END_MS → tự gửi (không cần bấm lần hai);
+ * bấm mà không nói gì → tự kết thúc sau CHILD_NO_SPEECH_MS; dài nhất CHILD_TURN_MAX_MS.
+ * Phát hiện im lặng chạy ở client (silence.ts), không bật VAD của server.
  */
 export const CHILD_TURN_MAX_MS = 20_000;
+/** Trẻ hay ngập ngừng: 1 s im lặng sau khi đã nói mới coi là nói xong. Giảm = nhanh hơn nhưng dễ cắt lời bé. */
+export const CHILD_SILENCE_END_MS = 1000;
+export const CHILD_NO_SPEECH_MS = 8000;
 
 /** Hai tool của Annie, đánh dấu NON_BLOCKING để model vừa gọi tool vừa nói tiếp (không chờ). */
 export function annieFunctionDeclarations(): FunctionDeclaration[] {

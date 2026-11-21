@@ -15,7 +15,7 @@ Sản phẩm gồm 2 lớp (hướng "C" đã chốt):
 - Độ tuổi 5–6 tuổi đến lớp 2. Tiếng Việt.
 - Chủ đề: Toán (số trong 100, cộng/trừ, hình khối, xem giờ); Tự nhiên quanh bé (động vật, thực vật, thời tiết & nước, cơ thể, ngày–đêm); ~20 câu hỏi "vì sao" phổ biến.
 - Độ trễ: giọng Annie bắt đầu ≤ ~2 s sau khi trẻ bấm gửi (đo thật 2026-11-21: ~1.7 s); khung hình đầu tiên ≤ ~2 s.
-- Hội thoại **theo lượt** (đổi 2026-11-21 theo yêu cầu chủ dự án): trẻ bấm mic để nói, bấm lần nữa để gửi. Tiếng ồn / tiếng vọng khi Annie nói không được làm ngắt lượt của Annie.
+- Hội thoại **theo lượt** (đổi 2026-11-21 theo yêu cầu chủ dự án): trẻ bấm mic để nói; nói xong im ~1 s thì tự gửi (vẫn bấm để gửi sớm được). Tiếng ồn / tiếng vọng khi Annie nói không được làm ngắt lượt của Annie.
 - EduKit chạy độc lập (không cần voice): text/plan vào → hình ra.
 
 **Không mục tiêu v1**: học vần/tập viết (chấm phát âm, nét chữ); tài khoản/đa người dùng; lớp 3–5; app mobile native; đa ngôn ngữ.
@@ -62,7 +62,7 @@ Trình duyệt (apps/web)                                         Server (apps/w
 ```
 
 ### 5.1 Luồng một lượt (tối ưu độ trễ)
-1. Trẻ bấm mic → `activityStart`, mic gửi audio; trẻ bấm lần nữa (hoặc sau 20 s) → `activityEnd`. Ngoài lượt của trẻ, mic không gửi gì.
+1. Trẻ bấm mic → `activityStart`, mic gửi audio; trẻ im lặng ~1 s sau khi đã nói (phát hiện ở client), hoặc bấm lần nữa, hoặc sau 20 s → `activityEnd`; bấm mà không nói gì → tự kết thúc sau 8 s. Ngoài lượt của trẻ, mic không gửi gì.
 2. Live **gọi ngay** `show_visual(plan)` ở đầu lượt (system prompt yêu cầu gọi trước khi nói dài), đồng thời bắt đầu nói câu mở đầu ngắn. Nếu model hỗ trợ `NON_BLOCKING`, Live không chờ kết quả tool.
 3. Client nhận toolCall → gọi `/api/illustrate` với `plan` → stream OpenUI Lang → Renderer vẽ dần (khung trước, chi tiết sau). Client trả `toolResponse` ngay `{ok:true}` (không chờ vẽ xong).
 4. Trong lúc giải thích từng bước, Live gọi `focus_step(n)` → hình phóng to/nhấp nháy bước n (đồng bộ lời ↔ hình).

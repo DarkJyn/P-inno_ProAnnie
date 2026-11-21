@@ -58,7 +58,7 @@ function micVisual(t: Talk): MicVisual {
 
 const MIC: Record<MicVisual, { icon: IconName | null; label: string }> = {
   ready: { icon: "mic", label: "Bấm để nói với Annie" },
-  listening: { icon: "send", label: "Bé nói xong thì bấm để gửi" },
+  listening: { icon: "send", label: "Annie đang nghe — bé nói xong Annie tự trả lời, bấm để gửi ngay" },
   speaking: { icon: "hand", label: "Chạm để ngắt lời" },
   busy: { icon: null, label: "Annie đang nghĩ — chạm để dừng" },
   error: { icon: "mic-off", label: "Không dùng được mic" },
