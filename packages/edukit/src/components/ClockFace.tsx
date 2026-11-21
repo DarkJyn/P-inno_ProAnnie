@@ -56,6 +56,10 @@ export const ClockFace = defineComponent({
       setMinute((Math.round(((deg + 360) % 360) / 30) * 5) % 60);
     };
 
+    const endDrag = () => {
+      dragging.current = false;
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -105,7 +109,9 @@ export const ClockFace = defineComponent({
                 : undefined
             }
             onPointerMove={interactive ? (e) => dragging.current && fromPointer(e) : undefined}
-            onPointerUp={interactive ? () => (dragging.current = false) : undefined}
+            onPointerUp={interactive ? endDrag : undefined}
+            onPointerCancel={interactive ? endDrag : undefined}
+            onLostPointerCapture={interactive ? endDrag : undefined}
             style={{ touchAction: interactive ? "none" : undefined, cursor: interactive ? "grab" : undefined, display: "block" }}
           >
             <circle cx="100" cy="100" r="94" fill={C.surface} stroke={C.secondary} strokeWidth="9" />

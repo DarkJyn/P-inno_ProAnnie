@@ -37,7 +37,7 @@ describe("handleToolCall", () => {
       { topic: "x", kind: "rocket", ageBand: "5-6", keyIdea: "y" },
       { kind: "cycle" },
       undefined,
-      { ...validPlan, steps: [] },
+      { ...validPlan, keyIdea: "" },
     ];
     bad.forEach((args, i) => {
       expect(() =>
@@ -96,5 +96,61 @@ describe("handleToolCall", () => {
     const decls = annieFunctionDeclarations();
     expect(decls.map((d) => d.name)).toEqual([TOOL_SHOW_VISUAL, TOOL_FOCUS_STEP]);
     expect(decls.every((d) => d.behavior === "NON_BLOCKING")).toBe(true);
+  });
+});
+
+describe("show_visual: chuẩn hoá args trước khi validate (#7)", () => {
+  function shown(args: Record<string, unknown>) {
+    const s = setup();
+    expect(() => handleToolCall({ functionCalls: [{ id: "n", name: TOOL_SHOW_VISUAL, args }] }, s.handlers, s.send)).not.toThrow();
+    return { plan: s.showVisual.mock.calls[0]?.[0], sent: s.sent[0]?.[0] };
+  }
+
+  it("steps: trim, bỏ bước rỗng/không phải chuỗi, cắt còn 5", () => {
+    const { plan } = shown({ ...validPlan, steps: [" Nắng ", "", "  ", 3, "Bay hơi", "Mây", "Mưa", "Sông", "Biển"] });
+    expect(plan?.steps).toEqual(["Nắng", "Bay hơi", "Mây", "Mưa", "Sông"]);
+  });
+
+  it("steps toàn rỗng → bỏ steps, plan vẫn hiện", () => {
+    const { plan } = shown({ ...validPlan, steps: ["", " "] });
+    expect(plan).toBeDefined();
+    expect(plan?.steps).toBeUndefined();
+  });
+
+  it("quiz sai → bỏ quiz, plan vẫn hiện", () => {
+    expect(shown({ ...validPlan, quiz: { question: "Mấy?", kind: "riddle", answer: "5" } }).plan?.quiz).toBeUndefined();
+    expect(shown({ ...validPlan, quiz: "đố bé" }).plan?.quiz).toBeUndefined();
+    const ok = shown({ ...validPlan, quiz: { question: " Mấy quả? ", kind: "count", answer: " 5 " } }).plan;
+    expect(ok?.quiz).toEqual({ question: "Mấy quả?", kind: "count", answer: "5" });
+  });
+
+  it("data không phải object → bỏ data", () => {
+    for (const data of ["3+2", [1, 2], 7]) {
+      const { plan } = shown({ ...validPlan, data });
+      expect(plan).toBeDefined();
+      expect(plan?.data).toBeUndefined();
+    }
+    expect(shown({ ...validPlan, data: { a: 3 } }).plan?.data).toEqual({ a: 3 });
+  });
+
+  it("ageBand thiếu/sai → '5-6'; 'Lớp 1' → lop1", () => {
+    const { ageBand: _a, ...noAge } = validPlan;
+    expect(shown(noAge).plan?.ageBand).toBe("5-6");
+    expect(shown({ ...validPlan, ageBand: "teen" }).plan?.ageBand).toBe("5-6");
+    expect(shown({ ...validPlan, ageBand: "Lớp 1" }).plan?.ageBand).toBe("lop1");
+    expect(shown({ ...validPlan, ageBand: "lop2" }).plan?.ageBand).toBe("lop2");
+  });
+
+  it("kind: hoa/thường, gạch nối/khoảng trắng → dạng chuẩn", () => {
+    expect(shown({ ...validPlan, kind: "Number-Line" }).plan?.kind).toBe("number_line");
+    expect(shown({ ...validPlan, kind: " process steps " }).plan?.kind).toBe("process_steps");
+  });
+
+  it("topic/keyIdea bị trim; vẫn lỗi (không throw) khi thiếu topic hoặc kind lạ", () => {
+    expect(shown({ ...validPlan, topic: "  Mưa  " }).plan?.topic).toBe("Mưa");
+    const r1 = shown({ ...validPlan, topic: "   " });
+    expect(r1.plan).toBeUndefined();
+    expect(r1.sent?.response.error).toBeTypeOf("string");
+    expect(shown({ ...validPlan, kind: "rocket" }).plan).toBeUndefined();
   });
 });

@@ -1,13 +1,17 @@
 /**
  * Xử lý toolCall từ Gemini Live — thuần, không phụ thuộc SDK runtime.
  * - Luôn trả lời MỌI function call ngay lập tức (kể cả khi args sai) để model không bị treo.
- * - `show_visual`: safeParse; hợp lệ → handler.showVisual(plan); sai → không gọi, trả lỗi ngắn.
+ * - `show_visual`: chuẩn hoá nhẹ (normalizePlanArgs: bỏ phần phụ hỏng thay vì bỏ cả hình) rồi safeParse;
+ *   hợp lệ → handler.showVisual(plan, callId); sai (thiếu topic/keyIdea, kind lạ) → không gọi, trả lỗi ngắn.
  * - Tool đã khai báo NON_BLOCKING → response kèm scheduling SILENT: model ghi nhận, không nói về nó.
  */
 import {
+  AGE_BANDS,
   TOOL_FOCUS_STEP,
   TOOL_SHOW_VISUAL,
+  VISUAL_KINDS,
   focusStepArgsSchema,
+  quizSchema,
   visualPlanSchema,
   type VisualPlan,
 } from "@proannie/contracts";
@@ -30,7 +34,8 @@ export interface FunctionResponseOut {
 }
 
 export interface ToolCallHandlers {
-  showVisual(plan: VisualPlan): void;
+  /** `callId` = id của function call (để khớp với `toolCallCancellation`). */
+  showVisual(plan: VisualPlan, callId?: string): void;
   focusStep(step: number): void;
 }
 
@@ -43,11 +48,11 @@ export function buildToolResponses(
     const name = fc.name ?? "";
     const base = { id: fc.id, name, scheduling: "SILENT" as const };
     if (name === TOOL_SHOW_VISUAL) {
-      const parsed = visualPlanSchema.safeParse(normalizeArgs(fc.args));
+      const parsed = visualPlanSchema.safeParse(normalizePlanArgs(fc.args));
       if (parsed.success) {
         const plan = parsed.data;
         responses.push({ ...base, response: { output: { ok: true }, scheduling: "SILENT" } });
-        effects.push({ kind: "showVisual", plan });
+        effects.push({ kind: "showVisual", plan, callId: fc.id });
       } else {
         responses.push({
           ...base,
@@ -73,7 +78,7 @@ export function buildToolResponses(
   return { responses, effects };
 }
 
-export type ToolEffect = { kind: "showVisual"; plan: VisualPlan } | { kind: "focusStep"; step: number };
+export type ToolEffect = { kind: "showVisual"; plan: VisualPlan; callId?: string } | { kind: "focusStep"; step: number };
 
 /**
  * Trả toolResponse TRƯỚC (để model blocking không phải chờ), rồi mới phát sự kiện cho UI.
@@ -100,7 +105,7 @@ export function handleToolCall(
   }
   for (const e of built.effects) {
     try {
-      if (e.kind === "showVisual") handlers.showVisual(e.plan);
+      if (e.kind === "showVisual") handlers.showVisual(e.plan, e.callId);
       else handlers.focusStep(e.step);
     } catch (err) {
       console.error("[voice] tool handler threw", err);
@@ -119,4 +124,71 @@ function normalizeArgs(args: Record<string, unknown> | undefined): unknown {
   if (typeof out.step === "string" && /^\d+$/.test(out.step)) out.step = Number(out.step);
   if (typeof out.step === "number" && !Number.isInteger(out.step)) out.step = Math.round(out.step);
   return out;
+}
+
+const MAX_STEPS = 5;
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const trimIfString = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+
+/**
+ * Plan từ model hay lệch nhẹ; thà hiện hình thiếu phần phụ còn hơn không có hình (all-or-nothing):
+ * - topic/keyIdea: trim (rỗng thì vẫn lỗi — đó là phần bắt buộc).
+ * - steps: chỉ giữ chuỗi, trim, bỏ bước rỗng, cắt còn 5; không còn bước nào → bỏ steps.
+ * - quiz: trim các trường; vẫn sai (kind lạ, thiếu đáp án, không phải object) → bỏ quiz.
+ * - data: không phải object thường → bỏ.
+ * - ageBand: thiếu/sai → "5-6"; "Lớp 1"/"lop 1" → "lop1".
+ * - kind: chỉ sửa hoa/thường và gạch nối/khoảng trắng ("Number-Line" → "number_line"); không đoán nghĩa.
+ */
+function normalizePlanArgs(args: Record<string, unknown> | undefined): unknown {
+  const base = normalizeArgs(args);
+  if (!isPlainObject(base)) return base;
+  const out: Record<string, unknown> = { ...base };
+  out.topic = trimIfString(out.topic);
+  out.keyIdea = trimIfString(out.keyIdea);
+
+  if (Array.isArray(out.steps)) {
+    const steps = out.steps
+      .filter((x): x is string => typeof x === "string")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, MAX_STEPS);
+    if (steps.length) out.steps = steps;
+    else delete out.steps;
+  } else if (out.steps !== undefined) delete out.steps;
+
+  if (out.quiz !== undefined) {
+    const q = isPlainObject(out.quiz)
+      ? quizSchema.safeParse({
+          question: trimIfString(out.quiz.question),
+          kind: typeof out.quiz.kind === "string" ? out.quiz.kind.trim().toLowerCase() : out.quiz.kind,
+          answer: typeof out.quiz.answer === "number" ? String(out.quiz.answer) : trimIfString(out.quiz.answer),
+        })
+      : null;
+    if (q?.success) out.quiz = q.data;
+    else delete out.quiz;
+  }
+
+  if (out.data !== undefined && !isPlainObject(out.data)) delete out.data;
+
+  out.ageBand = normalizeAgeBand(out.ageBand);
+  if (typeof out.kind === "string") {
+    const k = out.kind.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if ((VISUAL_KINDS as readonly string[]).includes(k)) out.kind = k;
+  }
+  return out;
+}
+
+function normalizeAgeBand(v: unknown): string {
+  if (typeof v === "string") {
+    const k = v
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/\s+/g, "");
+    if ((AGE_BANDS as readonly string[]).includes(k)) return k;
+  }
+  return "5-6";
 }

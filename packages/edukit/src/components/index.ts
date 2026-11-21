@@ -12,5 +12,5 @@ export { Compare } from "./Compare";
 export { Timeline } from "./Timeline";
 export { ClockFace, vietnameseTime } from "./ClockFace";
 export { ShapeSet, SHAPES } from "./ShapeSet";
-export { Quiz, QUIZ_ACTION_TYPE, isQuizAnswerEvent, normalizeAnswer, type QuizAnswerEvent } from "./Quiz";
+export { Quiz, QUIZ_ACTION_TYPE, MAX_QUIZ_CHOICES, isQuizAnswerEvent, normalizeAnswer, quizOpenMessage, type QuizAnswerEvent } from "./Quiz";
 export { EDUKIT_CSS, EdukitStyles, setTapToHearSuppressed } from "./shared";

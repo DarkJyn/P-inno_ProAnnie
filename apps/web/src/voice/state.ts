@@ -11,6 +11,7 @@ export type VoiceSignal =
   | "generationComplete" // server đã sinh xong nội dung của lượt (audio có thể còn trong hàng đợi phát)
   | "waitingForInput" // model cho rằng bé chưa nói xong (waitingForInput / NEED_MORE_INPUT)
   | "interrupted"
+  | "resumed" // vừa nối lại WebSocket (resume hoặc phiên mới): lượt đang dở coi như đã xong phía server
   | "error"
   | "stop";
 
@@ -61,6 +62,13 @@ export function reduceVoice(m: VoiceMachine, s: VoiceSignal): VoiceMachine {
     case "interrupted":
       if (m.state === "idle" || m.state === "connecting") return m;
       return { ...m, playing: false, turnDone: true, genDone: false, state: "listening" };
+    case "resumed": {
+      // Server sẽ không gửi tiếp turnComplete/generationComplete của lượt bị cắt → coi như xong;
+      // audio còn trong hàng đợi phát nốt rồi về "listening" (không kẹt "speaking"/"thinking").
+      const n = { ...m, turnDone: true, genDone: true };
+      if (m.state === "thinking" || (m.state === "speaking" && !m.playing)) return { ...n, state: "listening" };
+      return n;
+    }
     case "error":
       return { ...m, state: "error", playing: false };
     case "stop":

@@ -14,6 +14,12 @@ export interface VoiceEvents {
   waitingForChild: void;
   /** Model từ chối trả lời (RESPONSE_REJECTED / nội dung bị chặn): UI hiện tín hiệu trung tính, không báo lỗi đáng sợ. */
   safetyRedirect: void;
+  /**
+   * Server huỷ (`toolCallCancellation`) đúng lời gọi `show_visual` của hình đang hiện — thường vì bé ngắt
+   * lời trước khi Annie kịp giải thích. UI tự chọn: giữ hình (mặc định của useTalk) hoặc xoá/làm mờ.
+   * Không phát cho id của hình cũ đã bị hình mới thay.
+   */
+  visualCancelled: void;
   error: { code: VoiceErrorCode; message: string };
 }
 
@@ -22,7 +28,10 @@ export interface VoiceSession {
   /** Xin mic, kết nối. Gọi trong handler của cú chạm (user gesture) để AudioContext được phép phát. */
   start(): Promise<void>;
   stop(): void;
-  /** Bé chạm để ngắt lời Annie: dừng tiếng ngay, phát `interrupted`, quay về nghe. Không làm gì nếu Annie không nói. */
+  /**
+   * Bé chạm để ngắt lời Annie: dừng tiếng ngay, phát `interrupted`, quay về nghe. Khi đang "thinking"
+   * thì huỷ câu trả lời sắp tới. Không làm gì ở trạng thái khác.
+   */
   interrupt(): void;
   /** Dùng cho kết quả quiz (`quizResultMessage`) & ô gõ ở chế độ mock. */
   sendText(text: string): void;

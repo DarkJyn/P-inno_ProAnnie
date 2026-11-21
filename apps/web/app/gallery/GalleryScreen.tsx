@@ -124,7 +124,7 @@ export function GalleryScreen() {
               </div>
               <div className="pa-gframe">
                 <FocusStepProvider step={focus}>
-                  <Renderer response={edukitFixtures[k]} library={edukitLibrary} />
+                  <Renderer key={k} response={edukitFixtures[k]} library={edukitLibrary} />
                 </FocusStepProvider>
               </div>
             </article>
@@ -153,7 +153,7 @@ export function GalleryScreen() {
                 <Icon name="close" />
               </button>
               <FocusStepProvider step={focus}>
-                <Renderer response={edukitFixtures[zoom]} library={edukitLibrary} />
+                <Renderer key={zoom} response={edukitFixtures[zoom]} library={edukitLibrary} />
               </FocusStepProvider>
             </div>
           </div>

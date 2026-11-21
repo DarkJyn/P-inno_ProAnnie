@@ -237,6 +237,7 @@ export const EDUKIT_CSS = `
 .ek-choice{min-height:88px;font-size:var(--ek-font-size-xl,26px);font-weight:800;flex-direction:column}
 .ek-choice[data-result="correct"]{border-color:${C.success};background:color-mix(in srgb,${C.success} 16%,${C.surface})}
 .ek-choice[data-result="wrong"]{border-color:${C.danger};background:color-mix(in srgb,${C.danger} 10%,${C.surface})}
+.ek-choice[data-result="picked"]{border-color:${C.primary};background:color-mix(in srgb,${C.primary} 12%,${C.surface})}
 .ek-result-icon{position:absolute;top:-14px;right:-14px;width:40px;height:40px}
 .ek-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:560px){.ek-scene{padding:var(--ek-space-3,12px)}.ek-panel{padding:var(--ek-space-3,14px)}.ek-scene-title{font-size:var(--ek-font-size-xl,26px)}}

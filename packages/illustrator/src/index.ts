@@ -7,8 +7,13 @@ export {
   createIllustrator,
   thinkingConfigFor,
   DEFAULT_ILLUSTRATOR_MODEL,
+  DEFAULT_TIMEOUT_MS,
+  DEFAULT_FIRST_TOKEN_TIMEOUT_MS,
   type Illustrator,
   type IllustratorConfig,
   type GenerateFn,
   type GenerateArgs,
 } from "./illustrator";
+export { quizAnswerFix, retitleRoot, normalizeAnswer } from "./patch";
+export { gateOpenUI, NotOpenUIError } from "./gate";
+export { withDeadlines, GenerationTimeoutError } from "./deadline";

@@ -3,7 +3,7 @@ import "./dom-setup";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { VisualPlan } from "@proannie/contracts";
-import { parseSSEChunk, useIllustration, type IllustrationState } from "@/stage/useIllustration";
+import { ILLUSTRATION_INCOMPLETE, parseSSEChunk, useIllustration, type IllustrationState } from "@/stage/useIllustration";
 
 afterEach(() => {
   cleanup();
@@ -87,5 +87,82 @@ describe("useIllustration", () => {
     render(<Probe plan={planA} out={out} />);
     await waitFor(() => expect(out.at(-1)!.error).toMatch(/500/));
     expect(out.at(-1)!.isStreaming).toBe(false);
+  });
+});
+
+describe("useIllustration — seq & incomplete (#1, #11)", () => {
+  /** plan A: 1 delta rồi treo; plan B: 1 delta, đóng KHÔNG có {done}. */
+  function fetchFor(byTopic: Record<string, (c: ReadableStreamDefaultController<Uint8Array>, signal: AbortSignal) => void>) {
+    return vi.fn(async (_url: string, init: RequestInit) => {
+      const { plan } = JSON.parse(String(init.body)) as { plan: VisualPlan };
+      const signal = init.signal as AbortSignal;
+      const body = new ReadableStream<Uint8Array>({ start: (c) => byTopic[plan.topic]!(c, signal) });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+    });
+  }
+
+  it("seq đổi đúng lúc delta đầu của plan mới tới (không sớm hơn)", async () => {
+    let releaseB: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      fetchFor({
+        A: (c) => {
+          c.enqueue(sse({ delta: "a" }));
+          c.enqueue(sse({ done: true }));
+          c.close();
+        },
+        B: (c) => {
+          releaseB = () => {
+            c.enqueue(sse({ delta: "b" }));
+            c.enqueue(sse({ done: true }));
+            c.close();
+          };
+        },
+      }),
+    );
+    const out: IllustrationState[] = [];
+    const { rerender } = render(<Probe plan={planA} out={out} />);
+    await waitFor(() => expect(out.at(-1)!.isStreaming).toBe(false));
+    const seqA = out.at(-1)!.seq;
+    expect(out.at(-1)!.text).toBe("a");
+
+    rerender(<Probe plan={planB} out={out} />);
+    await waitFor(() => expect(releaseB).not.toBeNull());
+    // chưa có delta mới → vẫn hình A, cùng seq
+    expect(out.at(-1)!.text).toBe("a");
+    expect(out.at(-1)!.seq).toBe(seqA);
+    act(() => releaseB!());
+    await waitFor(() => expect(out.at(-1)!.text).toBe("b"));
+    expect(out.at(-1)!.seq).not.toBe(seqA);
+    // mọi state có text "b" mang seq mới, mọi state có text "a" mang seq cũ
+    for (const s of out) {
+      if (s.text === "a") expect(s.seq).toBe(seqA);
+      if (s.text === "b") expect(s.seq).not.toBe(seqA);
+    }
+  });
+
+  it("SSE đóng mà không có {done} → error 'incomplete', giữ hình dở; retry() vẽ lại cùng plan", async () => {
+    let calls = 0;
+    const fn = fetchFor({
+      B: (c) => {
+        calls++;
+        c.enqueue(sse({ delta: calls === 1 ? "root = Scene(" : 'root = Scene("B", [])' }));
+        if (calls > 1) c.enqueue(sse({ done: true }));
+        c.close();
+      },
+    });
+    vi.stubGlobal("fetch", fn);
+    const out: IllustrationState[] = [];
+    render(<Probe plan={planB} out={out} />);
+    await waitFor(() => expect(out.at(-1)!.error).toBe(ILLUSTRATION_INCOMPLETE));
+    expect(out.at(-1)!.isStreaming).toBe(false);
+    expect(out.at(-1)!.text).toBe("root = Scene(");
+
+    act(() => out.at(-1)!.retry());
+    await waitFor(() => expect(out.at(-1)!.text).toBe('root = Scene("B", [])'));
+    await waitFor(() => expect(out.at(-1)!.isStreaming).toBe(false));
+    expect(out.at(-1)!.error).toBeNull();
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fn.mock.calls[1]![1].body)).plan).toEqual(planB);
   });
 });

@@ -6,6 +6,7 @@ import { stepState, useFocusStep } from "../focus";
 import { PictureGlyph } from "../pictures";
 import { ArrowRight, C, Panel, StepCard, arr, pictureItem, str, useNarrow, type PictureItem } from "./shared";
 
+const MAX_STEPS = 6;
 const R = 36; // bán kính vòng (% của khung vuông)
 
 function polar(deg: number, r = R) {
@@ -67,7 +68,7 @@ export const Cycle = defineComponent({
   description:
     "Steps arranged in a circle with arrows looping back to the start (water cycle, life cycle of frog/butterfly/chicken/plant, day and night). 3-6 steps in order; optional center picture.",
   props: z.object({
-    steps: z.array(pictureItem).describe("3-6 steps in cycle order: {label, picture}"),
+    steps: z.array(pictureItem).describe("3-6 steps in cycle order: {label, picture} (max 6)"),
     center: z.string().optional().describe("Picture key shown in the middle"),
     title: z.string().optional(),
   }),
@@ -75,7 +76,7 @@ export const Cycle = defineComponent({
     const focus = useFocusStep();
     const reduce = useReducedMotion();
     const markerId = `ek-head-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-    const steps = arr<PictureItem>(props.steps);
+    const steps = arr<PictureItem>(props.steps).slice(0, MAX_STEPS);
     const n = Math.max(steps.length, 1);
     const gap = n <= 3 ? 30 : n === 4 ? 24 : 18; // độ hở quanh mỗi thẻ (độ)
     const small = n > 4;

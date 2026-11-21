@@ -56,7 +56,7 @@ const MIC: Record<MicVisual, { icon: IconName | null; label: string }> = {
   ready: { icon: "mic", label: "Bấm để nói với Annie" },
   listening: { icon: "mic", label: "Annie đang nghe" },
   speaking: { icon: "hand", label: "Chạm để ngắt lời" },
-  busy: { icon: null, label: "Đợi Annie một chút" },
+  busy: { icon: null, label: "Annie đang nghĩ — chạm để dừng" },
   error: { icon: "mic-off", label: "Không dùng được mic" },
 };
 

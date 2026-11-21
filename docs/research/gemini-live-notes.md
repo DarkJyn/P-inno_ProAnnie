@@ -24,13 +24,14 @@
 - **Không** khoá `sessionResumption` trong token: trường bị khoá sẽ đè `handle` mà client gửi khi nối lại.
 - Nguồn: https://aistudio.google.com/docs/live-api/ephemeral-tokens
 
-**Mặc định của ProAnnie** (`apps/web/app/api/live-token/route.ts`): `uses: 1`, `newSessionExpireTime` = +3 phút (client lấy token lúc mount trang, trước khi bé bấm mic, để tiết kiệm một vòng request), `expireTime` = +30 phút. `expiresAt` trong `LiveTokenResponse` = hạn **mở phiên mới**; client tự lấy token mới nếu còn < 5 s hoặc token đã dùng.
+**Mặc định của ProAnnie** (`apps/web/app/api/live-token/route.ts`): `uses: 1`, `newSessionExpireTime` = +3 phút (client lấy token lúc mount trang `/talk` — chỉ khi phụ huynh đã đồng ý — trước khi bé bấm mic, để tiết kiệm một vòng request; request đang bay được dùng chung nên React StrictMode không mint 2 token), `expireTime` = +30 phút. `expiresAt` trong `LiveTokenResponse` = hạn **mở phiên mới**; client tự lấy token mới nếu còn < 5 s hoặc token đã dùng.
 
 ## 3. Function calling bất đồng bộ
 - Khai báo: thêm `behavior: "NON_BLOCKING"` vào `FunctionDeclaration` (enum `Behavior`). Hàm không có trường này vẫn chặn hội thoại.
 - Response: `FunctionResponse.scheduling` (enum `FunctionResponseScheduling`): `INTERRUPT` (ngắt và nói kết quả ngay), `WHEN_IDLE` (mặc định, nói sau khi xong lượt hiện tại), `SILENT` (chỉ thêm vào context, không kích hoạt nói). Docs đặt `scheduling` **bên trong** `response`; typings SDK có trường `scheduling` ở cấp `FunctionResponse`. Code đặt cả hai chỗ.
 - **Chọn:** cả `show_visual` và `focus_step` là NON_BLOCKING; trả lời ngay `{ output: { ok: true } }` (args sai thì `{ error }`) với `SILENT`, vì kết quả chỉ là xác nhận, Annie không cần nói về nó. Model vừa gọi tool vừa nói tiếp.
-- Barge-in (trang capabilities): khi VAD phát hiện ngắt lời, generation bị huỷ và các function call đang chờ bị bỏ (server gửi `toolCallCancellation`). Client giữ nguyên hình đã vẽ.
+- Barge-in (trang capabilities): khi VAD phát hiện ngắt lời, generation bị huỷ và các function call đang chờ bị bỏ (server gửi `toolCallCancellation`). Nếu `ids` chứa đúng id của `show_visual` đang hiện, phiên phát sự kiện `visualCancelled` (id của hình cũ đã bị thay thì bỏ qua); `useTalk` hiện vẫn giữ nguyên hình, UI có thể chọn xoá/làm mờ.
+- Plan của `show_visual` được chuẩn hoá trước khi validate (`normalizePlanArgs` trong `toolCalls.ts`): trim, bỏ bước rỗng và cắt còn 5 bước, quiz/data hỏng thì bỏ riêng phần đó, `ageBand` thiếu/sai → `"5-6"`, `kind` chỉ sửa hoa/thường và gạch nối. Thiếu `topic`/`keyIdea` hoặc `kind` lạ thì vẫn trả lỗi.
 - Nguồn: https://aistudio.google.com/docs/live-api/tools · https://aistudio.google.com/docs/live-api/capabilities
 
 ## 4. Audio
@@ -60,7 +61,8 @@ Trường: `realtimeInputConfig.automaticActivityDetection = { disabled, startOf
 ## 8. Phiên dài
 - Audio-only không nén: tối đa 15 phút. Một kết nối WebSocket sống khoảng 10 phút; server gửi `goAway { timeLeft }` trước khi ngắt.
 - `contextWindowCompression: { slidingWindow: {} }` để vượt giới hạn 15 phút (audio tốn ~25 token/s). `sessionResumption: {}` → server gửi `sessionResumptionUpdate { newHandle, resumable }`; nối lại bằng `sessionResumption: { handle }`. Handle còn hiệu lực 2 giờ, và nối lại được bằng **cùng token** trong thời hạn `expireTime`.
-- **Chọn:** bật cả hai. Client lưu handle mới nhất; WS đóng bất ngờ → tự nối lại (tối đa 3 lần), không thì báo lỗi `network`.
+- **Chọn:** bật cả hai. Client lưu handle mới nhất; WS đóng bất ngờ → tự nối lại bằng handle + token cũ (tối đa 3 lần liên tiếp). Nối lại không được (vd. token quá `expireTime`) hoặc chưa có handle → lấy token mới và mở phiên mới (mất ngữ cảnh), vẫn hỏng mới báo `network`. Sau khi nối lại, lượt đang dở coi như xong (tín hiệu `resumed`) nên phát hết audio đệm là về `listening`.
+- `goAway`: không cắt ngang câu Annie; đợi tới khi về `listening` (ranh giới lượt) rồi chủ động đóng socket cũ và nối lại bằng handle. Hết `timeLeft` trước đó thì đường "WS đóng" ở trên lo.
 - Nguồn: https://aistudio.google.com/docs/live-api/session-management
 
 ## 9. Gửi text giữa phiên (kết quả quiz)
@@ -76,7 +78,7 @@ Trường: `realtimeInputConfig.automaticActivityDetection = { disabled, startOf
 | **Tổng tới tiếng Annie đầu tiên** | **khoảng 1–1,5 s** |
 | `show_visual` tới UI | song song với câu nói đầu, nhờ NON_BLOCKING |
 | Barge-in: `interrupted` tới → im | < 5 ms ở client (cộng thời gian VAD server phát hiện bé nói) |
-| Bấm mic → sẵn sàng nghe | xin mic ‖ WebSocket chạy song song; token và SDK đã tải sẵn lúc mount |
+| Bấm mic → sẵn sàng nghe | xin mic ‖ token; WebSocket mở song song với mic nếu quyền mic đã cấp sẵn (Permissions API), chưa cấp thì mở sau khi bé cho phép (mic bị từ chối → không mở WS, báo `mic_denied` ngay); token và SDK đã tải sẵn lúc mount |
 
 ## 11. Ranh giới lượt (W5, 2026-11-21) — không có token "<end>"
 Gemini Live **không** có token kết thúc kiểu `<end>`; ranh giới lượt là các trường có cấu trúc trong `LiveServerContent` (typings `@google/genai` 3.6.1, `genai.d.ts` ~dòng 13040; enum `TurnCompleteReason` ~19273; enum `InteractionStatus` ~11242):
@@ -98,6 +100,7 @@ Chưa kiểm chứng với server thật (chưa có key): thứ tự/tần suấ
 - **Đường phát cho AEC**: audio Annie đi `AudioBufferSourceNode` (hàng đợi gapless như cũ) → `MediaStreamAudioDestinationNode` → `<audio>.srcObject` (`output.ts`), thay vì thẳng `ctx.destination`. Lý do: AEC của trình duyệt chắc chắn có tín hiệu tham chiếu với audio phát qua phần tử media/WebRTC; audio Web Audio phát thẳng ra loa thì tuỳ trình duyệt (Chrome desktop trước đây không trừ). `play()` gọi trong user gesture; bị chặn → tự quay về `ctx.destination`. Ngắt lời: `stop()` mọi source ngay, thẻ `<audio>` chỉ còn đệm vài chục ms.
 - **Hiệu quả AEC theo từng trình duyệt CHƯA được kiểm chứng** (Chrome/Edge/Safari iPad/Android). Cần thử bằng loa ngoài khi có key.
 - **Chế độ barge-in** (`NEXT_PUBLIC_BARGE_IN_MODE`, mặc định `tap`):
-  - `tap`: khi Annie đang nói (`state === "speaking"`), khung mic **bị bỏ** trong đường thu (`MicGate` trong `onMic`, không gửi, không đệm), nên tiếng Annie lọt mic không thể tự ngắt lời. Bé chạm Annie hoặc nút mic (✋) → `session.interrupt()`: xoá phát tại máy, phát `interrupted`, về `listening`, mic gửi lại; phần audio/lời còn lại của lượt đó bị bỏ tới khi server gửi `turnComplete`/`interrupted` hoặc bé bắt đầu nói.
+  - `tap`: khi Annie đang nói (`state === "speaking"`), khung mic **bị bỏ** trong đường thu (`MicGate` trong `onMic`, không gửi, không đệm), nên tiếng Annie lọt mic không thể tự ngắt lời. Bé chạm Annie hoặc nút mic (✋) → `session.interrupt()`: xoá phát tại máy, phát `interrupted`, về `listening`, mic gửi lại; phần audio/lời còn lại của lượt đó bị bỏ tới khi server gửi `interrupted`/`generationComplete`/`turnComplete` (WS giữ thứ tự nên audio của lượt mới luôn tới sau) hoặc client gửi text (`sendText`, vd. kết quả quiz). Nếu server đã xong lượt (chỉ còn audio đệm tại máy) thì không bỏ gì. Không mở lại theo `inputTranscription` (transcript tới trễ của câu cũ sẽ làm audio cũ phát lại). Chạm mic lúc "thinking" cũng huỷ câu trả lời sắp tới; lúc "connecting" thì huỷ kết nối.
+  - Khi cổng mic `tap` đóng (Annie bắt đầu nói) client gửi `sendRealtimeInput({ audioStreamEnd: true })` để VAD server không giữ "hoạt động" dở; cổng mở lại thì gửi audio như thường (gửi audio là mở lại luồng).
   - `voice`: mic gửi liên tục, VAD server tự ngắt (hành vi cũ; nên dùng với tai nghe/AEC tốt).
 - "Chạm để nghe" của EduKit (`speechSynthesis` trong LabeledScene/CountingObjects) bị tắt trong lúc Annie nói (`setTapToHearSuppressed`) và bị `cancel()` khi Annie bắt đầu nói, để hai giọng không chồng nhau.

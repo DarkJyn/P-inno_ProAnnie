@@ -2,7 +2,10 @@
 /**
  * useTalk(): nối VoiceSession (Gemini Live hoặc mock) ↔ sân khấu hình ↔ Annie.
  *
- * - Tạo phiên lúc mount (tải sẵn token + SDK); `start()` chỉ gọi trong handler cú chạm.
+ * - Tạo phiên lúc mount (tải sẵn token + SDK) — CHỈ khi phụ huynh đã đồng ý (consentGiven); chưa đồng ý
+ *   thì không mint token (TalkScreen sẽ chuyển về trang đồng ý). `start()` chỉ gọi trong handler cú chạm.
+ * - Nút mic: idle/error → start; speaking/thinking → interrupt (huỷ câu trả lời); connecting → stop (về idle);
+ *   listening (live) → stop.
  * - showVisual → plan mới (useIllustration huỷ stream cũ) + reset focusStep.
  * - VoiceState → AnnieState: connecting→thinking, error→idle; "happy" ~2 s sau khi bé chọn đúng.
  * - Annie đang nói → tắt "chạm để nghe" của EduKit (không chồng tiếng).
@@ -15,6 +18,7 @@ import type { VisualPlan } from "@proannie/contracts";
 import { isQuizAnswerEvent, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
 import { createVoiceSession, type VoiceErrorCode, type VoiceSession, type VoiceState } from "@/voice";
 import { useIllustration, type IllustrationState } from "@/stage/useIllustration";
+import { consentGiven } from "./consent";
 
 export const HAPPY_MS = 2000;
 
@@ -110,6 +114,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     let alive = true;
     const offs: Array<() => void> = [];
     setReady(false);
+    if (!consentGiven()) return;
     factory({ forceMock }).then((s) => {
       if (!alive) {
         s.stop();
@@ -175,8 +180,14 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     const s = sessionRef.current;
     if (!s) return;
     setError(null);
-    if (voiceState === "speaking") {
+    if (voiceState === "speaking" || voiceState === "thinking") {
       s.interrupt();
+      return;
+    }
+    if (voiceState === "connecting") {
+      // Bé đổi ý khi đang kết nối → huỷ, về idle ngay (không chờ sự kiện state).
+      s.stop();
+      setVoiceState("idle");
       return;
     }
     if (voiceState === "idle" || voiceState === "error") {

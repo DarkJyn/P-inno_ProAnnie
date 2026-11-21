@@ -4,11 +4,15 @@
  * - Chưa có hình → `empty` (Annie mời bé hỏi).
  * - Bé ngắt lời / plan lỗi → giữ nguyên hình đang có (text chỉ đổi khi hình mới bắt đầu tới).
  * - Quiz bị khoá khi `isStreaming`; useIllustration trả false khi SSE `done`.
+ * - Renderer được `key` theo `illustration.seq` → mỗi hình mới có trạng thái Quiz/đếm mới
+ *   (seq chỉ đổi khi delta đầu của hình mới tới, nên hình cũ vẫn hiện tới lúc đó).
+ * - Stream bị cắt (`error = "incomplete"`) → nút nhỏ "Vẽ lại" gọi `illustration.retry()`.
  */
 import type { ReactNode } from "react";
 import { Renderer } from "@openuidev/react-lang";
 import { EduThemeProvider, FocusStepProvider, edukitLibrary } from "@proannie/edukit";
-import type { IllustrationState } from "./useIllustration";
+import { Icon } from "./icons";
+import { ILLUSTRATION_INCOMPLETE, type IllustrationState } from "./useIllustration";
 
 export interface VisualStageProps {
   illustration: IllustrationState;
@@ -18,7 +22,8 @@ export interface VisualStageProps {
 }
 
 export function VisualStage({ illustration, focusStep, onAction, empty }: VisualStageProps) {
-  const { text, isStreaming } = illustration;
+  const { text, isStreaming, seq, error, retry } = illustration;
+  const incomplete = !isStreaming && error === ILLUSTRATION_INCOMPLETE;
   const hasPicture = text.trim().length > 0;
   return (
     <EduThemeProvider>
@@ -26,6 +31,7 @@ export function VisualStage({ illustration, focusStep, onAction, empty }: Visual
         {hasPicture ? (
           <FocusStepProvider step={focusStep}>
             <Renderer
+              key={seq}
               response={text}
               library={edukitLibrary}
               isStreaming={isStreaming}
@@ -44,6 +50,18 @@ export function VisualStage({ illustration, focusStep, onAction, empty }: Visual
             </span>
             <span className="pa-sr">Annie đang vẽ</span>
           </div>
+        ) : null}
+        {incomplete ? (
+          <button
+            type="button"
+            className="pa-btn pa-btn--icon pa-redraw"
+            aria-label="Vẽ lại"
+            title="Vẽ lại"
+            onClick={() => retry()}
+            style={{ position: "absolute", top: "var(--ek-space-3)", right: "var(--ek-space-3)", zIndex: 2 }}
+          >
+            <Icon name="refresh" />
+          </button>
         ) : null}
       </div>
     </EduThemeProvider>

@@ -6,6 +6,7 @@ import { PictureGlyph } from "../pictures";
 import { C, Panel, arr, num, speak, str, useEnter } from "./shared";
 
 const MAX_PER_GROUP = 20;
+const MAX_GROUPS = 4;
 
 function Item({
   picture,
@@ -55,7 +56,7 @@ function Item({
 export const CountingObjects = defineComponent({
   name: "CountingObjects",
   description:
-    'Countable pictures the child can tap one by one to count. groups=[5] shows 5 items; groups=[3,2] with op "+" shows 3 + 2 = 5; groups=[5,2] with op "-" shows 5 items with 2 crossed out (5 - 2 = 3). Max 20 per group.',
+    'Countable pictures the child can tap one by one to count. groups=[5] shows 5 items; groups=[3,2] with op "+" shows 3 + 2 = 5; groups=[5,2] with op "-" shows 5 items with 2 crossed out (5 - 2 = 3); subtraction uses only the first 2 groups (start, taken away ≤ start). "+" may join up to 4 groups. Max 4 groups, max 20 per group.',
   props: z.object({
     item: z.string().describe('Picture key of the object, e.g. "apple"'),
     groups: z.array(z.number()).describe("Item count per group, e.g. [3, 2]"),
@@ -65,19 +66,23 @@ export const CountingObjects = defineComponent({
   }),
   component: ({ props }) => {
     const picture = str(props.item, "star");
-    const groups = arr<unknown>(props.groups).map((g) => Math.round(num(g, 0, 0, MAX_PER_GROUP)));
     const op = props.op === "-" ? "-" : props.op === "+" ? "+" : null;
+    let groups = arr<unknown>(props.groups)
+      .slice(0, MAX_GROUPS)
+      .map((g) => Math.round(num(g, 0, 0, MAX_PER_GROUP)));
+    // "-": chỉ dùng 2 nhóm đầu (số ban đầu, số bị bớt); số bị bớt không vượt số ban đầu.
+    if (op === "-" && groups.length >= 2) groups = [groups[0], Math.min(groups[1], groups[0])];
     const showTotal = props.showTotal !== false;
     const [counted, setCounted] = useState<string[]>([]);
 
     // "-" : nhóm 1 là số ban đầu, nhóm 2 là số bị bớt (gạch trên chính các vật của nhóm 1)
     const render: { key: string; crossed: boolean }[][] =
       op === "-" && groups.length >= 2
-        ? [Array.from({ length: groups[0] }, (_, i) => ({ key: `0-${i}`, crossed: i >= groups[0] - Math.min(groups[1], groups[0]) }))]
+        ? [Array.from({ length: groups[0] }, (_, i) => ({ key: `0-${i}`, crossed: i >= groups[0] - groups[1] }))]
         : groups.map((g, gi) => Array.from({ length: g }, (_, i) => ({ key: `${gi}-${i}`, crossed: false })));
 
     const total =
-      op === "-" && groups.length >= 2 ? Math.max(0, groups[0] - groups[1]) : groups.reduce((a, b) => a + b, 0);
+      op === "-" && groups.length >= 2 ? groups[0] - groups[1] : groups.reduce((a, b) => a + b, 0);
     const countable = render.flat().filter((x) => !x.crossed).length;
     const done = countable > 0 && counted.length >= countable;
 
@@ -118,7 +123,7 @@ export const CountingObjects = defineComponent({
         <div className="ek-row" aria-live="polite" style={{ gap: 12 }}>
           {groups.length >= 2 && op ? (
             <span className="ek-big-num" data-ek-equation="">
-              {groups[0]} {op} {groups[1]} = {showTotal ? total : "?"}
+              {`${(op === "-" ? groups.slice(0, 2) : groups).join(` ${op} `)} = ${showTotal ? total : "?"}`}
             </span>
           ) : showTotal ? (
             <span className="ek-big-num">{total}</span>

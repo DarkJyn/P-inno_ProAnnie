@@ -17,7 +17,12 @@ const Dots = defineComponent({
 const Quiz = defineComponent({
   name: "Quiz",
   description: "Quiz",
-  props: z.object({ question: z.string(), choices: z.array(z.string()), answer: z.string() }),
+  props: z.object({
+    question: z.string(),
+    choices: z.array(z.union([z.string(), z.object({ label: z.string(), picture: z.string().optional() })])),
+    answer: z.string(),
+    kind: z.string().optional(),
+  }),
   component: null,
 });
 

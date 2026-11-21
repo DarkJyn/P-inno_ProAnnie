@@ -60,8 +60,11 @@ export const NumberLine = defineComponent({
       }
     }
 
+    // Khoảng ≤ 20: vạch cho từng số. Rộng hơn: chỉ vạch chính (≤ ~11) + vị trí xuất phát/đích → không rối, không quá nhiều SVG.
     const ticks: number[] = [];
-    for (let v = start; v <= end; v++) ticks.push(v);
+    for (let v = start; v <= end; v++) {
+      if (range <= 20 || (v - start) % tick === 0 || v === end || v === from || v === target) ticks.push(v);
+    }
 
     return (
       <Panel kind="number_line" label={str(props.label)}>
@@ -93,7 +96,7 @@ export const NumberLine = defineComponent({
               const major = (v - start) % tick === 0 || v === end;
               const hit = v === from || v === target;
               return (
-                <g key={v}>
+                <g key={v} data-ek-tick={v}>
                   <line x1={xOf(v)} y1={major ? 116 : 122} x2={xOf(v)} y2={major ? 144 : 138} stroke={C.ink} strokeWidth={major ? 5 : 3} />
                   {major || hit ? (
                     <text

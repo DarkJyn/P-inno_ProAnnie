@@ -57,13 +57,15 @@ describe("LiveVoiceSession mic gate (capture path)", () => {
     s.on("state", (st) => states.push(st));
     s.on("interrupted", () => interrupted++);
 
+    const audioSends = () => sendRealtimeInput.mock.calls.filter((c) => c[0]?.audio).length;
     internals.onMic(frame());
-    expect(sendRealtimeInput).toHaveBeenCalledTimes(1); // đang nghe → gửi
+    expect(audioSends()).toBe(1); // đang nghe → gửi
 
     internals.signal("audioStart"); // Annie bắt đầu nói
     internals.onMic(frame());
     internals.onMic(frame());
-    expect(sendRealtimeInput).toHaveBeenCalledTimes(1); // bị chặn, không đệm
+    expect(audioSends()).toBe(1); // bị chặn, không đệm
+    expect(sendRealtimeInput).toHaveBeenCalledWith({ audioStreamEnd: true }); // báo VAD server
 
     s.interrupt();
     expect(clear).toHaveBeenCalled();
@@ -71,7 +73,7 @@ describe("LiveVoiceSession mic gate (capture path)", () => {
     expect(states.at(-1)).toBe("listening");
 
     internals.onMic(frame());
-    expect(sendRealtimeInput).toHaveBeenCalledTimes(2); // mở lại
+    expect(audioSends()).toBe(2); // mở lại
   });
 
   it("tap: sau khi ngắt, audio còn lại của lượt cũ bị bỏ tới turnComplete", () => {

@@ -5,6 +5,8 @@ import { defineComponent } from "@openuidev/react-lang";
 import { PictureGlyph } from "../pictures";
 import { C, Label, Panel, arr, pictureItem, speak, str, useEnter, useNarrow, type PictureItem } from "./shared";
 
+const MAX_LABELS = 8;
+
 const AT = {
   top: -90, "top-right": -35, right: 0, "bottom-right": 35,
   bottom: 90, "bottom-left": 145, left: 180, "top-left": -145,
@@ -77,11 +79,11 @@ export const LabeledScene = defineComponent({
     "One big central picture with tappable name tags around it (body parts, parts of a plant, parts of an animal, things in a place). Tapping a tag reads its name aloud. 2-6 labels.",
   props: z.object({
     picture: z.string().describe('Main picture key, e.g. "tree"'),
-    labels: z.array(tagItem).describe("2-6 tags: {label, picture, at}"),
+    labels: z.array(tagItem).describe("2-6 tags: {label, picture, at} (max 8)"),
     title: z.string().optional(),
   }),
   component: ({ props }) => {
-    const labels = arr<TagItem>(props.labels);
+    const labels = arr<TagItem>(props.labels).slice(0, MAX_LABELS);
     const enter = useEnter(0);
     const [lit, setLit] = useState<number | null>(null);
     const n = Math.max(labels.length, 1);

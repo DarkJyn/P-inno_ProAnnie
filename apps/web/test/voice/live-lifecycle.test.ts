@@ -1,0 +1,352 @@
+// @vitest-environment node
+/**
+ * Vòng đời LiveVoiceSession với SDK + mic giả: start/stop, lỗi mic/AudioContext, rò mic,
+ * nối lại (resume / goAway / token hết hạn), audioStreamEnd, toolCallCancellation.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({
+  connect: vi.fn(),
+  requestMic: vi.fn(),
+  startCapture: vi.fn(),
+}));
+
+vi.mock("@google/genai", () => ({
+  GoogleGenAI: class {
+    live = { connect: h.connect };
+  },
+}));
+
+vi.mock("@/voice/capture", async (orig) => ({
+  ...(await orig<typeof import("@/voice/capture")>()),
+  requestMic: h.requestMic,
+  startCapture: h.startCapture,
+}));
+
+import { MicDeniedError } from "@/voice/capture";
+import { LiveVoiceSession } from "@/voice/liveSession";
+
+const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
+
+interface FakeSocket {
+  sendRealtimeInput: ReturnType<typeof vi.fn>;
+  sendToolResponse: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
+  cb: { onmessage(m: unknown): void; onclose(e?: unknown): void; onerror(e: unknown): void };
+  config: { sessionResumption?: { handle?: string } };
+  token: string;
+}
+
+let sockets: FakeSocket[];
+
+class FakeAudioContext {
+  currentTime = 0;
+  sampleRate = 48000;
+  destination = {};
+  resume = vi.fn(async () => {});
+  close = vi.fn(async () => {});
+  createBuffer(_c: number, len: number) {
+    const d = new Float32Array(len);
+    return { getChannelData: () => d };
+  }
+  createBufferSource() {
+    return { buffer: null, onended: null, connect() {}, start() {}, stop() {}, disconnect() {} };
+  }
+}
+
+function fakeStream() {
+  const track = { stop: vi.fn() };
+  return { track, stream: { getTracks: () => [track] } };
+}
+
+function socketFactory(opts: { hold?: boolean } = {}) {
+  const pending: Array<() => void> = [];
+  h.connect.mockImplementation((args: { config: FakeSocket["config"]; callbacks: FakeSocket["cb"] }) => {
+    const s: FakeSocket = {
+      sendRealtimeInput: vi.fn(),
+      sendToolResponse: vi.fn(),
+      close: vi.fn(),
+      cb: args.callbacks,
+      config: args.config,
+      token: "",
+    };
+    sockets.push(s);
+    if (!opts.hold) return Promise.resolve(s);
+    return new Promise((res) => pending.push(() => res(s)));
+  });
+  return { release: () => pending.splice(0).forEach((f) => f()) };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function track(s: LiveVoiceSession) {
+  const states: string[] = [];
+  const errors: { code: string }[] = [];
+  let cancelled = 0;
+  s.on("state", (x) => states.push(x));
+  s.on("error", (e) => errors.push(e));
+  s.on("visualCancelled", () => cancelled++);
+  return { states, errors, cancelled: () => cancelled };
+}
+
+beforeEach(() => {
+  sockets = [];
+  h.connect.mockReset();
+  h.requestMic.mockReset();
+  h.startCapture.mockReset();
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function started(mode: "tap" | "voice" = "voice") {
+  socketFactory();
+  const { stream, track: t } = fakeStream();
+  h.requestMic.mockResolvedValue(stream);
+  let onChunk: (p: Int16Array) => void = () => {};
+  const cap = { stop: vi.fn() };
+  h.startCapture.mockImplementation(async (_c: unknown, _s: unknown, cb: (p: Int16Array) => void) => {
+    onChunk = cb;
+    return cap;
+  });
+  const s = new LiveVoiceSession(TOKEN, { bargeInMode: mode });
+  const ev = track(s);
+  await s.start();
+  return { s, ev, mic: (p = new Int16Array(320)) => onChunk(p), cap, micTrack: t, sock: () => sockets.at(-1)! };
+}
+
+const audioMsg = { serverContent: { modelTurn: { parts: [{ inlineData: { data: "AAAA", mimeType: "audio/pcm;rate=24000" } }] } } };
+
+describe("start(): lỗi & rò mic (#13, #14, #6)", () => {
+  it("#13 mic bị từ chối → mic_denied, KHÔNG mở WebSocket", async () => {
+    socketFactory();
+    h.requestMic.mockRejectedValue(new MicDeniedError("Bé chưa cho phép dùng micro."));
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await s.start();
+    await flush();
+    expect(ev.errors.map((e) => e.code)).toEqual(["mic_denied"]);
+    expect(ev.states.at(-1)).toBe("error");
+    expect(h.connect).not.toHaveBeenCalled();
+  });
+
+  it("#13 quyền mic đã cấp (mở song song) nhưng mic hỏng → báo lỗi ngay, đóng phiên tới muộn", async () => {
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state: "granted" }) } });
+    const { release } = socketFactory({ hold: true });
+    h.requestMic.mockRejectedValue(new MicDeniedError("Không tìm thấy micro."));
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await s.start(); // không chờ WebSocket
+    expect(ev.errors.map((e) => e.code)).toEqual(["mic_denied"]);
+    release();
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.close).toHaveBeenCalled();
+  });
+
+  it("#14 new AudioContext ném lỗi → state error + error unknown, start() không reject", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        constructor() {
+          throw new Error("no audio");
+        }
+      },
+    );
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await expect(s.start()).resolves.toBeUndefined();
+    expect(ev.states.at(-1)).toBe("error");
+    expect(ev.errors.map((e) => e.code)).toEqual(["unknown"]);
+    expect(h.requestMic).not.toHaveBeenCalled();
+  });
+
+  it("#6 startCapture ném lỗi → dừng track mic", async () => {
+    socketFactory();
+    const { stream, track: t } = fakeStream();
+    h.requestMic.mockResolvedValue(stream);
+    h.startCapture.mockRejectedValue(new Error("worklet failed"));
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await s.start();
+    expect(t.stop).toHaveBeenCalled();
+    expect(ev.states.at(-1)).toBe("error");
+  });
+
+  it("#6 capture của phiên cũ tới muộn sau stop() → bị dừng, không gán vào phiên", async () => {
+    socketFactory();
+    const { stream } = fakeStream();
+    h.requestMic.mockResolvedValue(stream);
+    const cap = { stop: vi.fn() };
+    let resolveCap: (c: typeof cap) => void = () => {};
+    h.startCapture.mockImplementation(() => new Promise((r) => (resolveCap = r)));
+    const s = new LiveVoiceSession(TOKEN);
+    const p = s.start();
+    await flush();
+    s.stop();
+    resolveCap(cap);
+    await p;
+    await flush();
+    expect(cap.stop).toHaveBeenCalled();
+    expect((s as unknown as { capture: unknown }).capture).toBeNull();
+  });
+});
+
+describe("dropModelTurn (#2)", () => {
+  it("ngắt lời sau khi server đã generationComplete → lượt mới từ sendText (quiz) vẫn có tiếng", async () => {
+    const { s, sock } = await started("tap");
+    const enqueue = vi.spyOn((s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback, "enqueue");
+    sock().cb.onmessage(audioMsg);
+    sock().cb.onmessage({ serverContent: { generationComplete: true, turnComplete: true } });
+    s.interrupt(); // server đã xong lượt; chỉ còn audio đệm tại máy
+    s.sendText("[Bé chọn: 5 — đúng]");
+    enqueue.mockClear();
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("ngắt lời sau turnComplete → lượt nói kế tiếp có audio ngay cả khi chưa có inputTranscription", async () => {
+    const { s, sock } = await started("tap");
+    const enqueue = vi.spyOn((s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback, "enqueue");
+    sock().cb.onmessage(audioMsg);
+    sock().cb.onmessage({ serverContent: { turnComplete: true } });
+    s.interrupt();
+    enqueue.mockClear();
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("ngắt lời giữa lượt rồi sendText → không bị câm ở lượt mới", async () => {
+    const { s, sock } = await started("tap");
+    const pb = (s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback;
+    const enqueue = vi.spyOn(pb, "enqueue");
+    sock().cb.onmessage(audioMsg);
+    s.interrupt();
+    s.sendText("[Bé chọn: 4 — sai]");
+    enqueue.mockClear();
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("lượt nói: audio mở đầu của lượt mới không bị bỏ khi inputTranscription tới muộn", async () => {
+    const { s, sock } = await started("tap");
+    const enqueue = vi.spyOn((s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback, "enqueue");
+    sock().cb.onmessage(audioMsg);
+    s.interrupt(); // giữa lượt → bỏ phần còn lại
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1); // phần cũ bị bỏ
+    sock().cb.onmessage({ serverContent: { interrupted: true } }); // VAD server thấy bé nói → hết lượt cũ
+    sock().cb.onmessage(audioMsg); // lượt mới, trước cả transcript của bé
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    sock().cb.onmessage({ serverContent: { inputTranscription: { text: "Vì sao" } } });
+  });
+
+  it("transcript trễ của câu cũ không mở lại audio cũ", async () => {
+    const { s, sock } = await started("tap");
+    const enqueue = vi.spyOn((s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback, "enqueue");
+    sock().cb.onmessage(audioMsg);
+    s.interrupt();
+    sock().cb.onmessage({ serverContent: { inputTranscription: { text: "...", finished: true } } });
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("tap gate → audioStreamEnd (#18)", () => {
+  it("cổng mic đóng khi Annie nói → gửi audioStreamEnd một lần; sau khi ngắt lời gửi audio lại", async () => {
+    const { s, sock, mic } = await started("tap");
+    mic();
+    sock().cb.onmessage(audioMsg); // Annie nói → cổng đóng
+    sock().cb.onmessage(audioMsg);
+    const ends = () => sock().sendRealtimeInput.mock.calls.filter((c) => c[0]?.audioStreamEnd === true).length;
+    const audios = () => sock().sendRealtimeInput.mock.calls.filter((c) => c[0]?.audio).length;
+    expect(ends()).toBe(1);
+    mic();
+    expect(audios()).toBe(1);
+    s.interrupt();
+    mic();
+    expect(audios()).toBe(2);
+  });
+
+  it("voice mode: không gửi audioStreamEnd", async () => {
+    const { sock } = await started("voice");
+    sock().cb.onmessage(audioMsg);
+    expect(sock().sendRealtimeInput.mock.calls.some((c) => c[0]?.audioStreamEnd)).toBe(false);
+  });
+});
+
+describe("nối lại (#15)", () => {
+  it("WS đóng giữa lượt → resume bằng handle; sau resume, phát hết hàng đợi → listening", async () => {
+    const { s, ev, sock } = await started("voice");
+    sock().cb.onmessage({ sessionResumptionUpdate: { resumable: true, newHandle: "h1" } });
+    sock().cb.onmessage(audioMsg);
+    expect(ev.states.at(-1)).toBe("speaking");
+    sock().cb.onclose({ code: 1006 });
+    await flush();
+    expect(sockets).toHaveLength(2);
+    expect(sockets[1]!.config.sessionResumption).toEqual({ handle: "h1" });
+    (s as unknown as { signal(x: string): void }).signal("audioDrained");
+    expect(ev.states.at(-1)).toBe("listening");
+    expect(ev.errors).toHaveLength(0);
+  });
+
+  it("goAway khi Annie đang nói → chờ hết lượt rồi mới nối lại (có handle)", async () => {
+    const { s, sock } = await started("voice");
+    const first = sock();
+    first.cb.onmessage({ sessionResumptionUpdate: { resumable: true, newHandle: "h2" } });
+    first.cb.onmessage(audioMsg);
+    first.cb.onmessage({ goAway: { timeLeft: "5s" } });
+    await flush();
+    expect(sockets).toHaveLength(1);
+    first.cb.onmessage({ serverContent: { generationComplete: true, turnComplete: true } });
+    (s as unknown as { signal(x: string): void }).signal("audioDrained");
+    await flush();
+    expect(first.close).toHaveBeenCalled();
+    expect(sockets).toHaveLength(2);
+    expect(sockets[1]!.config.sessionResumption).toEqual({ handle: "h2" });
+    first.cb.onclose({ code: 1000 }); // socket cũ đóng muộn → bỏ qua
+    await flush();
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("resume thất bại (token hết hạn) → lấy token mới, mở phiên mới không handle", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ...TOKEN, token: "auth_tokens/b" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { ev, sock } = await started("voice");
+    sock().cb.onmessage({ sessionResumptionUpdate: { resumable: true, newHandle: "h3" } });
+    h.connect.mockImplementationOnce(async () => {
+      throw new Error("token expired");
+    });
+    sock().cb.onclose({ code: 1006 });
+    await flush();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const last = sockets.at(-1)!;
+    expect(last.config.sessionResumption).toEqual({});
+    expect(ev.errors).toHaveLength(0);
+    expect(ev.states.at(-1)).toBe("listening");
+  });
+});
+
+describe("toolCallCancellation (#19)", () => {
+  it("huỷ đúng id show_visual đang hiện → visualCancelled", async () => {
+    const { s, ev, sock } = await started("voice");
+    const shown = vi.fn();
+    s.on("showVisual", shown);
+    sock().cb.onmessage({
+      toolCall: {
+        functionCalls: [
+          { id: "v1", name: "show_visual", args: { topic: "Mưa", ageBand: "5-6", kind: "cycle", keyIdea: "Nước bay lên" } },
+        ],
+      },
+    });
+    expect(shown).toHaveBeenCalledTimes(1);
+    sock().cb.onmessage({ toolCallCancellation: { ids: ["other"] } });
+    expect(ev.cancelled()).toBe(0);
+    sock().cb.onmessage({ toolCallCancellation: { ids: ["v1"] } });
+    expect(ev.cancelled()).toBe(1);
+    sock().cb.onmessage({ toolCallCancellation: { ids: ["v1"] } });
+    expect(ev.cancelled()).toBe(1);
+  });
+});

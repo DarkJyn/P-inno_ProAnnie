@@ -5,6 +5,8 @@ import { stepState, useFocusStep } from "../focus";
 import { PictureGlyph } from "../pictures";
 import { C, Label, Panel, arr, num, pictureItem, str, useEnter, type PictureItem } from "./shared";
 
+const MAX_EVENTS = 8;
+
 function TimelineNode({
   item,
   index,
@@ -68,13 +70,13 @@ export const Timeline = defineComponent({
   description:
     "Events in time order along a line (days of the week, seasons, growing up, morning to night). 2-7 events. current (1-based) marks now/today with a star.",
   props: z.object({
-    events: z.array(pictureItem).describe("2-7 events in order: {label, picture}"),
+    events: z.array(pictureItem).describe("2-7 events in order: {label, picture} (max 8)"),
     current: z.number().optional().describe("1-based index of now/today"),
     title: z.string().optional(),
   }),
   component: ({ props }) => {
     const focus = useFocusStep();
-    const events = arr<PictureItem>(props.events);
+    const events = arr<PictureItem>(props.events).slice(0, MAX_EVENTS);
     const current = num(props.current, 0);
     return (
       <Panel kind="timeline" label={str(props.title)}>

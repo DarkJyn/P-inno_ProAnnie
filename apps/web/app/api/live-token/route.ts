@@ -4,10 +4,13 @@
  * (system instruction, tools, giọng, VAD...) để trình duyệt không thể đổi.
  * Không có key → { mock: true }.
  * Không log transcript / audio (route này không thấy audio).
+ * Chống lạm dụng: Origin khác origin → 403; > 6 req/phút/IP → 429 (src/server).
  */
 import { GoogleGenAI } from "@google/genai";
 import type { LiveTokenResponse } from "@proannie/contracts";
 import { LIVE_API_VERSION, buildLiveConnectConfig, liveModelFromEnv } from "@/voice/config";
+import { forbiddenOrigin, isAllowedOrigin } from "@/server/guard";
+import { clientIp, createRateLimiter, tooManyRequests } from "@/server/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +22,20 @@ const SESSION_WINDOW_MS = 30 * 60 * 1000;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function GET(): Promise<Response> {
+/** 6 token/phút/IP (burst 6). In-memory — xem ghi chú serverless trong src/server/rateLimit.ts. */
+const limiter = createRateLimiter({ capacity: 6, perMinute: 6 });
+
+/**
+ * `req` luôn có khi Next gọi route; để optional chỉ vì test cũ gọi `GET()` không tham số
+ * (khi đó bỏ qua kiểm tra Origin / rate limit).
+ */
+export async function GET(req?: Request): Promise<Response> {
+  if (req) {
+    // Origin khác origin → 403 (chặn trang lạ đúc token bằng key của server).
+    if (!isAllowedOrigin(req)) return forbiddenOrigin();
+    const rl = limiter.take(clientIp(req));
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSec);
+  }
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return Response.json({ mock: true } satisfies LiveTokenResponse, { headers: NO_STORE });

@@ -4,7 +4,9 @@
  *
  * Tối ưu độ trễ:
  * - AudioContext tạo đồng bộ trong start() (user gesture) → không bị chặn autoplay.
- * - Xin mic, lấy token (nếu cần) và mở WebSocket chạy SONG SONG.
+ * - Xin mic ‖ lấy token chạy song song. WebSocket mở song song với mic nếu quyền mic đã được cấp
+ *   từ trước (Permissions API); chưa cấp thì chờ bé cho phép rồi mới mở → mic bị từ chối thì không
+ *   tốn token/kết nối (`mic_denied` báo ngay).
  * - Mic bắt đầu thu ngay khi được cấp quyền; audio trước lúc WS mở được đệm (≤ 2 s) rồi xả.
  * - Chunk 20 ms, không đệm thêm; phát audio ra theo từng chunk ngay khi tới (gapless).
  * - toolResponse trả ngay; tool NON_BLOCKING nên model không dừng nói.
@@ -74,6 +76,14 @@ export class LiveVoiceSession implements VoiceSession {
   private readonly gate: MicGate;
   /** Bé chạm để ngắt lời → bỏ phần audio/lời còn lại của lượt hiện tại tới khi server kết thúc lượt. */
   private dropModelTurn = false;
+  /** id của lời gọi show_visual đang hiện trên sân khấu (để khớp toolCallCancellation). */
+  private visualCallId: string | null = null;
+  /** Server gửi goAway → nối lại ở ranh giới lượt kế tiếp (khi về "listening"). */
+  private goAwayPending = false;
+  /** Đã thử mở phiên mới bằng token mới (sau khi resume thất bại) mà chưa nhận được tin nào. */
+  private freshTried = false;
+  /** Mã kết nối hiện tại; callback của socket cũ (đã thay) bị bỏ qua. */
+  private connSeq = 0;
   private output: AnnieOutput | null = null;
   private machine: VoiceMachine = initialMachine;
 
@@ -118,37 +128,65 @@ export class LiveVoiceSession implements VoiceSession {
     this.signal("start");
 
     // --- Đồng bộ, trong user gesture ---
-    const ctx = new AudioContext({ latencyHint: "interactive" });
-    this.ctx = ctx;
-    void ctx.resume().catch(() => {});
-    // Phát qua <audio> để AEC của trình duyệt có tín hiệu tham chiếu (xem output.ts).
-    this.output = createAnnieOutput(ctx, (dest) => this.playback?.setDestination(dest));
-    this.playback = new PlaybackQueue(ctx as unknown as AudioContextLike, {
-      sampleRate: OUTPUT_SAMPLE_RATE,
-      destination: this.output.destination,
-      onPlayingChange: (p) => this.signal(p ? "audioStart" : "audioDrained"),
-      onInterrupted: () => this.em.emit("interrupted", undefined),
-    });
-
-    // --- Song song: mic ‖ token → WebSocket ---
-    const micTask = requestMic().then(async (stream) => {
-      if (gen !== this.generation) {
-        for (const t of stream.getTracks()) t.stop();
-        return;
-      }
-      this.capture = await startCapture(ctx, stream, (pcm) => this.onMic(pcm));
-      if (gen !== this.generation) this.capture.stop();
-    });
-    const connTask = this.ensureToken().then((tok) => this.connect(tok, gen));
-
-    const [mic, conn] = await Promise.allSettled([micTask, connTask]);
-    if (gen !== this.generation) return;
-    const failed = mic.status === "rejected" ? mic : conn.status === "rejected" ? conn : null;
-    if (failed) {
-      this.fail(classify(failed.reason));
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+      this.ctx = ctx;
+      void ctx.resume().catch(() => {});
+      // Phát qua <audio> để AEC của trình duyệt có tín hiệu tham chiếu (xem output.ts).
+      this.output = createAnnieOutput(ctx, (dest) => this.playback?.setDestination(dest));
+      this.playback = new PlaybackQueue(ctx as unknown as AudioContextLike, {
+        sampleRate: OUTPUT_SAMPLE_RATE,
+        destination: this.output.destination,
+        onPlayingChange: (p) => this.signal(p ? "audioStart" : "audioDrained"),
+        onInterrupted: () => this.em.emit("interrupted", undefined),
+      });
+    } catch (err) {
+      this.fail(new VoiceError("unknown", `Không mở được âm thanh: ${(err as Error)?.message ?? err}`));
       return;
     }
+
+    // --- Song song: mic ‖ token; WebSocket mở khi mic đã chắc có (hoặc quyền mic đã cấp sẵn) ---
+    const micTask = this.startMic(ctx, gen);
+    const tokenTask = this.ensureToken();
+    micTask.catch(() => {}); // lỗi được xử lý ở Promise.all bên dưới
+    tokenTask.catch(() => {});
+    const parallel = await micPermissionGranted();
+    if (gen !== this.generation) return;
+    const connTask = (parallel ? tokenTask : Promise.all([tokenTask, micTask]).then(([t]) => t)).then((tok) =>
+      gen === this.generation ? this.connect(tok, gen) : undefined,
+    );
+
+    try {
+      // Lỗi nào tới trước (mic bị từ chối, token, mạng) thì báo ngay, không chờ việc còn lại.
+      await Promise.all([micTask, connTask]);
+    } catch (err) {
+      if (gen === this.generation) this.fail(classify(err));
+      return;
+    }
+    if (gen !== this.generation) return;
     this.signal("connected");
+  }
+
+  /** Xin mic + nối worklet. Track mic luôn được dừng nếu lỗi giữa chừng hoặc phiên đã đổi (stop/fail). */
+  private async startMic(ctx: AudioContext, gen: number): Promise<void> {
+    const stream = await requestMic();
+    if (gen !== this.generation) {
+      stopTracks(stream);
+      return;
+    }
+    let cap: MicCapture;
+    try {
+      cap = await startCapture(ctx, stream, (pcm) => this.onMic(pcm));
+    } catch (err) {
+      stopTracks(stream);
+      throw err;
+    }
+    if (gen !== this.generation) {
+      cap.stop();
+      return;
+    }
+    this.capture = cap;
   }
 
   stop(): void {
@@ -163,8 +201,11 @@ export class LiveVoiceSession implements VoiceSession {
    * Phần audio còn lại của lượt này (server vẫn đang sinh) bị bỏ tới khi lượt kết thúc.
    */
   interrupt(): void {
-    if (this.machine.state !== "speaking") return;
-    this.dropModelTurn = true;
+    const m = this.machine;
+    if (m.state !== "speaking" && m.state !== "thinking") return;
+    // Chỉ bỏ phần còn lại khi server CHƯA xong lượt; xong rồi (chỉ còn audio đệm tại máy) mà vẫn bật cờ
+    // thì lượt kế tiếp (vd. sendText của quiz) sẽ bị bỏ sạch → Annie câm.
+    if (!m.turnDone && !m.genDone) this.dropModelTurn = true;
     this.playback?.clear();
     this.finalizeAnnie();
     this.em.emit("interrupted", undefined);
@@ -174,6 +215,8 @@ export class LiveVoiceSession implements VoiceSession {
   sendText(text: string): void {
     const t = text.trim();
     if (!t) return;
+    // Text mở một lượt mới của bé → không được bỏ câu trả lời của nó.
+    this.dropModelTurn = false;
     if (this.session && this.open) this.session.sendRealtimeInput({ text: t });
     else this.pendingTexts.push(t);
   }
@@ -191,6 +234,8 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   private async connect(tok: LiveToken, gen: number): Promise<void> {
+    const id = ++this.connSeq;
+    const current = () => gen === this.generation && id === this.connSeq;
     const ai = new GoogleGenAI({ apiKey: tok.token, httpOptions: { apiVersion: LIVE_API_VERSION } });
     this.tokenUsed = true;
     let session: Session;
@@ -200,21 +245,25 @@ export class LiveVoiceSession implements VoiceSession {
         config: buildLiveConnectConfig({ resumeHandle: this.resumeHandle }),
         callbacks: {
           onmessage: (m) => {
-            if (gen === this.generation) this.onMessage(m);
+            if (current()) this.onMessage(m);
           },
           onerror: (e) => {
-            if (gen === this.generation && !this.stopped) console.warn("[voice] live error", e);
+            if (current() && !this.stopped) console.warn("[voice] live error", e);
           },
           onclose: (e) => {
-            if (gen === this.generation) this.onClose(e, tok, gen);
+            if (current()) this.onClose(e, gen);
           },
         },
       });
     } catch (err) {
       throw new VoiceError("network", `Không kết nối được Gemini Live: ${(err as Error)?.message ?? err}`);
     }
-    if (gen !== this.generation) {
-      session.close();
+    if (!current()) {
+      try {
+        session.close();
+      } catch {
+        /* ignore */
+      }
       return;
     }
     this.session = session;
@@ -225,22 +274,68 @@ export class LiveVoiceSession implements VoiceSession {
     this.pendingTexts = [];
   }
 
-  private onClose(e: CloseEvent | undefined, tok: LiveToken, gen: number) {
+  private onClose(e: CloseEvent | undefined, gen: number) {
     this.open = false;
     this.session = null;
     if (this.stopped) return;
-    // Kết nối WS chỉ sống ~10 phút → nối lại bằng resumption handle (dùng lại token cũ).
-    if (this.resumeHandle && this.reconnects < MAX_RECONNECTS) {
+    void this.recover(gen, e);
+  }
+
+  /**
+   * Nối lại sau khi WS đóng (hết ~10 phút, goAway, rớt mạng):
+   * 1. Có resumption handle → nối lại bằng token cũ (tối đa MAX_RECONNECTS lần liên tiếp).
+   * 2. Không được (token hết hạn / handle hỏng / chưa có handle) → lấy token MỚI, mở phiên mới
+   *    (mất ngữ cảnh hội thoại nhưng bé nói tiếp được). Một lần, tới khi nhận được tin của server.
+   * 3. Vẫn hỏng → lỗi `network`.
+   * Sau khi nối lại: tín hiệu "resumed" → lượt đang dở coi như xong (không kẹt "speaking").
+   */
+  private async recover(gen: number, e?: CloseEvent) {
+    const tok = this.token;
+    if (this.resumeHandle && tok && this.reconnects < MAX_RECONNECTS) {
       this.reconnects++;
-      this.connect(tok, gen)
-        .then(() => {
-          this.reconnects = 0;
-        })
-        .catch((err) => this.fail(classify(err)));
+      try {
+        await this.connect(tok, gen);
+        if (gen === this.generation) this.signal("resumed");
+        return;
+      } catch (err) {
+        if (gen !== this.generation) return;
+        console.warn("[voice] resume failed, opening a fresh session", err);
+      }
+    }
+    if (gen !== this.generation || this.stopped) return;
+    if (!this.freshTried) {
+      this.freshTried = true;
+      this.resumeHandle = undefined;
+      this.tokenUsed = true; // bắt buộc lấy token mới
+      try {
+        const fresh = await this.ensureToken();
+        if (gen !== this.generation) return;
+        await this.connect(fresh, gen);
+        if (gen === this.generation) this.signal("resumed");
+      } catch (err) {
+        if (gen === this.generation) this.fail(classify(err));
+      }
       return;
     }
     const reason = e?.reason ? ` (${e.reason})` : "";
     this.fail(new VoiceError("network", `Mất kết nối với Annie${reason}.`));
+  }
+
+  /** goAway: đổi kết nối ở ranh giới lượt (đang "listening"), không cắt ngang câu Annie đang nói. */
+  private maybeRotateConnection() {
+    if (!this.goAwayPending || this.stopped || this.machine.state !== "listening" || !this.session || !this.open) return;
+    this.goAwayPending = false;
+    const old = this.session;
+    const gen = this.generation;
+    this.session = null;
+    this.open = false;
+    this.connSeq++; // callback của socket cũ bị bỏ qua từ đây
+    try {
+      old.close();
+    } catch {
+      /* ignore */
+    }
+    void this.recover(gen);
   }
 
   private onMic(pcm: Int16Array) {
@@ -262,14 +357,31 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   private onMessage(m: LiveServerMessage) {
+    // Server đã trả lời trên kết nối này → các lần thử nối lại sau này được tính lại từ đầu.
+    this.reconnects = 0;
+    this.freshTried = false;
     const upd = m.sessionResumptionUpdate;
     if (upd?.resumable && upd.newHandle) this.resumeHandle = upd.newHandle;
+
+    if (m.goAway) {
+      this.goAwayPending = true;
+      this.maybeRotateConnection();
+    }
+
+    const cancelled = m.toolCallCancellation?.ids;
+    if (cancelled?.length && this.visualCallId && cancelled.includes(this.visualCallId)) {
+      this.visualCallId = null;
+      this.em.emit("visualCancelled", undefined);
+    }
 
     if (m.toolCall) {
       handleToolCall(
         m.toolCall,
         {
-          showVisual: (plan) => this.em.emit("showVisual", plan),
+          showVisual: (plan, callId) => {
+            this.visualCallId = callId ?? null;
+            this.em.emit("showVisual", plan);
+          },
           focusStep: (step) => this.em.emit("focusStep", step),
         },
         (functionResponses) =>
@@ -282,10 +394,13 @@ export class LiveVoiceSession implements VoiceSession {
     const sc = m.serverContent;
     if (!sc) return;
 
-    // Đã ngắt lời tại máy: bỏ audio + lời còn lại của lượt đó, tới khi server kết thúc/ngắt lượt
-    // hoặc bé bắt đầu nói (lượt mới).
+    // Đã ngắt lời tại máy: bỏ audio + lời còn lại của lượt đó, tới khi server báo lượt đó hết
+    // (interrupted / generationComplete / turnComplete). WebSocket giữ thứ tự nên audio của lượt MỚI
+    // luôn tới sau tín hiệu đó → không mất câu mở đầu của lượt mới. KHÔNG mở lại theo
+    // inputTranscription: transcript tới trễ (của câu cũ) sẽ làm audio cũ phát lại.
+    // sendText() và nối lại cũng xoá cờ.
     const dropping = this.dropModelTurn;
-    if (dropping && (sc.interrupted || sc.turnComplete || sc.inputTranscription?.text)) this.dropModelTurn = false;
+    if (dropping && (sc.interrupted || sc.turnComplete || sc.generationComplete)) this.dropModelTurn = false;
 
     if (sc.interrupted && !dropping) {
       // Barge-in: dừng phát NGAY, giữ hình hiện tại. (Nếu đã ngắt tại máy thì đã im & đã báo rồi.)
@@ -387,6 +502,10 @@ export class LiveVoiceSession implements VoiceSession {
     this.output?.close();
     this.output = null;
     this.dropModelTurn = false;
+    this.visualCallId = null;
+    this.goAwayPending = false;
+    this.freshTried = false;
+    this.connSeq++;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.preroll = [];
@@ -399,9 +518,50 @@ export class LiveVoiceSession implements VoiceSession {
 
   private signal(s: VoiceSignal) {
     const prev = this.machine.state;
+    if (s === "resumed") this.dropModelTurn = false;
     this.machine = reduceVoice(this.machine, s);
+    const gateWasOpen = this.gate.open;
     this.gate.setAnnieSpeaking(this.machine.state === "speaking");
-    if (this.machine.state !== prev) this.em.emit("state", this.machine.state);
+    if (gateWasOpen && !this.gate.open) this.endAudioStream();
+    if (this.machine.state !== prev) {
+      this.em.emit("state", this.machine.state);
+      if (this.machine.state === "listening") this.maybeRotateConnection();
+    }
+  }
+
+  /**
+   * Cổng mic "tap" vừa đóng (Annie bắt đầu nói): báo server luồng audio tạm dừng để VAD không giữ
+   * "hoạt động" dở của khung cuối. Mở lại cổng thì cứ gửi audio như thường (gửi audio là mở lại luồng).
+   */
+  private endAudioStream() {
+    if (!this.session || !this.open) return;
+    try {
+      this.session.sendRealtimeInput({ audioStreamEnd: true });
+    } catch {
+      /* socket đang đóng — onclose sẽ xử lý */
+    }
+  }
+}
+
+function stopTracks(stream: MediaStream) {
+  for (const t of stream.getTracks()) {
+    try {
+      t.stop();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** true nếu quyền mic đã cấp sẵn (không hiện hộp thoại) → mở WebSocket song song được. Không rõ → false. */
+async function micPermissionGranted(): Promise<boolean> {
+  try {
+    const perms = (globalThis.navigator as Navigator | undefined)?.permissions;
+    if (!perms?.query) return false;
+    const st = await perms.query({ name: "microphone" as PermissionName });
+    return st.state === "granted";
+  } catch {
+    return false;
   }
 }
 
