@@ -24,7 +24,7 @@ ssh debian@10.5.10.16 'cd ~/proannie && cp src/deploy/.env env.keep \
   && rm -rf src && mkdir src && tar -xzf proannie-src.tgz -C src && rm proannie-src.tgz \
   && mv env.keep src/deploy/.env \
   && cd src && docker build -t proannie-web:latest \
-       --build-arg NEXT_PUBLIC_BARGE_IN_MODE=tap \
+       --build-arg NEXT_PUBLIC_VOICE_MODE=tap \
        --build-arg NEXT_PUBLIC_APP_ORIGIN=https://proannie.proptit.com . \
   && cd deploy && docker compose up -d && docker image prune -f'
 ```

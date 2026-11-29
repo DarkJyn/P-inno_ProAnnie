@@ -76,3 +76,21 @@ export function liveModelFromEnv(env: Record<string, string | undefined> = proce
   return env.GEMINI_LIVE_MODEL?.trim() || DEFAULT_LIVE_MODEL;
 }
 
+
+/**
+ * [DEMO rảnh tay] `NEXT_PUBLIC_VOICE_MODE=handsfree`: chạm "Bật Annie" một lần → Annie ngủ, gọi "Annie ơi"
+ * để đánh thức, tự nhận lượt, gọi "Annie ơi" để chen ngang. Mặc định `tap` (bấm mic như cũ).
+ * Spec: docs/superpowers/specs/2026-11-29-handsfree-voice-design.md
+ */
+export type VoiceMode = "tap" | "handsfree";
+export const VOICE_MODE: VoiceMode = process.env.NEXT_PUBLIC_VOICE_MODE === "handsfree" ? "handsfree" : "tap";
+/** Không ai nói bấy lâu (sau khi Annie nói xong) → Annie đi ngủ, đóng phiên Live. */
+export const IDLE_SLEEP_MS = 45_000;
+/** Có câu đố đang chờ bé trả lời → chờ lâu hơn trước khi ngủ. */
+export const IDLE_SLEEP_QUIZ_MS = 90_000;
+/** Bé chỉ gọi "Annie ơi" rồi im → sau bấy lâu Annie chào trước. */
+export const GREET_AFTER_WAKE_MS = 1500;
+/** Bỏ qua wakeword nếu chính Annie vừa nói chữ "Annie" trong khoảng này (tiếng vọng). */
+export const SELF_MENTION_WINDOW_MS = 2000;
+/** Tin nhắn điều khiển khi bé gọi Annie mà chưa hỏi gì (persona biết cách chào). */
+export const WAKE_GREETING_MESSAGE = "[Bé gọi Annie]";

@@ -47,6 +47,8 @@ export interface VoiceSession {
    */
   beginChildTurn(): void;
   endChildTurn(): void;
+  /** [DEMO rảnh tay] Tự mở lượt của bé khi phát hiện tiếng nói (chỉ phiên live). */
+  setAutoTurn?(on: boolean): void;
   /** Dùng cho kết quả quiz (`quizResultMessage`) & ô gõ ở chế độ mock. */
   sendText(text: string): void;
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void): () => void;

@@ -21,6 +21,8 @@ import { createAnnieOutput, type AnnieOutput } from "./output";
 import { PlaybackQueue, type AudioContextLike } from "./playback";
 import { initialMachine, reduceVoice, type VoiceMachine, type VoiceSignal } from "./state";
 import { SilenceDetector } from "./silence";
+import { EnergySpeechGate } from "./speechGate";
+import { voiceDebug } from "./debug";
 import { handleToolCall } from "./toolCalls";
 import type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession } from "./types";
 
@@ -88,6 +90,14 @@ export class LiveVoiceSession implements VoiceSession {
   private connSeq = 0;
   private output: AnnieOutput | null = null;
   private machine: VoiceMachine = initialMachine;
+
+  // [DEMO rảnh tay] Tự mở lượt của bé khi phát hiện tiếng nói (mic mở liên tục, không cần bấm).
+  private autoTurn = false;
+  private readonly gate = new EnergySpeechGate();
+  /** ~300 ms audio gần nhất trước khi mở lượt (để không mất âm đầu). */
+  private ring: Int16Array[] = [];
+  /** Không mở lượt trước mốc này (đuôi tiếng vọng ngay sau khi Annie nói xong). */
+  private guardUntil = 0;
 
   private token: LiveToken | null;
   private tokenUsed = false;
@@ -248,6 +258,7 @@ export class LiveVoiceSession implements VoiceSession {
   /** Bé bấm lần nữa (hoặc quá CHILD_TURN_MAX_MS): gửi lượt, Annie bắt đầu nghĩ. */
   endChildTurn(): void {
     if (!this.childTurn) return;
+    voiceDebug({ kind: "turn", status: "gửi lượt" });
     this.childTurn = false;
     this.clearTurnTimer();
     // Lời của bé mở lượt mới → câu trả lời của nó không được bỏ.
@@ -256,6 +267,16 @@ export class LiveVoiceSession implements VoiceSession {
     else this.turnEndPending = true;
     this.em.emit("childTurn", false);
     this.signal("childSpoke");
+  }
+
+  /**
+   * [DEMO rảnh tay] Bật/tắt tự mở lượt: khi Annie đang nghe (không nói/nghĩ), tiếng nói của bé tự mở lượt;
+   * SilenceDetector hiện có tự gửi lượt khi bé im. Khi Annie đang nói/nghĩ thì KHÔNG mở (chỉ wakeword ngắt được).
+   */
+  setAutoTurn(on: boolean): void {
+    this.autoTurn = on;
+    this.ring = [];
+    this.gate.reset();
   }
 
   // ---------------------------------------------------------------- internals
@@ -402,6 +423,7 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   private onMic(pcm: Int16Array) {
+    if (!this.childTurn && this.autoTurn) this.autoTurnFrame(pcm);
     // Theo lượt: chỉ gửi khi bé đang trong lượt của mình (tiếng ồn / tiếng Annie từ loa bị bỏ).
     if (!this.childTurn) return;
     if (this.session && this.open && !this.turnStartPending) this.sendAudio(pcm);
@@ -411,6 +433,31 @@ export class LiveVoiceSession implements VoiceSession {
     }
     // Bé nói xong rồi im một chút → tự gửi lượt (mic đóng ngay, tiếng ồn sau đó không lọt vào).
     if (this.silence.push(pcm)) this.endChildTurn();
+  }
+
+  /** [DEMO rảnh tay] Ngoài lượt: đệm ~300 ms, bé bắt đầu nói → mở lượt và gửi kèm phần đệm. */
+  private autoTurnFrame(pcm: Int16Array) {
+    const st = this.machine.state;
+    if (st !== "listening" && st !== "connecting") {
+      this.ring = [];
+      this.gate.reset();
+      return;
+    }
+    this.ring.push(pcm);
+    if (this.ring.length > 15) this.ring.shift();
+    if (Date.now() < this.guardUntil) return;
+    if (!this.gate.push(pcm)) return;
+    const pre = this.ring;
+    this.ring = [];
+    voiceDebug({ kind: "turn", status: "mở lượt (phát hiện tiếng nói)" });
+    this.beginChildTurn();
+    // Khung hiện tại nằm trong `pre` và sẽ được onMic gửi tiếp → bỏ nó khỏi phần đệm để không gửi 2 lần.
+    pre.pop();
+    for (const c of pre) {
+      if (this.session && this.open && !this.turnStartPending) this.sendAudio(c);
+      else this.preroll.push(c);
+      this.silence.push(c);
+    }
   }
 
   private sendAudio(pcm: Int16Array) {
@@ -589,6 +636,7 @@ export class LiveVoiceSession implements VoiceSession {
     if (s === "resumed") this.dropModelTurn = false;
     this.machine = reduceVoice(this.machine, s);
     if (this.machine.state !== prev) {
+      if (this.machine.state === "listening" && (prev === "speaking" || prev === "thinking")) this.guardUntil = Date.now() + 400;
       this.em.emit("state", this.machine.state);
       if (this.machine.state === "listening") this.maybeRotateConnection();
     }

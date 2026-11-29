@@ -14,6 +14,9 @@ export { annieBrowserSpeaker, pickAnnieBrowserVoice, tapToHearMessage } from "./
 export { ANNIE_SYSTEM_INSTRUCTION } from "./persona";
 export { MockLiveSession } from "./mockSession";
 export { MOCK_SAMPLE_QUESTIONS } from "./mockScript";
+export { HandsFreeController, createChime, type HandsFreeState } from "./handsFree";
+export { createWakeListener, wakewordSupported } from "./wakeword";
+export { VOICE_MODE } from "./config";
 
 export interface CreateVoiceSessionOptions {
   forceMock?: boolean;
