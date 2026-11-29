@@ -28,20 +28,25 @@ describe("v2 picture-book art", () => {
     expect(resolvePicture("nòng-nọc")).toBe("svg:tadpole");
   });
 
-  it("drawn keys render inline SVG (data-art=v2); long-tail keys stay emoji", () => {
+  it("drawn keys render inline SVG (data-art=v2); only raw emoji written by the LLM stays emoji", () => {
     const { container } = render(
       <>
         <PictureGlyph name="frog" size={48} />
-        <PictureGlyph name="earth" size={48} />
+        <PictureGlyph name="🦄" size={48} />
         <PictureGlyph name="water" size={48} />
       </>,
     );
-    const [frog, earth, water] = Array.from(container.querySelectorAll(".ek-glyph"));
+    const [frog, unicorn, water] = Array.from(container.querySelectorAll(".ek-glyph"));
     expect(frog.getAttribute("data-art")).toBe("v2");
     expect(frog.querySelector("svg")).not.toBeNull();
-    expect(earth.getAttribute("data-art")).toBeNull();
-    expect(earth.textContent).toBe("🌏");
+    expect(unicorn.getAttribute("data-art")).toBeNull();
+    expect(unicorn.textContent).toBe("🦄");
     expect(water.getAttribute("data-art")).toBe("v2"); // alias → water-drop
+  });
+
+  it("v3: every picture key is a hand-drawn SVG (no OS emoji left in the library)", () => {
+    const emoji = PICTURE_KEYS.filter((k) => !String(resolvePicture(k)).startsWith("svg:"));
+    expect(emoji).toEqual([]);
   });
 
   it("each drawing renders with unique clip-path ids (no collisions when repeated)", () => {

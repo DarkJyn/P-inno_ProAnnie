@@ -17,7 +17,13 @@ import { Timeline } from "./Timeline";
 import { ClockFace } from "./ClockFace";
 import { ShapeSet } from "./ShapeSet";
 import { Quiz } from "./Quiz";
+import { SyllableBuilder } from "./SyllableBuilder";
+import { SortGroups } from "./SortGroups";
+import { MeasureBars } from "./MeasureBars";
+import { PictureGraph } from "./PictureGraph";
+import { FoodChain } from "./FoodChain";
 import { BACKDROPS, EdukitV2Styles, SceneBackdrop, pickBackdrop } from "./v2";
+import { EdukitV3Styles } from "./v3";
 
 /** Mọi component con được phép đặt trong Scene. */
 export const SCENE_CHILDREN = [
@@ -33,6 +39,11 @@ export const SCENE_CHILDREN = [
   Timeline,
   ClockFace,
   ShapeSet,
+  SyllableBuilder,
+  SortGroups,
+  MeasureBars,
+  PictureGraph,
+  FoodChain,
   Quiz,
   Picture,
 ] as const;
@@ -50,6 +61,11 @@ const childRef = z.union([
   Timeline.ref,
   ClockFace.ref,
   ShapeSet.ref,
+  SyllableBuilder.ref,
+  SortGroups.ref,
+  MeasureBars.ref,
+  PictureGraph.ref,
+  FoodChain.ref,
   Quiz.ref,
   Picture.ref,
 ]);
@@ -75,6 +91,7 @@ export const Scene = defineComponent({
       <MotionConfig reducedMotion="user">
         <EdukitStyles />
         <EdukitV2Styles />
+        <EdukitV3Styles />
         <div className="ek-scene" data-ek="scene" data-backdrop={theme}>
           <SceneBackdrop theme={theme} />
           {title || props.icon ? (

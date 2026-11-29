@@ -209,6 +209,87 @@ const ENTRIES: Entry[] = [
         ["Bên này có 5 quả táo.", "Bên kia có 3 quả táo.", "5 nhiều hơn 3. Vậy 5 lớn hơn 3!"],
       ),
   },
+  {
+    keys: [["ghep van"], ["danh van"], ["dau huyen"], ["ghep", "thanh tieng"]],
+    build: () =>
+      simple(
+        {
+          topic: "Ghép b với a thành tiếng gì?",
+          ageBand: "lop1",
+          kind: "phonics",
+          keyIdea: "Ghép b với a được ba, thêm dấu huyền thành bà.",
+          steps: ["Âm b", "Vần a", "Thêm dấu huyền", "Đọc: bà"],
+          data: { parts: ["b", "a"], tone: "huyền", word: "bà" },
+          quiz: { question: "Ba thêm dấu huyền thành tiếng gì?", kind: "choose", answer: "bà" },
+        },
+        "Mình cùng ghép vần nhé!",
+        ["Đây là âm bờ.", "Đây là vần a.", "Bờ a ba. Thêm dấu huyền nữa nè.", "Bờ a ba huyền bà! Bà của bé đó!"],
+      ),
+  },
+  {
+    keys: [["phan loai"], ["song o dau"], ["song duoi nuoc"], ["xep", "nhom"]],
+    build: () =>
+      simple(
+        {
+          topic: "Con vật sống ở đâu?",
+          ageBand: AGE,
+          kind: "sorting",
+          keyIdea: "Có con sống dưới nước, có con sống trên cạn.",
+          steps: ["Sống dưới nước", "Sống trên cạn"],
+          quiz: { question: "Con cá sống ở đâu?", kind: "choose", answer: "Dưới nước" },
+        },
+        "Mình cùng xếp con vật vào nhóm nhé!",
+        ["Cá, cá voi, nòng nọc sống dưới nước.", "Bò, thỏ, gà sống trên cạn."],
+      ),
+  },
+  {
+    keys: [["dai nhat"], ["ngan nhat"], ["cao nhat"], ["thap nhat"], ["do", "dai"]],
+    build: () =>
+      simple(
+        {
+          topic: "Vật nào dài nhất?",
+          ageBand: "lop1",
+          kind: "measure",
+          keyIdea: "Đếm số ô: vật nào nhiều ô nhất thì dài nhất.",
+          steps: ["Bút chì dài 6 ô", "Bút sáp dài 4 ô", "Bàn chải dài 8 ô"],
+          quiz: { question: "Vật nào dài nhất?", kind: "choose", answer: "Bàn chải" },
+        },
+        "Mình cùng đo bằng ô nhé!",
+        ["Bút chì dài 6 ô.", "Bút sáp ngắn hơn, chỉ 4 ô.", "Bàn chải dài 8 ô, dài nhất luôn!"],
+      ),
+  },
+  {
+    keys: [["bieu do"], ["nhieu nhat"], ["it nhat"]],
+    build: () =>
+      simple(
+        {
+          topic: "Quả nào nhiều nhất?",
+          ageBand: "lop1",
+          kind: "pictograph",
+          keyIdea: "Cột nào cao nhất thì nhiều nhất.",
+          steps: ["Đếm táo: 5", "Đếm cam: 3", "Đếm chuối: 4"],
+          quiz: { question: "Quả nào nhiều nhất?", kind: "choose", answer: "Táo" },
+        },
+        "Mình cùng đếm từng cột nhé!",
+        ["Cột táo có 5 quả.", "Cột cam có 3 quả.", "Cột chuối có 4 quả."],
+      ),
+  },
+  {
+    keys: [["chuoi thuc an"], ["con", "an gi"], ["an ai"], ["con gi an"]],
+    build: () =>
+      simple(
+        {
+          topic: "Con thỏ ăn gì?",
+          ageBand: AGE,
+          kind: "food_chain",
+          keyIdea: "Thỏ ăn cỏ, cáo lại ăn thỏ.",
+          steps: ["Cỏ mọc lên", "Thỏ ăn cỏ", "Cáo ăn thỏ"],
+          quiz: { question: "Thỏ ăn gì?", kind: "choose", answer: "Cỏ" },
+        },
+        "Mình cùng xem ai ăn ai nhé!",
+        ["Cỏ mọc xanh nhờ nắng và nước.", "Bạn thỏ ăn cỏ.", "Bạn cáo lại ăn thỏ. Đó là chuỗi thức ăn!"],
+      ),
+  },
 ];
 
 const NUM_WORDS: Record<string, number> = {
@@ -274,6 +355,11 @@ export const MOCK_SAMPLE_QUESTIONS = [
   "Chia đều 6 cái kẹo cho 2 bạn",
   "Một nửa là gì?",
   "Số nào lớn hơn, 5 hay 3?",
+  "Ghép b với a thành tiếng gì?",
+  "Con vật sống ở đâu?",
+  "Vật nào dài nhất?",
+  "Quả nào nhiều nhất?",
+  "Con thỏ ăn gì?",
 ] as const;
 
 const QUIZ_RE = /^\[Bé chọn: (.+) — (đúng|sai)\]$/;

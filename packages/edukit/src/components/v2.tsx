@@ -66,10 +66,10 @@ type Theme = Exclude<Backdrop, "auto">;
 const THEME_KEYS: Record<Exclude<Theme, "none">, string[]> = {
   sky: ["sun", "cloud", "rain", "steam", "rainbow", "snow", "water-drop", "wind", "thunder", "lightning", "hot-day", "cold-day", "umbrella", "bird", "plane", "balloon"],
   water: ["sea", "fish", "frog", "tadpole", "duck", "whale", "turtle", "boat", "ship", "glass-water", "ice"],
-  garden: ["seed", "sprout", "plant", "tree", "leaf", "flower", "root", "sunflower", "rice", "butterfly", "caterpillar", "cocoon", "chrysalis", "bee", "ant", "snail", "apple", "orange", "mango", "egg", "chicken", "chick", "cow", "buffalo", "pig", "rabbit", "wood", "stone", "mushroom", "palm-tree", "cactus", "carrot", "corn"],
+  garden: ["seed", "sprout", "plant", "tree", "leaf", "flower", "root", "sunflower", "rice", "butterfly", "caterpillar", "cocoon", "chrysalis", "bee", "ant", "snail", "apple", "orange", "mango", "egg", "chicken", "chick", "cow", "buffalo", "pig", "rabbit", "wood", "stone", "mushroom", "palm-tree", "cactus", "carrot", "corn", "grass", "worm", "mouse", "snake", "eagle", "fox"],
   space: ["moon", "star", "night", "earth", "rocket", "sunrise", "sparkle"],
   home: ["house", "bed", "toothbrush", "tooth", "soap", "family", "baby", "grandma", "grandpa", "adult", "boy", "girl", "heart", "lungs", "brain", "eye", "ear", "nose", "mouth", "hand", "foot", "sleep", "sneeze", "sick", "cake", "milk", "rice-bowl", "bread", "cat", "dog", "clock", "calendar", "lantern"],
-  classroom: ["book", "pencil", "crayon", "school", "backpack", "block", "coin", "ball", "circle", "square", "triangle", "rectangle", "plus", "minus", "candy", "cookie", "gift", "lightbulb", "magnet"],
+  classroom: ["book", "pencil", "crayon", "school", "backpack", "block", "coin", "ball", "circle", "square", "triangle", "rectangle", "plus", "minus", "candy", "cookie", "gift", "lightbulb", "magnet", "ruler"],
 };
 const KEY_THEME = new Map<string, Exclude<Theme, "none">>();
 for (const [t, ks] of Object.entries(THEME_KEYS)) for (const k of ks) if (!KEY_THEME.has(k)) KEY_THEME.set(k, t as Exclude<Theme, "none">);

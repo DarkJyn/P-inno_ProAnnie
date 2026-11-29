@@ -40,6 +40,11 @@ const KIND_HELP: Record<(typeof VISUAL_KINDS)[number], string> = {
   timeline: "dòng thời gian / sự lớn lên",
   clock: "xem đồng hồ",
   shapes: "hình học cơ bản",
+  phonics: "ghép vần Tiếng Việt lớp 1 (âm đầu + vần + dấu thanh = tiếng); data {parts:[\"b\",\"a\"],tone:\"huyền\",word:\"bà\"}; steps = từng mảnh, rồi dấu, rồi cả tiếng",
+  sorting: "phân loại vào 2-3 nhóm (sống dưới nước / trên cạn, quả / rau, vật sống / không sống); data {groups:[{label,items}]}",
+  measure: "đo và so dài – ngắn, cao – thấp, xếp theo thứ tự bằng ô đơn vị; data {items:[{label,length}],mode:\"length\"|\"height\"}",
+  pictograph: "biểu đồ tranh: đếm, so sánh nhiều nhất – ít nhất; data {rows:[{label,count}]}",
+  food_chain: "chuỗi thức ăn: ai ăn ai (cỏ → thỏ → cáo), mỗi mắt xích là một bước",
 };
 
 const EXAMPLE_PLAN = {

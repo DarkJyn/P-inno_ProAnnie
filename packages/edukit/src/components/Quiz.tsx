@@ -161,7 +161,7 @@ export const Quiz = defineComponent({
 
     const last = picked[picked.length - 1];
     return (
-      <Panel kind="quiz" style={{ border: `4px solid ${C.accent}` }}>
+      <Panel kind="quiz" style={{ background: `color-mix(in srgb, ${C.secondary} 24%, ${C.surface})` }}>
         <motion.div {...enter} className="ek-row" style={{ gap: 12 }}>
           <span className="ek-scene-icon" style={{ width: 64, height: 64 }}>
             <PictureGlyph name={props.picture ? str(props.picture) : "unknown"} size={48} />

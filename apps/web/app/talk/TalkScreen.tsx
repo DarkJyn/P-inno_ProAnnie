@@ -21,8 +21,8 @@ const SUGGESTIONS: { q: string; pic: string }[] = [
   { q: MOCK_SAMPLE_QUESTIONS[1], pic: "apple" },
   { q: MOCK_SAMPLE_QUESTIONS[3], pic: "frog" },
   { q: MOCK_SAMPLE_QUESTIONS[4], pic: "sprout" },
-  { q: MOCK_SAMPLE_QUESTIONS[5], pic: "clock" },
-  { q: MOCK_SAMPLE_QUESTIONS[7], pic: "triangle" },
+  { q: MOCK_SAMPLE_QUESTIONS[11], pic: "book" },
+  { q: MOCK_SAMPLE_QUESTIONS[15], pic: "rabbit" },
 ];
 
 const STATUS: Record<AnnieState | "connecting" | "error", string> = {

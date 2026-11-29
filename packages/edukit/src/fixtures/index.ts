@@ -53,4 +53,24 @@ quiz = Quiz("Kim dài chỉ số mấy?", ["6", "7", "12"], "12", "count", "cloc
   shapes: `root = Scene("Hình tròn, vuông, tam giác", [shapes, quiz], "star")
 shapes = ShapeSet([{shape: "circle", label: "Hình tròn", color: 1}, {shape: "square", label: "Hình vuông", color: 2}, {shape: "triangle", label: "Hình tam giác", color: 3}, {shape: "rectangle", label: "Hình chữ nhật", color: 4, picture: "book"}])
 quiz = Quiz("Hình nào có 3 cạnh?", [{label: "Hình tròn", picture: "circle"}, {label: "Hình vuông", picture: "square"}, {label: "Hình tam giác", picture: "triangle"}], "Hình tam giác", "choose")`,
+
+  phonics: `root = Scene("Ghép vần b, a thành bà", [syl, quiz], "grandma")
+syl = SyllableBuilder(["b", "a"], "bà", "grandma", "huyền")
+quiz = Quiz("Ba thêm dấu huyền thành tiếng gì?", ["bà", "bá", "bả"], "bà", "choose", "grandma")`,
+
+  sorting: `root = Scene("Con vật sống ở đâu?", [sort, quiz], "fish")
+sort = SortGroups([{label: "Sống dưới nước", picture: "sea", items: ["fish", "whale", "tadpole"]}, {label: "Sống trên cạn", picture: "tree", items: ["cow", "rabbit", "chicken"]}])
+quiz = Quiz("Con cá sống ở đâu?", [{label: "Dưới nước", picture: "sea"}, {label: "Trên cạn", picture: "tree"}], "Dưới nước", "choose", "fish")`,
+
+  measure: `root = Scene("Vật nào dài nhất?", [m, quiz], "ruler")
+m = MeasureBars([{label: "Bút chì", picture: "pencil", length: 6}, {label: "Bút sáp", picture: "crayon", length: 4}, {label: "Bàn chải", picture: "toothbrush", length: 8}], "length", "ô")
+quiz = Quiz("Vật nào dài nhất?", [{label: "Bút chì", picture: "pencil"}, {label: "Bút sáp", picture: "crayon"}, {label: "Bàn chải", picture: "toothbrush"}], "Bàn chải", "choose")`,
+
+  pictograph: `root = Scene("Vườn nhà có mấy quả?", [graph, quiz], "apple")
+graph = PictureGraph([{label: "Táo", picture: "apple", count: 5}, {label: "Cam", picture: "orange", count: 3}, {label: "Chuối", picture: "banana", count: 4}])
+quiz = Quiz("Quả nào nhiều nhất?", [{label: "Táo", picture: "apple"}, {label: "Cam", picture: "orange"}, {label: "Chuối", picture: "banana"}], "Táo", "choose")`,
+
+  food_chain: `root = Scene("Ai ăn ai?", [chain, quiz], "grass")
+chain = FoodChain([{label: "Cỏ", picture: "grass"}, {label: "Thỏ", picture: "rabbit"}, {label: "Cáo", picture: "fox"}])
+quiz = Quiz("Thỏ ăn gì?", [{label: "Cỏ", picture: "grass"}, {label: "Cáo", picture: "fox"}, {label: "Đá", picture: "stone"}], "Cỏ", "choose", "rabbit")`,
 };

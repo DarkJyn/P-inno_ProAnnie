@@ -45,6 +45,11 @@ describe("MockLiveSession", () => {
       "Một nửa là gì?": "fraction",
       "Chia đều 6 cái kẹo cho 2 bạn": "equal_groups",
       "Số nào lớn hơn, 5 hay 3?": "compare",
+      "Ghép b với a thành tiếng gì?": "phonics",
+      "Con vật sống ở đâu?": "sorting",
+      "Vật nào dài nhất?": "measure",
+      "Quả nào nhiều nhất?": "pictograph",
+      "Con thỏ ăn gì?": "food_chain",
     };
     for (const [q, kind] of Object.entries(kinds)) expect(matchMockAnswer(q).plan?.kind, q).toBe(kind);
     for (const q of MOCK_SAMPLE_QUESTIONS) {

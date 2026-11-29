@@ -303,3 +303,42 @@ Nguồn quyết định: skill `ui-ux-pro-max` (style `claymorphism` — *Best f
 - Tối đa 1–2 phần tử chuyển động liên tục mỗi màn: vòng thở của bước active + cung/mũi tên dẫn vào nó. Mọi animation mới (`ek-pulse`, `ek-flow`, `ek-nudge`, pháo giấy) tắt dưới `prefers-reduced-motion`.
 
 Ảnh chụp v2: `docs/design/screenshots/v2/` (`1180-<kind>-s<bước>.png`, `390-…`, `tablet-talk-*`, `phone-talk-*`, `picture-sheet-a/b.png`). Ảnh cũ (trước) giữ ở `docs/design/screenshots/*.png`. Gallery hỗ trợ `/gallery?kind=cycle&step=2` để QA và có mục "Thư viện tranh" liệt kê mọi khoá.
+
+## 11. v3 — "sách tranh đậm màu" (2026-11-29)
+
+Lý do: bản v2 bị chê "nhạt, quá AI": thẻ trắng mờ trên nền kem, màu tô 13%, bước không focus bị làm mờ, và ~100/150 tranh vẫn là emoji hệ điều hành (3D Fluent trên Windows, Apple trên iPad) đặt cạnh tranh vẽ tay. Skill `ui-ux-pro-max` vẫn chọn claymorphism và cảnh báo *"muted colors + low energy"*; v3 làm đúng cảnh báo đó.
+
+### 11.1 Ngôn ngữ nét chung
+Khung, thẻ, nút và tranh dùng **cùng một nét**: viền mực navy 3px (`--ek-line`) + **bóng cứng** lệch xuống màu mực (`--ek-shadow-hard-sm/-hard/-hard-lg` = 3/5/8px), không dùng bóng mờ. Nhấn: nút lún xuống đúng bằng độ cao bóng. Hover: nhô lên 2px.
+
+### 11.2 Màu
+- Nền app: "bầu trời" `#A9DCFF` + chấm bi trắng 45% (`--pa-app-bg`). Sân khấu là trang giấy trắng nổi trên nền đó.
+- Khay mic: dải vàng `secondary`. Mic: tròn xanh `primary`, viền mực 4px, bóng cứng 7px.
+- Thẻ bước: nền `cat-n` pha **38%** với trắng (active 62%, dim 16%; không còn desaturate mạnh). Chữ luôn `ink` (≥ 4.5:1).
+- Tiêu đề Scene: nằm trên "băng rôn" trắng viền mực; huy hiệu icon vàng nghiêng −6°.
+- Phông nền Scene đậm hơn (`--ek-backdrop-*`).
+
+### 11.3 Bộ tranh
+Mọi khoá trong `PICTURE_CATEGORIES` đều là SVG vẽ tay (test `v3: every picture key is a hand-drawn SVG`). Emoji chỉ còn khi LLM tự viết thẳng một emoji lạ. Mã nguồn:
+- `pictures/kit.tsx`: bộ công cụ vẽ chung (`Clay`, `Stroke`, `Hi`, `Face`, `BigEye`, palette `ill()`); thêm màu `skin`, `hair`, `blue`, `gray`, `dark` (+ `-shade`).
+- `art.tsx` (v2) + `art-creatures`, `art-kitchen`, `art-world`, `art-travel`, `art-people` (v3). Khoá có trong bất kỳ file nào sẽ thắng emoji trong `PICTURE_CATEGORIES`.
+- Soát bằng mắt: `cd packages/edukit && SHEET_OUT=sheet.png SHEET_KEYS=cat,dog npx vitest run --config scripts/sheet.config.ts` (bỏ `SHEET_KEYS` = toàn bộ; ô "EMOJI" = chưa vẽ).
+
+### 11.4 Mã nguồn
+- EduKit: `components/v3.tsx` (`EDUKIT_V3_CSS`, tiêm sau v1/v2).
+- App: `apps/web/app/app-v3.css` (nạp sau `app.css`).
+- Gallery: 3 tab Dạng hình / Bộ tranh (theo nhóm, tên tiếng Việt) / Annie; mỗi dạng hình có một dòng "dùng khi nào"; QA `?tab=pictures`.
+
+### 11.5 Năm dạng hình mới (17 kind)
+| kind | Component | Dùng khi | Bước (`focus_step`) |
+|---|---|---|---|
+| `phonics` | `SyllableBuilder(parts, word, picture?, tone?, showWord?, title?)` | ghép vần lớp 1: `b + a +` dấu huyền `= bà` | mỗi mảnh → dấu thanh (nếu có) → cả tiếng |
+| `sorting` | `SortGroups(groups[{label, picture?, items[]}], title?)` | phân loại vào 2–3 rổ | mỗi rổ |
+| `measure` | `MeasureBars(items[{label, picture?, length}], mode?, unit?, showNumbers?, title?)` | dài – ngắn, cao – thấp, đo bằng ô + thước | mỗi vật |
+| `pictograph` | `PictureGraph(rows[{label, picture, count}], showCounts?, title?)` | biểu đồ tranh, nhiều nhất – ít nhất | mỗi cột |
+| `food_chain` | `FoodChain(links[{label, picture}], title?)` | ai ăn ai (cỏ → thỏ → cáo) | mỗi mắt xích |
+
+- Dấu thanh vẽ bằng SVG (không phụ thuộc font): ô chấm mờ tượng trưng chữ cái, dấu đặt đúng chỗ (nặng ở dưới).
+- Bước active dùng chung "đèn sân khấu": vòng vàng + viền mực + nhô lên 4px; bước dim nhạt màu nền nhưng chữ vẫn `ink`.
+- Tranh mới cho các dạng này: `grass`, `worm`, `mouse`, `snake`, `eagle`, `fox`, `ruler` (`pictures/art-extra.tsx`).
+- Đã cập nhật: `VISUAL_KINDS` + tool `show_visual`, prompt Illustrator, fixture, persona Live, prompt Studio, kịch bản mock (5 câu mẫu), Gallery (nhóm mới "Tiếng Việt").

@@ -122,6 +122,12 @@
   --ek-shadow-sm: 0 2px 0 rgb(31 42 68 / 0.1), 0 2px 6px rgb(31 42 68 / 0.08);
   --ek-shadow-md: 0 4px 0 rgb(31 42 68 / 0.1), 0 10px 24px rgb(31 42 68 / 0.12);
   --ek-shadow-pop: 0 6px 0 rgb(31 42 68 / 0.18), 0 16px 32px rgb(31 42 68 / 0.18);
+  /* v3 "sách tranh đậm màu": viền mực + bóng cứng dùng chung cho khung, nút và tranh */
+  --ek-line-width: 3px;
+  --ek-line: var(--ek-line-width) solid var(--ek-color-ink);
+  --ek-shadow-hard-sm: 0 3px 0 var(--ek-color-ink);
+  --ek-shadow-hard: 0 5px 0 var(--ek-color-ink);
+  --ek-shadow-hard-lg: 0 8px 0 var(--ek-color-ink);
   --ek-focus-ring: 0 0 0 4px var(--ek-color-surface), 0 0 0 8px var(--ek-color-focus);
 
   /* ---------- Motion ---------- */
@@ -183,12 +189,22 @@
   --ek-ill-fur: #ffcf99;
   --ek-ill-fur-shade: #e9a565;
   --ek-ill-night: #3b4a7a;
+  --ek-ill-skin: #ffd9bf;
+  --ek-ill-skin-shade: #f2b48c;
+  --ek-ill-hair: #4a3228;
+  --ek-ill-hair-shade: #2e1e18;
+  --ek-ill-blue: #5c8dff;
+  --ek-ill-blue-shade: #2f5bea;
+  --ek-ill-gray: #e3e7ef;
+  --ek-ill-gray-shade: #aeb6c6;
+  --ek-ill-dark: #4a5578;
+  --ek-ill-dark-shade: #2b3450;
   /* backdrop tints (Scene) */
-  --ek-backdrop-sky: #e3f3ff;
-  --ek-backdrop-ground: #e6f7df;
-  --ek-backdrop-water: #dff5f9;
-  --ek-backdrop-space: #ebe7ff;
-  --ek-backdrop-warm: #fff0d9;
+  --ek-backdrop-sky: #cfeaff;
+  --ek-backdrop-ground: #d6f2c8;
+  --ek-backdrop-water: #c9eef5;
+  --ek-backdrop-space: #ddd5ff;
+  --ek-backdrop-warm: #ffe4b8;
 }
 
 .ek-root {

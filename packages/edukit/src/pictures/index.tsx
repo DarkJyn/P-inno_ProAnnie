@@ -1,52 +1,63 @@
 import type { CSSProperties, ReactElement } from "react";
 import { ART } from "./art";
+import { ART_CREATURES } from "./art-creatures";
+import { ART_EXTRA } from "./art-extra";
+import { ART_KITCHEN } from "./art-kitchen";
+import { ART_PEOPLE } from "./art-people";
+import { ART_TRAVEL } from "./art-travel";
+import { ART_WORLD } from "./art-world";
+
+/** Mọi tranh SVG vẽ tay (v2 + v3). Khoá có tranh ở đây luôn thắng emoji. */
+const ALL_ART: Record<string, () => ReactElement> = { ...ART, ...ART_CREATURES, ...ART_KITCHEN, ...ART_WORLD, ...ART_TRAVEL, ...ART_PEOPLE, ...ART_EXTRA };
 
 /**
  * Thư viện hình nội bộ của EduKit (không tải ảnh mạng).
- * Mỗi khoá ổn định → tranh SVG vẽ tay v2 (pictures/art.tsx, cho các khoá hay dùng) hoặc emoji (đuôi dài, phông emoji hệ thống).
+ * Mỗi khoá ổn định → tranh SVG vẽ tay (art.tsx v2 + art-*.tsx v3). Không còn khoá nào dùng emoji hệ thống;
+ * emoji chỉ hiện khi LLM tự viết thẳng một emoji lạ.
  * Khoá viết thường, nối bằng "-". Khoá lạ → hình dấu hỏi dễ thương.
  */
 export const PICTURE_CATEGORIES = {
   animals: {
-    cat: "svg:cat", dog: "svg:dog", chicken: "🐔", chick: "svg:chick", egg: "svg:egg", duck: "svg:duck", bird: "svg:bird",
+    cat: "svg:cat", dog: "svg:dog", chicken: "svg:chicken", chick: "svg:chick", egg: "svg:egg", duck: "svg:duck", bird: "svg:bird",
     fish: "svg:fish", frog: "svg:frog", tadpole: "svg:tadpole", butterfly: "svg:butterfly", caterpillar: "svg:caterpillar",
-    cocoon: "svg:cocoon", chrysalis: "svg:chrysalis", bee: "🐝", ant: "🐜", snail: "🐌", cow: "🐮", buffalo: "🐃",
-    pig: "🐷", horse: "🐴", rabbit: "🐰", monkey: "🐵", elephant: "🐘", tiger: "🐯",
-    turtle: "🐢", whale: "🐳",
+    cocoon: "svg:cocoon", chrysalis: "svg:chrysalis", bee: "svg:bee", ant: "svg:ant", snail: "svg:snail", cow: "svg:cow", buffalo: "svg:buffalo",
+    pig: "svg:pig", horse: "svg:horse", rabbit: "svg:rabbit", monkey: "svg:monkey", elephant: "svg:elephant", tiger: "svg:tiger",
+    turtle: "svg:turtle", whale: "svg:whale",
+    worm: "svg:worm", mouse: "svg:mouse", snake: "svg:snake", eagle: "svg:eagle", fox: "svg:fox",
   },
   plants: {
     seed: "svg:seed", sprout: "svg:sprout", plant: "svg:plant", tree: "svg:tree", leaf: "svg:leaf", flower: "svg:flower",
-    sunflower: "🌻", rice: "🌾", cactus: "🌵", mushroom: "🍄", root: "svg:root",
-    "palm-tree": "🌴",
+    sunflower: "svg:sunflower", rice: "svg:rice", cactus: "svg:cactus", mushroom: "svg:mushroom", root: "svg:root",
+    "palm-tree": "svg:palm-tree", grass: "svg:grass",
   },
   food: {
-    apple: "svg:apple", banana: "🍌", orange: "svg:orange", mango: "🥭", watermelon: "🍉", grapes: "🍇",
-    strawberry: "🍓", carrot: "🥕", corn: "🌽", "rice-bowl": "🍚", bread: "🍞", milk: "🥛",
-    candy: "svg:candy", cookie: "🍪", cake: "svg:cake", pizza: "svg:pizza",
+    apple: "svg:apple", banana: "svg:banana", orange: "svg:orange", mango: "svg:mango", watermelon: "svg:watermelon", grapes: "svg:grapes",
+    strawberry: "svg:strawberry", carrot: "svg:carrot", corn: "svg:corn", "rice-bowl": "svg:rice-bowl", bread: "svg:bread", milk: "svg:milk",
+    candy: "svg:candy", cookie: "svg:cookie", cake: "svg:cake", pizza: "svg:pizza",
   },
   things: {
-    ball: "⚽", balloon: "svg:balloon", star: "svg:star", pencil: "✏️", book: "svg:book", crayon: "🖍️",
-    block: "🧱", coin: "🪙", gift: "🎁", cup: "🥤", "glass-water": "svg:glass-water",
-    umbrella: "☂️", clock: "svg:clock", calendar: "📅", lightbulb: "💡", magnet: "🧲",
-    thermometer: "🌡️", stone: "svg:stone", wood: "svg:wood", house: "svg:house", school: "🏫", lantern: "🏮",
-    toothbrush: "🪥", soap: "🧼", bed: "🛏️", backpack: "🎒",
+    ball: "svg:ball", balloon: "svg:balloon", star: "svg:star", pencil: "svg:pencil", book: "svg:book", crayon: "svg:crayon",
+    block: "svg:block", coin: "svg:coin", gift: "svg:gift", cup: "svg:cup", "glass-water": "svg:glass-water",
+    umbrella: "svg:umbrella", clock: "svg:clock", calendar: "svg:calendar", lightbulb: "svg:lightbulb", magnet: "svg:magnet",
+    thermometer: "svg:thermometer", stone: "svg:stone", wood: "svg:wood", house: "svg:house", school: "svg:school", lantern: "svg:lantern",
+    toothbrush: "svg:toothbrush", soap: "svg:soap", bed: "svg:bed", backpack: "svg:backpack", ruler: "svg:ruler",
   },
   weather: {
     sun: "svg:sun", cloud: "svg:cloud", rain: "svg:rain", "water-drop": "svg:water-drop", rainbow: "svg:rainbow", snow: "svg:snow",
-    thunder: "⛈️", lightning: "⚡", wind: "🌬️", moon: "svg:moon", earth: "🌏", sea: "svg:sea",
-    steam: "svg:steam", fire: "🔥", ice: "🧊", mountain: "⛰️", sunrise: "🌅", night: "🌃",
-    "hot-day": "🥵", "cold-day": "🥶",
+    thunder: "svg:thunder", lightning: "svg:lightning", wind: "svg:wind", moon: "svg:moon", earth: "svg:earth", sea: "svg:sea",
+    steam: "svg:steam", fire: "svg:fire", ice: "svg:ice", mountain: "svg:mountain", sunrise: "svg:sunrise", night: "svg:night",
+    "hot-day": "svg:hot-day", "cold-day": "svg:cold-day",
   },
   body: {
-    eye: "👁️", ear: "👂", nose: "👃", mouth: "👄", tooth: "svg:tooth", tongue: "👅", hand: "✋",
-    foot: "🦶", leg: "🦵", arm: "💪", brain: "🧠", heart: "svg:heart", lungs: "svg:lungs", bone: "🦴",
-    sleep: "😴", sneeze: "🤧", sick: "🤒", happy: "😊", sad: "😢", angry: "😠",
-    baby: "👶", boy: "👦", girl: "👧", adult: "🧑", grandma: "👵", grandpa: "👴",
-    family: "👨‍👩‍👧",
+    eye: "svg:eye", ear: "svg:ear", nose: "svg:nose", mouth: "svg:mouth", tooth: "svg:tooth", tongue: "svg:tongue", hand: "svg:hand",
+    foot: "svg:foot", leg: "svg:leg", arm: "svg:arm", brain: "svg:brain", heart: "svg:heart", lungs: "svg:lungs", bone: "svg:bone",
+    sleep: "svg:sleep", sneeze: "svg:sneeze", sick: "svg:sick", happy: "svg:happy", sad: "svg:sad", angry: "svg:angry",
+    baby: "svg:baby", boy: "svg:boy", girl: "svg:girl", adult: "svg:adult", grandma: "svg:grandma", grandpa: "svg:grandpa",
+    family: "svg:family",
   },
   vehicles: {
-    car: "🚗", bus: "🚌", bike: "🚲", motorbike: "🛵", train: "🚆", plane: "✈️",
-    boat: "⛵", ship: "🚢", "traffic-light": "🚦", rocket: "🚀",
+    car: "svg:car", bus: "svg:bus", bike: "svg:bike", motorbike: "svg:motorbike", train: "svg:train", plane: "svg:plane",
+    boat: "svg:boat", ship: "svg:ship", "traffic-light": "svg:traffic-light", rocket: "svg:rocket",
   },
   shapes: {
     circle: "svg:circle", square: "svg:square", triangle: "svg:triangle", rectangle: "svg:rectangle",
@@ -60,6 +71,7 @@ export const PICTURE_CATEGORIES = {
 export type PictureCategory = keyof typeof PICTURE_CATEGORIES;
 
 const MAP: Record<string, string> = Object.assign({}, ...Object.values(PICTURE_CATEGORIES));
+for (const k of Object.keys(MAP)) if (ALL_ART[k]) MAP[k] = `svg:${k}`;
 
 /** Mọi khoá hình hợp lệ (≥ 60, không trùng). */
 export const PICTURE_KEYS: readonly string[] = Object.freeze(
@@ -75,7 +87,9 @@ const ALIASES: Record<string, string> = {
   tooth_brush: "toothbrush", teeth: "tooth", eyes: "eye", ears: "ear", hands: "hand", feet: "foot",
   person: "adult", man: "adult", woman: "adult", kid: "boy", child: "girl",
   bicycle: "bike", scooter: "motorbike", airplane: "plane", aeroplane: "plane", sailboat: "boat",
-  seedling: "sprout", bean: "seed", flowers: "flower", blossom: "flower", grass: "rice",
+  seedling: "sprout", bean: "seed", flowers: "flower", blossom: "flower", lawn: "grass",
+  earthworm: "worm", rat: "mouse", hawk: "eagle", "cỏ": "grass", "giun": "worm", "chuột": "mouse", "rắn": "snake",
+  "đại-bàng": "eagle", "diều-hâu": "eagle", "cáo": "fox", "thước": "ruler", "thước-kẻ": "ruler",
   rock: "stone", bulb: "lightbulb", light: "lightbulb", gem: "star", sweets: "candy",
   pupa: "chrysalis", "nòng-nọc": "tadpole", "kén": "cocoon", "con-ếch": "frog", "giọt-nước": "water-drop",
   "hơi-nước": "steam", "bánh": "cake", "răng": "tooth", "phổi": "lungs", "tim": "heart", "trái-tim": "heart",
@@ -160,6 +174,7 @@ const SVGS: Record<string, () => ReactElement> = {
       <path d="M22 22l20 20M42 22L22 42" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
     </svg>
   ),
+  ...ALL_ART,
 };
 
 export const EMOJI_FONT =
@@ -200,7 +215,7 @@ export function PictureGlyph({
   }
   const Art = SVGS[src ? src.slice(4) : "unknown"] ?? SVGS.unknown;
   return (
-    <span className="ek-glyph" data-picture={src ? normalizePictureKey(name) : "unknown"} data-art={src && ART[src.slice(4)] ? "v2" : undefined} style={box} {...a11y}>
+    <span className="ek-glyph" data-picture={src ? normalizePictureKey(name) : "unknown"} data-art={src && ALL_ART[src.slice(4)] ? "v2" : undefined} style={box} {...a11y}>
       <Art />
     </span>
   );

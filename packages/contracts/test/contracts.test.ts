@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VISUAL_KINDS, liveFunctionDeclarations, quizResultMessage, visualPlanSchema } from "../src";
 
 describe("contracts", () => {
-  it("has 12 visual kinds", () => expect(VISUAL_KINDS).toHaveLength(12));
+  it("has 17 visual kinds", () => expect(VISUAL_KINDS).toHaveLength(17));
 
   it("accepts a valid plan", () => {
     const r = visualPlanSchema.safeParse({

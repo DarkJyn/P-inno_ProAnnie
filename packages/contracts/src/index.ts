@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** 12 dạng hình chính của EduKit (spec §5.2). */
+/** 17 dạng hình chính của EduKit (spec §5.2 + v3: ghép vần, phân loại, đo, biểu đồ tranh, chuỗi thức ăn). */
 export const VISUAL_KINDS = [
   "counting",
   "number_line",
@@ -14,6 +14,11 @@ export const VISUAL_KINDS = [
   "timeline",
   "clock",
   "shapes",
+  "phonics",
+  "sorting",
+  "measure",
+  "pictograph",
+  "food_chain",
 ] as const;
 export type VisualKind = (typeof VISUAL_KINDS)[number];
 

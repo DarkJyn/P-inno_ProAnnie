@@ -17,6 +17,11 @@ export const KIND_TO_COMPONENT: Record<(typeof VISUAL_KINDS)[number], string> = 
   timeline: "Timeline",
   clock: "ClockFace",
   shapes: "ShapeSet",
+  phonics: "SyllableBuilder",
+  sorting: "SortGroups",
+  measure: "MeasureBars",
+  pictograph: "PictureGraph",
+  food_chain: "FoodChain",
 };
 
 /** Các ví dụ trong prompt (≥ 4 kind). */
@@ -35,10 +40,11 @@ const RULES = [
       .map(([k, c]) => `${k} → ${c}`)
       .join(", ") +
     ". A Picture may be added only if it really helps.",
-  "If the plan has steps, the visual has the SAME number of steps in the SAME order (step 1 = plan.steps[0]) because Annie highlights step n with focus_step(n). Applies to ProcessSteps, Cycle and Timeline. For NumberLine each hop of the frog is one step.",
+  "If the plan has steps, the visual has the SAME number of steps in the SAME order (step 1 = plan.steps[0]) because Annie highlights step n with focus_step(n). Applies to ProcessSteps, Cycle, Timeline and FoodChain (one link per step), SortGroups (one group per step), MeasureBars and PictureGraph (one item/column per step). For NumberLine each hop of the frog is one step. For SyllableBuilder each part is one step, then the tone (if any), then the whole word.",
   "If the plan has a quiz, put a Quiz LAST in Scene children. Use plan.quiz.question (shortened if needed) and plan.quiz.kind; plan.quiz.answer must be one of the choices and `answer` must be copied EXACTLY from that choice label; give 2-4 choices with exactly one correct. Do not show the answer in the main visual (use showTotal=false where available).",
   "Use numbers from plan.data when present (e.g. {a:3,b:2,op:\"+\"} → CountingObjects(\"apple\", [3, 2], \"+\")). Keep math inside the age range: counting up to 20, number line up to 100, multiplication tables of 2 and 5 only for grade 2. Multiplication follows the Vietnamese convention: 2 × 3 means 2 taken 3 times (3 groups of 2).",
   "Every picture/icon/item argument is a key from the picture library listed above. Prefer the most concrete object. Never invent image URLs.",
+  "Phonics (SyllableBuilder) follows the Vietnamese grade-1 reading method: parts are lowercase Vietnamese letters/rhymes (âm đầu + vần), the tone is added last, and word must be exactly the joined parts plus the tone.",
   "Content must be scientifically correct and suitable for young children. No scary, violent or adult content.",
   `The examples show, in order, the kinds: ${PROMPT_EXAMPLE_KINDS.join(", ")}. Follow their shape for other kinds too.`,
   "Write `name = Component(...)` statements top-down: root first, then the main visual, then the Quiz. Keep it short (3-4 lines).",

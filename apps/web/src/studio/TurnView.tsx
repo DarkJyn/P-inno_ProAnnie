@@ -365,5 +365,10 @@ const KIND_PICTURE: Record<NonNullable<Turn["plan"]>["kind"], string> = {
   cycle: "rain",
   labeled_scene: "tree",
   compare: "stone",
+  phonics: "book",
+  sorting: "backpack",
+  measure: "ruler",
+  pictograph: "apple",
+  food_chain: "grass",
   timeline: "baby",
 };
