@@ -8,10 +8,10 @@ import type { VoiceEvents, VoiceSession } from "@/voice/types";
 import type { WakeListenerOptions } from "@/voice/wakeword";
 
 describe("matchWake", () => {
-  it.each(["Annie ơi", "an ni ơi vì sao trời mưa", "Anh Ni ơi", "a ni ơi", "ê ni ơi", "ANNIE ƠI!"])("bắt: %s", (t) => {
+  it.each(["Annie ơi", "an ni ơi vì sao trời mưa", "Anh Ni ơi", "a ni ơi", "ê ni ơi", "ANNIE ƠI!", "Ani ơi", "Any ơi", "Enny ơi", "An nhi ơi", "Anh Nhi ơi", "Annie ới", "Annie ời", "Annie hỏi", "Annie", "Annie!", "An ơi", "Hanni ơi", "en ni ui"])("bắt: %s", (t) => {
     expect(matchWake(t)).toBe(true);
   });
-  it.each(["Annie vẽ cho bé xem nhé", "con mèo ơi", "an ninh", "bé ơi"])("bỏ qua: %s", (t) => {
+  it.each(["Annie vẽ cho bé xem nhé", "con mèo ơi", "an ninh", "bé ơi", "anh ơi cho em hỏi cái này", "an toàn", "Annie đây", "nói đi em ơi", "ni lông"])("bỏ qua: %s", (t) => {
     expect(matchWake(t)).toBe(false);
   });
   it("đếm Annie tự xưng", () => {

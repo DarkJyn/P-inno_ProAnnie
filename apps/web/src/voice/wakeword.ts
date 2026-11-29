@@ -20,12 +20,51 @@ export function normalizeVi(text: string): string {
     .trim();
 }
 
-// Các cách nhận dạng thường gặp của "Annie ơi" (đã bỏ dấu): "annie oi", "an ni oi", "a ni oi", "anh ni oi",
-// "e ni oi", "any oi", "ani oi", "en ni oi"… Bắt buộc có "oi/ui" phía sau để giảm kích hoạt nhầm.
-const WAKE_RE = /\b(?:an+ ?n?i+e?|a ni|anh ni|e ?ni|en ?ni|an+y|ann?ie)\s+(?:oi|ui|ơi)\b/;
+/**
+ * Gập một chuỗi (đã bỏ dấu) về "khung phát âm" để các cách nhận dạng khác nhau của "Annie" trùng nhau:
+ * bỏ "h" đầu, "nh"→"n", "y"/"ie"→"i", "e"→"a" (Enny ≈ Annie), gộp chữ lặp ("nn"→"n").
+ * "annie", "ani", "any", "anh nhi", "en ni", "e ni", "hanni" → "ani".
+ */
+export function phonetic(s: string): string {
+  return s
+    .replace(/^h/, "")
+    .replace(/nh/g, "n")
+    .replace(/ie/g, "i")
+    .replace(/y/g, "i")
+    .replace(/e/g, "a")
+    .replace(/(.)\1+/g, "$1");
+}
 
+/** Âm "ơi" sau khi bỏ dấu: ơi/ời/ới/ôi → "oi"; hay bị nghe thành "ui", "hoi" (hỏi), "oy", "ui". */
+const CALL = new Set(["oi", "ui", "hoi", "oy", "uoi"]);
+/** Tên đủ dài, hiếm trong câu tiếng Việt → tin được. */
+const NAME_STRONG = new Set(["ani"]);
+/** Tên ngắn/dễ nhầm ("an", "ni") → chỉ nhận khi cả câu là một lời gọi ngắn ("An ơi!", "Ni ơi"). */
+const NAME_WEAK = new Set(["an", "ni", "na"]);
+/** Câu gọi ngắn tối đa bao nhiêu từ để nhận tên ngắn / tên không kèm "ơi". */
+const SHORT_CALL_TOKENS = 3;
+
+/**
+ * Có phải bé gọi "Annie ơi"? Dò theo cụm từ (đã bỏ dấu, gập phát âm), chịu được các cách Chrome/Edge chép:
+ * "Annie ơi", "Ani ơi", "Anh Ni ơi", "An nhi ơi", "Ê ni ơi", "Enny ơi", "Annie ới", "Annie hỏi"…
+ * - Tên đủ ("ani", ghép từ 1–3 từ liền nhau) + "ơi" ở bất kỳ đâu trong câu → nhận.
+ * - Tên ngắn ("an", "ni") + "ơi" → chỉ nhận khi cả câu ≤ 3 từ (tránh "anh ơi cho em hỏi…").
+ * - Chỉ gọi tên trần ("Annie!", "An Ni") → nhận khi cả câu CHỈ là tên; không nhận "Annie đây", "Annie vẽ…".
+ */
 export function matchWake(text: string): boolean {
-  return WAKE_RE.test(normalizeVi(text));
+  const toks = normalizeVi(text).split(" ").filter(Boolean);
+  if (!toks.length) return false;
+  const short = toks.length <= SHORT_CALL_TOKENS;
+  for (let i = 0; i < toks.length; i++) {
+    for (let len = 1; len <= 3 && i + len <= toks.length; len++) {
+      const name = phonetic(toks.slice(i, i + len).join(""));
+      const next = toks[i + len];
+      const called = next !== undefined && CALL.has(next);
+      if (NAME_STRONG.has(name) && (called || toks.length === len)) return true;
+      if (NAME_WEAK.has(name) && called && short) return true;
+    }
+  }
+  return false;
 }
 
 /** Annie tự xưng tên: dùng để bỏ qua wakeword do tiếng vọng của chính Annie. */
@@ -128,7 +167,7 @@ export function createWakeListener(opts: WakeListenerOptions): WakeListener | nu
     r.lang = opts.lang ?? "vi-VN";
     r.continuous = true;
     r.interimResults = true;
-    r.maxAlternatives = 3;
+    r.maxAlternatives = 5;
     r.onresult = (e) => {
       if (rec !== r) return;
       foreignAborts = 0;
