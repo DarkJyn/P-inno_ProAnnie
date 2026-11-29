@@ -11,9 +11,9 @@ COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
 # NEXT_PUBLIC_* are inlined into the client bundle at build time (never put secrets here).
-ARG NEXT_PUBLIC_BARGE_IN_MODE=tap
+ARG NEXT_PUBLIC_VOICE_MODE=tap
 ARG NEXT_PUBLIC_APP_ORIGIN=
-ENV NEXT_PUBLIC_BARGE_IN_MODE=$NEXT_PUBLIC_BARGE_IN_MODE \
+ENV NEXT_PUBLIC_VOICE_MODE=$NEXT_PUBLIC_VOICE_MODE \
     NEXT_PUBLIC_APP_ORIGIN=$NEXT_PUBLIC_APP_ORIGIN \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w apps/web

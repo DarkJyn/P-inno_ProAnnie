@@ -17,8 +17,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { VisualPlan } from "@proannie/contracts";
 import { isQuizAnswerEvent, setSpeaker, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
 import {
+  HandsFreeController,
+  VOICE_MODE,
   annieBrowserSpeaker,
+  createChime,
   createVoiceSession,
+  createWakeListener,
+  wakewordSupported,
+  type HandsFreeState,
   tapToHearMessage,
   type VoiceErrorCode,
   type VoiceSession,
@@ -39,6 +45,8 @@ export type TalkCue = "waiting" | "redirect" | null;
 
 export interface UseTalkOptions {
   forceMock?: boolean;
+  /** [DEMO rảnh tay] Ghi đè NEXT_PUBLIC_VOICE_MODE (test). */
+  handsFree?: boolean;
   /** Test hook: thay createVoiceSession. */
   createSession?: (opts: { forceMock?: boolean }) => Promise<VoiceSession>;
 }
@@ -60,6 +68,10 @@ export interface Talk {
   childText: string;
   error: TalkError | null;
   cue: TalkCue;
+  /** [DEMO rảnh tay] Đang ở chế độ rảnh tay (live + trình duyệt hỗ trợ wakeword). */
+  handsFree: boolean;
+  /** off = chưa bật (chạm mic để bật) · asleep = chờ "Annie ơi" · awake = đang trò chuyện. */
+  hfState: HandsFreeState;
   /** Bấm nút mic: bắt đầu / ngắt lời / tạm dừng. Gọi trực tiếp trong onClick. */
   pressMic(): void;
   /** Chạm Annie: ngắt lời nếu Annie đang nói. */
@@ -70,8 +82,10 @@ export interface Talk {
   dismissError(): void;
 }
 
-export function mapAnnieState(v: VoiceState, happy: boolean, childTurn = false): AnnieState {
+export function mapAnnieState(v: VoiceState, happy: boolean, childTurn = false, hfAwake = false): AnnieState {
   if (happy) return "happy";
+  // Rảnh tay: mic mở suốt khi Annie thức → lúc chờ cũng là "đang nghe".
+  if (hfAwake && v === "listening") return "listening";
   // Theo lượt: Annie chỉ "nghe" khi bé đã bấm mic; còn lại là chờ bé bấm.
   if (childTurn) return "listening";
   switch (v) {
@@ -126,6 +140,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [happy, setHappy] = useState(false);
   const [cue, setCue] = useState<TalkCue>(null);
   const happyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hfRef = useRef<HandsFreeController | null>(null);
+  const [hfState, setHfState] = useState<HandsFreeState>("off");
+  const [hfUnavailable, setHfUnavailable] = useState(false);
+  const wantHandsFree = opts.handsFree ?? VOICE_MODE === "handsfree";
   const illustration = useIllustration(plan);
 
   useEffect(() => {
@@ -181,10 +199,22 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         const spk = annieBrowserSpeaker();
         setSpeaker(spk ? (text) => spk.speak(text) : null);
       }
+      if (s.mode === "live" && wantHandsFree && wakewordSupported()) {
+        hfRef.current = new HandsFreeController({
+          session: s,
+          createListener: createWakeListener,
+          createChime,
+          onState: setHfState,
+          onUnavailable: () => setHfUnavailable(true),
+        });
+      }
       setReady(true);
     });
     return () => {
       alive = false;
+      hfRef.current?.disable();
+      hfRef.current = null;
+      setHfState("off");
       for (const off of offs) off();
       sessionRef.current?.stop();
       sessionRef.current = null;
@@ -214,6 +244,17 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     const s = sessionRef.current;
     if (!s) return;
     setError(null);
+    const hf = hfRef.current;
+    if (hf && !hfUnavailable) {
+      // Rảnh tay: chạm lần đầu = bật (cần cú chạm cho mic/âm thanh); đang ngủ = đánh thức.
+      if (hf.state === "off") {
+        if (hf.enable()) return;
+      } else if (hf.state === "asleep") {
+        hf.wake();
+        return;
+      }
+      // awake: nút mic vẫn hoạt động như cũ (dự phòng).
+    }
     if (s.mode === "mock") {
       // Mock = gõ chữ: mic chỉ "bật" phiên; câu hỏi đi qua ô gõ.
       if (voiceState === "speaking" || voiceState === "thinking") s.interrupt();
@@ -237,7 +278,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     }
     // Annie đang nói / nghĩ → beginChildTurn tự dừng Annie rồi mở lượt của bé.
     s.beginChildTurn();
-  }, [voiceState, childTurn]);
+  }, [voiceState, childTurn, hfUnavailable]);
 
   const ask = useCallback(
     (text: string) => {
@@ -254,6 +295,9 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
 
   const onStageAction = useCallback((ev: unknown) => {
     if (!isQuizAnswerEvent(ev)) return;
+    hfRef.current?.setQuizPending(false);
+    // Bé chạm đáp án khi Annie đang ngủ → đánh thức để Annie khen/gợi ý.
+    if (hfRef.current?.state === "asleep") hfRef.current.wake();
     sessionRef.current?.sendText(ev.humanFriendlyMessage);
     if (ev.params.correct) {
       setHappy(true);
@@ -273,7 +317,21 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
 
   const dismissError = useCallback(() => setError(null), []);
 
-  const annieState = useMemo(() => mapAnnieState(voiceState, happy, childTurn), [voiceState, happy, childTurn]);
+  // Hình mới có câu đố → Annie chờ lâu hơn trước khi ngủ.
+  useEffect(() => {
+    hfRef.current?.setQuizPending(!!plan?.quiz);
+  }, [plan]);
+
+  // Không dùng được wakeword (bị chặn quyền…) → tắt rảnh tay, quay về bấm mic.
+  useEffect(() => {
+    if (hfUnavailable) hfRef.current?.disable();
+  }, [hfUnavailable]);
+
+  const handsFree = ready && !!hfRef.current && !hfUnavailable;
+  const annieState = useMemo(
+    () => mapAnnieState(voiceState, happy, childTurn, handsFree && hfState === "awake"),
+    [voiceState, happy, childTurn, handsFree, hfState],
+  );
 
   return {
     ready,
@@ -289,6 +347,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     childText,
     error,
     cue,
+    handsFree,
+    hfState,
     pressMic,
     interrupt,
     ask,

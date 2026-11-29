@@ -11,6 +11,7 @@ import { useTalk, type Talk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven } from "@/session/consent";
 import { VisualStage } from "@/stage/VisualStage";
 import { Icon, type IconName } from "@/stage/icons";
+import { VoiceDebugPanel } from "./VoiceDebugPanel";
 
 const CAPTIONS_KEY = "proannie.captions";
 
@@ -37,6 +38,11 @@ const STATUS: Record<AnnieState | "connecting" | "error", string> = {
 function statusText(t: Talk): string {
   if (!t.ready) return "Đang chuẩn bị…";
   if (t.annieState === "happy") return STATUS.happy;
+  if (t.handsFree) {
+    if (t.hfState === "off") return "Chạm mic để bật Annie";
+    if (t.hfState === "asleep") return "Gọi “Annie ơi” để nói chuyện";
+    if (t.voiceState === "listening") return STATUS.listening;
+  }
   if (t.childTurn) return STATUS.listening;
   if (t.mode === "live" && t.voiceState === "listening") return STATUS.idle;
   if (t.mode === "mock" && (t.voiceState === "listening" || t.voiceState === "idle")) return "Chờ bé hỏi";
@@ -47,6 +53,8 @@ type MicVisual = "ready" | "listening" | "speaking" | "busy" | "error";
 
 function micVisual(t: Talk): MicVisual {
   if (!t.ready) return "busy";
+  if (t.handsFree && t.hfState !== "awake") return "ready";
+  if (t.handsFree && t.voiceState === "listening") return "listening";
   // Theo lượt: "listening" = bé đang nói (vòng sóng), bấm lần nữa để gửi.
   if (t.childTurn) return "listening";
   if (t.error?.code === "mic_denied" || (t.voiceState === "error" && t.mode === "live")) return "error";
@@ -131,6 +139,11 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   // Ô gõ: chế độ mock, hoặc live khi mic lỗi (vẫn là giọng Annie qua Gemini).
   const typing = t.mode === "mock" || t.textOnly;
   const mic = micVisual(t);
+  const micLabel = t.handsFree && t.hfState === "off"
+    ? "Bật Annie (sau đó gọi “Annie ơi”)"
+    : t.handsFree && t.hfState === "asleep"
+      ? "Đánh thức Annie"
+      : MIC[mic].label;
   const speaking = t.voiceState === "speaking";
 
   const onMic = () => {
@@ -198,7 +211,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
 
   return (
     <EduThemeProvider>
-      <div className="pa-talk" data-mode={t.mode ?? "loading"} data-voice={t.voiceState}>
+      <div className="pa-talk" data-mode={t.mode ?? "loading"} data-voice={t.voiceState} data-hf={t.handsFree ? t.hfState : undefined}>
         <header className="pa-top">
           <nav className="pa-top-nav" aria-label="Điều hướng">
             <Link href="/gallery" className="pa-btn pa-btn--icon" aria-label="Thư viện hình">
@@ -276,7 +289,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
             type="button"
             className="pa-mic"
             data-state={mic}
-            aria-label={MIC[mic].label}
+            aria-label={micLabel}
             onClick={onMic}
             disabled={!t.ready}
           >
@@ -292,6 +305,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
           </button>
         </footer>
 
+        <VoiceDebugPanel />
         {info ? <InfoModal onClose={() => setInfo(false)} mode={t.mode} /> : null}
       </div>
     </EduThemeProvider>
