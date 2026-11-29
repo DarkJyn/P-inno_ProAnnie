@@ -621,31 +621,30 @@ body {
     flex: 1 1 0;
     min-width: 0;
   }
+  /* Cột câu đố: lưới 2×2 thẻ hình vuông, dính trên cùng khi hình chính dài hơn → luôn thấy trọn câu đố */
   .pa-stage .ek-scene-body > [data-ek="quiz"] {
-    flex: 0 0 clamp(260px, 32%, 340px);
-  }
-  .pa-stage [data-ek="quiz"] .ek-quiz-choices {
-    grid-template-columns: minmax(0, 1fr);
+    flex: 0 0 clamp(300px, 36%, 380px);
+    position: sticky;
+    top: 0;
   }
   .pa-stage [data-ek="quiz"] {
     padding: var(--ek-space-4);
     gap: var(--ek-space-3);
   }
-  .pa-stage [data-ek="quiz"] .ek-label-lg {
-    font-size: var(--ek-font-size-lg);
+  .pa-stage [data-ek="quiz"] .ek-quiz-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ek-space-3);
+  }
+  .pa-stage [data-ek="quiz"] .ek-quiz-choices[data-n="3"] > :last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - var(--ek-space-3) / 2);
   }
   .pa-stage [data-ek="quiz"] .ek-choice {
-    flex-direction: row;
-    justify-content: flex-start;
-    min-height: 72px;
-    padding: var(--ek-space-2) var(--ek-space-3);
-    font-size: var(--ek-font-size-lg);
-    text-align: left;
+    min-height: 116px;
   }
-  /* tranh trong lựa chọn: vừa hàng 72px (bản thân Quiz vẽ 68px khi xếp cột) */
-  .pa-stage [data-ek="quiz"] .ek-choice .ek-glyph {
-    width: 50px !important;
-    height: 50px !important;
+  .pa-stage [data-ek="quiz"] .ek-quiz-q {
+    font-size: var(--ek-font-size-md);
   }
   .pa-top-nav {
     display: flex;

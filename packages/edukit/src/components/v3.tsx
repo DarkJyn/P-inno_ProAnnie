@@ -57,12 +57,47 @@ export const EDUKIT_V3_CSS = `
 .ek-plate{box-shadow:inset 0 0 0 7px color-mix(in srgb,var(--ek-tile) 55%,${S}),inset 0 0 0 10px ${S},0 0 0 3px ${INK},0 6px 0 ${INK}}
 .ek-count-badge,.ek-badge{border:3px solid ${INK};color:${INK}}
 
-/* quiz: nút to như phím đồ chơi */
-.ek-choice{background:${S};min-height:96px}
-.ek-choice .ek-choice-pic{background:color-mix(in srgb,${C.secondary} 35%,${S});border:2.5px solid ${INK}}
-.ek-choice[data-result="correct"]{background:color-mix(in srgb,var(--ek-color-cat-4,#69DB7C) 55%,${S});border-color:${INK};box-shadow:0 0 0 5px ${C.success},${HARD(4)}}
-.ek-choice[data-result="wrong"]{background:color-mix(in srgb,${C.danger} 14%,${S});border-color:${INK};border-style:dashed}
-.ek-choice[data-result="picked"]{background:color-mix(in srgb,${C.primary} 20%,${S});border-color:${INK}}
+/* quiz "Đố bé": bé chưa biết đọc → nút là THẺ HÌNH vuông to (tranh / số + chấm), chữ chỉ là dòng nhỏ cho ba mẹ */
+.ek-quiz{background:color-mix(in srgb,${C.secondary} 30%,${S});overflow:visible;gap:14px}
+.ek-quiz-head{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:720px}
+.ek-quiz-say{width:64px;height:64px;flex:none;border-radius:50%;padding:0;background:${C.secondary}}
+.ek-quiz[data-state="ask"] .ek-quiz-say{animation:ek-say 2.4s ease-in-out 2}
+@keyframes ek-say{0%,70%,100%{transform:scale(1)}80%{transform:scale(1.12)}90%{transform:scale(.97)}}
+.ek-quiz-pic{width:64px;height:64px;flex:none;border-radius:50%;background:${S};border:${LINE};display:grid;place-items:center}
+.ek-quiz-q{margin:0;font-weight:800;font-size:var(--ek-font-size-lg,22px);line-height:1.2;color:${INK};text-align:left;overflow-wrap:anywhere;min-width:0}
+.ek-quiz-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:14px;width:100%;max-width:720px}
+.ek-quiz-choices[data-n="4"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr))}
+.ek-choice{--ek-tile:${cat(6)};flex-direction:column;gap:6px;min-height:128px;padding:12px 8px 10px;border-radius:24px;
+  background:color-mix(in srgb,var(--ek-tile) 26%,${S});color:${INK};font-size:var(--ek-font-size-xl,26px);font-weight:800}
+.ek-choice .ek-choice-pic{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;padding:0;background:${S};border:2.5px solid ${INK}}
+.ek-choice-num{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ek-choice-digit{font-family:var(--ek-font-display,inherit);font-size:56px;line-height:1;font-weight:800}
+.ek-choice-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:120px}
+.ek-choice-dots i{width:16px;height:16px;border-radius:50%;border:2px solid ${INK}}
+.ek-choice-word{font-family:var(--ek-font-display,inherit);font-size:44px;line-height:1.05;padding:8px 4px;overflow-wrap:anywhere}
+.ek-choice-cap{font-size:15px;font-weight:700;line-height:1.15;color:${C.inkSoft};overflow-wrap:anywhere}
+.ek-choice[data-result="correct"]{background:color-mix(in srgb,var(--ek-color-cat-4,#69DB7C) 60%,${S});border-color:${INK};
+  box-shadow:0 0 0 6px ${C.success},0 0 0 9px ${INK},${HARD(6)};z-index:3}
+.ek-choice[data-result="wrong"]{background:color-mix(in srgb,${INK} 8%,${S});border-color:${INK};border-style:dashed;box-shadow:none;filter:grayscale(.85)}
+.ek-choice[data-result="wrong"] .ek-choice-pic{filter:none}
+.ek-choice[data-result="picked"]{background:color-mix(in srgb,${C.primary} 22%,${S});border-color:${INK}}
+.ek-choice[data-hint]{box-shadow:0 0 0 5px ${C.secondary},0 0 0 8px ${INK},${HARD(4)}}
+.ek-choice[disabled]:not([data-result]){filter:saturate(.6)}
+.ek-result-icon{position:absolute;top:-16px;right:-16px;width:44px;height:44px;z-index:4}
+.ek-choice[data-result="wrong"] .ek-result-icon{top:50%;left:50%;right:auto;margin:-22px 0 0 -22px;transform-origin:center}
+.ek-quiz-again,.ek-quiz-yay-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 18px;border-radius:999px;border:${LINE};
+  box-shadow:${HARD(4)};font-weight:800;font-size:var(--ek-font-size-lg,22px);color:${INK}}
+.ek-quiz-again{background:${S}}
+.ek-quiz-slot{position:relative;flex:1 1 auto;min-width:0;min-height:56px;display:flex;align-items:center}
+.ek-quiz-yay{position:relative;display:flex;justify-content:flex-start}
+.ek-quiz-yay-badge{background:${C.secondary};font-family:var(--ek-font-display,inherit);font-size:clamp(22px,2.6vw,28px);position:relative;z-index:2;white-space:nowrap}
+.ek-quiz-again{white-space:nowrap}
+.ek-quiz[data-state="retry"] .ek-quiz-pic,.ek-quiz[data-state="solved"] .ek-quiz-pic{display:none}
+.ek-quiz-again .ek-glyph,.ek-quiz-yay-badge .ek-glyph{width:30px!important;height:30px!important;flex:none}
+.ek-quiz-yay-burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:6}
+.ek-quiz[data-state="solved"]{background:color-mix(in srgb,var(--ek-color-cat-4,#69DB7C) 28%,${S})}
+@media (max-width:420px){.ek-choice{min-height:112px}.ek-choice .ek-choice-pic{width:72px;height:72px}.ek-choice .ek-choice-pic .ek-glyph{width:60px!important;height:60px!important}
+  .ek-choice-digit{font-size:46px}.ek-quiz-say,.ek-quiz-pic{width:56px;height:56px}}
 
 /* nhãn bộ phận */
 .ek-tagdot{border-color:${INK}}

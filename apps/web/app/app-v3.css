@@ -437,6 +437,26 @@ body .pa-modal .ek-root {
   .pa-gframe {
     max-height: none;
   }
+  /* Điện thoại, chế độ gõ: ô gõ + mic trên MỘT hàng → khay thấp, sân khấu (và câu đố) có thêm chỗ */
+  .pa-talk[data-mode="mock"] .pa-dock {
+    flex-wrap: nowrap;
+    padding: var(--ek-space-2) var(--ek-space-3);
+  }
+  .pa-talk[data-mode="mock"] .pa-type {
+    flex: 1 1 0;
+  }
+  .pa-talk[data-mode="mock"] .pa-mic {
+    --pa-mic: 64px;
+  }
+  /* câu đố 3 đáp án trên lưới 2 cột: thẻ thứ ba nằm giữa */
+  .pa-stage [data-ek="quiz"] .ek-quiz-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pa-stage [data-ek="quiz"] .ek-quiz-choices[data-n="3"] > :last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 7px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pa-tab,
