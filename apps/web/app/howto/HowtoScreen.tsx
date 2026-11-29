@@ -174,7 +174,9 @@ export function HowtoScreen() {
   }, [guide, voice, total]);
 
   const step = pos === null ? null : Math.min(total - 1, Math.floor(pos));
-  const t = pos === null || step === null ? 1 : Math.min(1, Math.max(0, (pos - step) / TRANS));
+  const rawT = pos === null || step === null ? 1 : (pos - step) / TRANS;
+  // 3.4 − 3 = 0.39999… → coi như đã xong chuyển cảnh
+  const t = rawT >= 0.999 ? 1 : Math.max(0, rawT);
 
   // Phím ← →
   useEffect(() => {

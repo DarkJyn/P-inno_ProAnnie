@@ -45,3 +45,24 @@ Hai pha: *Thành phẩm* (toàn bộ hình cuối) → *Từng bước* (trướ
 
 ## Để lại cho người làm
 Chi tiết hiệu ứng CSS, câu gợi ý, câu chữ prompt.
+
+## Vòng 2 (2026-11-29): video tua được, hình đẹp hơn, bước theo động tác
+Phản hồi: gấp ngôi sao cần xem như video thay vì các ảnh rời; hình Gemini xấu; các bước quá chung.
+
+**Các hướng cho "video gấp"** — 1) morph liên tục giữa các trạng thái ← *đã chọn*; 2) bộ mô phỏng gấp giấy
+(hình học thật, chỉ gấp phẳng, model hay sai hình học); 3) sinh video bằng Veo (chậm 1–3 phút, tốn phí, sai động tác,
+không khớp từng bước).
+
+- **Dòng thời gian**: vị trí `pos ∈ [0, n)`; phần nguyên = bước, 40% đầu mỗi bước là chuyển cảnh (t: 0→1, ~1,3 s),
+  phần còn lại giữ hình trong lúc đọc (đọc chưa xong thì chờ). Thanh tua kéo được; bấm bước = nhảy tới rồi chạy chuyển cảnh.
+- **Morph** (`morph.ts`, tự viết): SVG ẩn vẽ mọi bộ phận, lấy mẫu 72 điểm/hình (`getPointAtLength` + `getCTM`),
+  ghép hình theo thứ tự, xoay/đảo vòng cho khớp, nội suy điểm + màu; thiếu hình thì co về tâm. Cặp morph của bước =
+  `hide[i]` ↔ `show[i]`. Không đo được (jsdom) → hoà mờ.
+- **Lắp ráp**: bộ phận mới trượt vào theo `enter`, nhịp theo t (tua được).
+- **Phong cách** (gợi ý ui-ux-pro-max: flat design, 4–6 màu đặc, nét sạch, liên tục không gian): bảng 14 màu ấm,
+  mỗi màu có tông tối; mỗi khối = nền + mảng tối dưới/phải + điểm sáng trắng trên/trái, viền mực 4. Màu model được
+  kéo về màu gần nhất trong bảng (`palette.ts`). Bóng đổ tự thêm dưới thành phẩm.
+- **Bước**: viết như người đang làm, mỗi bước một động tác bắt đầu bằng động từ; tối đa 14 bước, 20 bộ phận.
+  Bước chỉ thao tác (siết, chỉnh, kiểm tra) không thêm bộ phận, chỉ `focus`.
+- Bài mẫu: xe đạp 13 động tác; ngôi sao 10 trạng thái, mỗi trạng thái đúng 3 hình (thân, đuôi, nếp) để morph mượt.
+- QA: `?at=8.2` dừng giữa chuyển cảnh; `GEMINI_HOWTO_MODEL` để thử model mạnh hơn.

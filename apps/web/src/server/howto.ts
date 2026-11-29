@@ -50,6 +50,7 @@ STEPS: WRITE AS THE PERSON DOING IT
   Never generic titles like "Lắp bánh xe", "Hoàn thiện", "Chuẩn bị". No "Bước n" prefix.
 - "detail" = how exactly (which hand, direction, how far, how tight, what to check), 1-2 short sentences.
 - Split compound actions: insert / align / tighten are separate steps. A step may show nothing new and only "focus" the part being worked on.
+- Hard rule for ASSEMBLY: at least 2 steps per part (one step brings the part in with "show", at least one more step fastens/adjusts/checks it with "focus" only). 5 parts → 10+ steps.
 
 HOW THE PICTURE WORKS
 - One shared canvas, viewBox "0 0 ${HOWTO_VIEWBOX.w} ${HOWTO_VIEWBOX.h}". Every part's "svg" is SVG markup (no <svg> wrapper) drawn at its FINAL position.
