@@ -1,0 +1,529 @@
+/*
+ * /howto — hướng dẫn thực tế từng bước. Tiền tố `ht-`, token riêng (không phụ thuộc .ek-root), giọng trung tính cho mọi lứa tuổi.
+ * Hiệu ứng bộ phận: new = bay vào + sáng, focus = sáng nhịp, done = mờ bớt, ghost = bóng chỗ sắp lắp.
+ */
+.ht-app {
+  --ht-bg: #fbf7f0;
+  --ht-surface: #ffffff;
+  --ht-sunk: #f3ecdf;
+  --ht-ink: #22263a;
+  --ht-ink-soft: #5a6078;
+  --ht-line: #e7dfd0;
+  --ht-primary: #3d6fe0;
+  --ht-primary-soft: #e3ebff;
+  --ht-accent: #ffb703;
+  --ht-glow: rgb(61 111 224 / 0.75);
+  --ht-radius: 18px;
+  min-height: 100dvh;
+  background: var(--ht-bg);
+  color: var(--ht-ink);
+  font-family: "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  padding: 20px clamp(16px, 4vw, 40px) 48px;
+  max-width: 1240px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.ht-app *,
+.ht-app *::before,
+.ht-app *::after {
+  box-sizing: border-box;
+}
+.ht-app button,
+.ht-app input {
+  font: inherit;
+  color: inherit;
+}
+
+/* ------------------------------------------------------------ đầu trang */
+.ht-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.ht-top h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  line-height: 1.2;
+}
+.ht-top p {
+  margin: 2px 0 0;
+  color: var(--ht-ink-soft);
+}
+.ht-back {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--ht-surface);
+  border: 1px solid var(--ht-line);
+  color: var(--ht-ink);
+  text-decoration: none;
+  font-size: 1.2rem;
+}
+.ht-badge {
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff1cc;
+  color: #7a5200;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ ô hỏi */
+.ht-ask {
+  display: flex;
+  gap: 10px;
+}
+.ht-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--ht-line);
+  background: var(--ht-surface);
+  font-size: 1.05rem;
+}
+.ht-ask input:focus-visible {
+  outline: none;
+  border-color: var(--ht-primary);
+  box-shadow: 0 0 0 4px var(--ht-primary-soft);
+}
+.ht-ask button,
+.ht-play {
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ht-primary);
+  color: #fff !important;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ht-ask button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ht-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 22px;
+}
+.ht-chips button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ht-line);
+  background: var(--ht-surface);
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+.ht-chips button:hover {
+  border-color: var(--ht-primary);
+  color: var(--ht-primary);
+}
+
+.ht-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 260px;
+  padding: 24px;
+  border: 2px dashed var(--ht-line);
+  border-radius: var(--ht-radius);
+  color: var(--ht-ink-soft);
+  text-align: center;
+}
+.ht-empty p {
+  max-width: 520px;
+  margin: 0;
+  line-height: 1.5;
+}
+.ht-empty.is-error {
+  border-color: #f2b8b5;
+  color: #a1281f;
+}
+.ht-spinner {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  border: 4px solid var(--ht-primary-soft);
+  border-top-color: var(--ht-primary);
+  animation: ht-spin 0.9s linear infinite;
+}
+@keyframes ht-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------------------------ kết quả */
+.ht-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .ht-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .ht-app {
+    padding-inline: 16px;
+  }
+  .ht-top {
+    flex-wrap: wrap;
+  }
+  .ht-top > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .ht-badge {
+    display: none;
+  }
+  .ht-ask button {
+    padding: 0 16px;
+  }
+  .ht-stagecard {
+    padding: 12px;
+  }
+  .ht-stagehead {
+    flex-direction: column;
+  }
+  .ht-play {
+    flex: 1;
+  }
+}
+.ht-stagecard {
+  position: sticky;
+  top: 12px;
+  background: var(--ht-surface);
+  border: 1px solid var(--ht-line);
+  border-radius: var(--ht-radius);
+  padding: 16px;
+  box-shadow: 0 10px 30px rgb(34 38 58 / 0.06);
+}
+@media (max-width: 860px) {
+  .ht-stagecard {
+    position: static;
+  }
+}
+.ht-stagehead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ht-stagehead h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ht-stagehead p {
+  margin: 4px 0 0;
+  color: var(--ht-ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.ht-source {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ht-sunk);
+  color: var(--ht-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ht-canvas {
+  position: relative;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 55%, #fff 0 40%, transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 23px, rgb(34 38 58 / 0.04) 23px 24px),
+    repeating-linear-gradient(90deg, transparent 0 23px, rgb(34 38 58 / 0.04) 23px 24px),
+    var(--ht-sunk);
+  overflow: hidden;
+}
+.ht-phase {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  z-index: 1;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.9);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.ht-stage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+/* ------------------------------------------------------------ bộ phận */
+.ht-part {
+  transition:
+    opacity 0.45s ease,
+    filter 0.45s ease;
+}
+.ht-part .ht-move {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ht-done {
+  opacity: 0.42;
+  filter: saturate(0.55);
+}
+.ht-ghost {
+  opacity: 0.09;
+  filter: grayscale(1);
+}
+.ht-new,
+.ht-focus {
+  opacity: 1;
+  animation: ht-glow 1.6s ease-in-out 0.7s infinite alternate;
+}
+.ht-part.is-hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px var(--ht-glow)) saturate(1);
+  cursor: help;
+}
+.ht-stage.is-intro .ht-part {
+  opacity: 1;
+  filter: none;
+  animation: ht-fade 0.6s ease both;
+}
+@keyframes ht-glow {
+  from {
+    filter: drop-shadow(0 0 2px var(--ht-glow));
+  }
+  to {
+    filter: drop-shadow(0 0 9px var(--ht-glow));
+  }
+}
+@keyframes ht-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.ht-new.ht-enter-left .ht-move {
+  animation: ht-in-left 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.ht-new.ht-enter-right .ht-move {
+  animation: ht-in-right 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.ht-new.ht-enter-top .ht-move {
+  animation: ht-in-top 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.ht-new.ht-enter-bottom .ht-move {
+  animation: ht-in-bottom 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.ht-new.ht-enter-pop .ht-move {
+  animation: ht-in-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.ht-new.ht-enter-fade .ht-move {
+  animation: ht-fade 0.6s ease both;
+}
+@keyframes ht-in-left {
+  from {
+    transform: translateX(-180px) rotate(-25deg);
+    opacity: 0;
+  }
+}
+@keyframes ht-in-right {
+  from {
+    transform: translateX(180px) rotate(25deg);
+    opacity: 0;
+  }
+}
+@keyframes ht-in-top {
+  from {
+    transform: translateY(-140px);
+    opacity: 0;
+  }
+}
+@keyframes ht-in-bottom {
+  from {
+    transform: translateY(140px);
+    opacity: 0;
+  }
+}
+@keyframes ht-in-pop {
+  from {
+    transform: scale(0.35) rotate(-12deg);
+    opacity: 0;
+  }
+}
+
+.ht-callout {
+  animation: ht-fade 0.35s ease both;
+}
+.ht-callout rect {
+  fill: var(--ht-ink);
+}
+.ht-callout text {
+  fill: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* ------------------------------------------------------------ điều khiển */
+.ht-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ht-controls > button:not(.ht-play) {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--ht-line);
+  background: var(--ht-surface);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ht-controls > button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ht-play {
+  height: 40px;
+}
+.ht-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 120px;
+}
+.ht-dots button {
+  flex: 1;
+  height: 10px;
+  min-width: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ht-line);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.ht-dots button:first-child {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+  line-height: 24px;
+}
+.ht-dots button.is-past {
+  background: #b9c9f2;
+}
+.ht-dots button.is-on {
+  background: var(--ht-primary);
+  color: #fff;
+}
+.ht-voice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ht-ink-soft);
+  font-size: 0.9rem;
+}
+
+/* ------------------------------------------------------------ danh sách bước */
+.ht-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ht-step button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: var(--ht-surface);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(34 38 58 / 0.05);
+  transition:
+    border-color 0.2s,
+    transform 0.2s,
+    background 0.2s;
+}
+.ht-step.is-hover button {
+  border-color: #b9c9f2;
+  transform: translateX(4px);
+}
+.ht-step.is-current button {
+  border-color: var(--ht-primary);
+  background: var(--ht-primary-soft);
+}
+.ht-step.is-done button {
+  opacity: 0.7;
+}
+.ht-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ht-sunk);
+  font-weight: 800;
+}
+.ht-step.is-current .ht-num {
+  background: var(--ht-primary);
+  color: #fff;
+}
+.ht-step.is-done .ht-num {
+  background: #d7f2d0;
+  color: #2e7d32;
+}
+.ht-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.45;
+}
+.ht-text span {
+  color: var(--ht-ink-soft);
+  font-size: 0.95rem;
+}
+.ht-text em {
+  font-style: normal;
+  font-size: 0.9rem;
+  color: #7a5200;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ht-app *,
+  .ht-app *::before,
+  .ht-app *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* nền toàn trang (body của app có hoạ tiết riêng cho trẻ em) */
+body:has(.ht-app) {
+  background: #fbf7f0;
+}
