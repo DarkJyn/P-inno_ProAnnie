@@ -95,7 +95,9 @@ describe("buildHowto / POST /api/howto", () => {
   });
 
   it("Gemini trả rác → bài mẫu với fallback", async () => {
-    const res = await buildHowto("gấp ngôi sao", { generate: async () => "xin lỗi" });
+    let calls = 0;
+    const res = await buildHowto("gấp ngôi sao", { generate: async () => (calls++, "xin lỗi") });
+    expect(calls).toBe(2);
     expect(res.source).toBe("mock");
     expect(res.fallback).toBe(true);
     expect(res.guide.title).toMatch(/ngôi sao/);

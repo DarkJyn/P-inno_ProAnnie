@@ -160,10 +160,14 @@ export async function buildHowto(question: string, opts: HowtoOptions = {}): Pro
   if (!generate) return mockResponse(question, false);
   const model = howtoModel();
   try {
-    const text = await generate({ model, systemPrompt: HOWTO_SYSTEM_PROMPT, userMessage: userMessage(question), signal: opts.signal });
-    const r = parseGuideWhy(text);
-    if ("guide" in r) return { source: "gemini", model, guide: r.guide };
-    console.warn(`[howto] Gemini trả JSON không hợp lệ (${r.why}), dùng bài mẫu`);
+    // JSON dài chứa SVG thỉnh thoảng hỏng (thiếu escape) → thử lại một lần trước khi dùng bài mẫu
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const text = await generate({ model, systemPrompt: HOWTO_SYSTEM_PROMPT, userMessage: userMessage(question), signal: opts.signal });
+      const r = parseGuideWhy(text);
+      if ("guide" in r) return { source: "gemini", model, guide: r.guide };
+      console.warn(`[howto] Gemini trả JSON không hợp lệ (${r.why}), lần ${attempt}`);
+      if (opts.signal?.aborted) throw new Error("aborted");
+    }
   } catch (e) {
     if (opts.signal?.aborted) throw e;
     console.warn("[howto] Gemini lỗi:", e instanceof Error ? e.message : e);
