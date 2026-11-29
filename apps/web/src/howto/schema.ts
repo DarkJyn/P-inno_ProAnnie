@@ -6,8 +6,8 @@ import { z } from "zod";
 
 export const HOWTO_VIEWBOX = { w: 400, h: 300 } as const;
 export const MAX_HOWTO_QUESTION = 200;
-export const MAX_PARTS = 16;
-export const MAX_STEPS = 8;
+export const MAX_PARTS = 20;
+export const MAX_STEPS = 14;
 
 export const ENTER_KINDS = ["top", "bottom", "left", "right", "pop", "fade"] as const;
 export type EnterKind = (typeof ENTER_KINDS)[number];
@@ -142,4 +142,16 @@ export function normalizeSteps<T extends { id: string }>(parts: T[], steps: Howt
   const keep = (a: string[]) => [...new Set(a.filter((id) => ids.has(id)))];
   const out = steps.map((s) => ({ ...s, show: keep(s.show), hide: keep(s.hide), focus: keep(s.focus) }));
   return out.some((s) => s.show.length > 0) ? out : null;
+}
+
+/**
+ * Cặp biến hình của bước `k`: bộ phận bị ẩn thứ i (đang hiện ở bước trước) ↔ bộ phận mới thứ i.
+ * Gấp giấy: ẩn "trạng thái cũ" + hiện "trạng thái mới" → biến hình liên tục thay vì đổi ảnh.
+ */
+export function morphPairs(guide: Pick<HowtoGuide, "steps">, k: number): [string, string][] {
+  const step = guide.steps[k];
+  if (!step) return [];
+  const prev = visibleAt(guide, k - 1);
+  const out = step.hide.filter((id) => prev.has(id));
+  return out.slice(0, step.show.length).map((id, i) => [id, step.show[i]]);
 }

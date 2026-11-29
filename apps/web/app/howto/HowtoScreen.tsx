@@ -1,9 +1,9 @@
 "use client";
 /**
  * /howto — thử nghiệm domain mới: hướng dẫn thực tế từng bước có hình động, cho mọi lứa tuổi.
- * Hỏi "làm thế nào…" → xem thành phẩm → đi từng bước (hình được dựng dần, bước đang xem phát sáng).
- * Di chuột lên một bước để xem trước; di lên một bộ phận để thấy tên và bước lắp nó.
- * `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang.
+ * Chạy như một đoạn video tua được: vị trí `pos` ∈ [0, n) — phần nguyên = bước, đầu mỗi bước là chuyển cảnh
+ * (bộ phận trượt vào / giấy biến hình), phần còn lại giữ hình trong lúc đọc lời. Kéo thanh tua để xem giữa chừng.
+ * `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -12,31 +12,68 @@ import { MAX_HOWTO_QUESTION, type HowtoResponse } from "@/howto/schema";
 import { speakLine, stopSpeaking } from "@/studio/speech";
 
 const SUGGESTIONS = ["Lắp một chiếc xe đạp", "Gấp ngôi sao may mắn bằng giấy", "Làm bánh mì kẹp trứng", "Trồng cây vào chậu", "Thay bóng đèn"];
-const AUTO_DELAY_MS = 900;
-const NO_VOICE_STEP_MS = 4500;
+/** Phần đầu mỗi bước (theo đơn vị bước) dành cho chuyển cảnh. */
+const TRANS = 0.4;
+/** Thời lượng chuyển cảnh (giây). */
+const TRANS_SEC = 1.3;
 
 type Status = { kind: "idle" } | { kind: "loading"; question: string } | { kind: "error"; message: string } | { kind: "ready"; data: HowtoResponse };
+
+/** Thời gian giữ hình sau chuyển cảnh khi không có giọng đọc (giây), theo độ dài chữ. */
+const holdSec = (detail: string) => Math.min(7, 1.8 + detail.length * 0.035);
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
 
 export function HowtoScreen() {
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [mock, setMock] = useState(false);
   /** null = pha thành phẩm. */
-  const [step, setStep] = useState<number | null>(null);
+  const [pos, setPosState] = useState<number | null>(null);
   const [hoverStep, setHoverStep] = useState<number | null>(null);
   const [hoverPart, setHoverPart] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlayingState] = useState(false);
   const [voice, setVoice] = useState(true);
   const abort = useRef<AbortController | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pos$ = useRef<number | null>(null);
+  const goal$ = useRef(0);
+  const playing$ = useRef(false);
+  const speaking$ = useRef(false);
+  const spokenStep$ = useRef(-1);
+  const initial$ = useRef<number | null>(null);
 
   const guide = status.kind === "ready" ? status.data.guide : null;
   const total = guide?.steps.length ?? 0;
 
-  const clearTimer = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+  const setPos = (p: number | null) => {
+    pos$.current = p;
+    setPosState(p);
   };
+  const setPlaying = (v: boolean) => {
+    playing$.current = v;
+    setPlayingState(v);
+    if (!v) {
+      speaking$.current = false;
+      spokenStep$.current = -1;
+      stopSpeaking();
+    }
+  };
+
+  /** Nhảy tới bước i (null = thành phẩm) rồi tự chạy chuyển cảnh vào bước đó. */
+  const go = useCallback(
+    (i: number | null) => {
+      setPlaying(false);
+      if (i === null || total === 0) return setPos(null);
+      const k = Math.max(0, Math.min(total - 1, i));
+      const end = k + TRANS;
+      goal$.current = end;
+      setPos(prefersReducedMotion() ? end : k);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [total],
+  );
 
   const ask = useCallback(
     async (question: string, forceMock = mock) => {
@@ -45,10 +82,8 @@ export function HowtoScreen() {
       abort.current?.abort();
       const ctl = new AbortController();
       abort.current = ctl;
-      stopSpeaking();
-      clearTimer();
       setPlaying(false);
-      setStep(null);
+      setPos(null);
       setStatus({ kind: "loading", question: q });
       try {
         const res = await fetch(`/api/howto${forceMock ? "?mock=1" : ""}`, {
@@ -67,22 +102,17 @@ export function HowtoScreen() {
         setStatus({ kind: "error", message: e instanceof Error ? e.message : String(e) });
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [mock],
   );
 
-  // ?step=N (QA/chụp màn hình): nhảy tới bước N (1-based) khi hướng dẫn đầu tiên về
-  const initialStep = useRef<number | null>(null);
-  useEffect(() => {
-    if (status.kind !== "ready" || initialStep.current === null) return;
-    setStep(Math.min(initialStep.current, status.data.guide.steps.length) - 1);
-    initialStep.current = null;
-  }, [status]);
-
-  // ?q= & ?mock=1
+  // ?q= ?mock=1 ?step= ?at=
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    const at = Number(p.get("at"));
     const n = Number(p.get("step"));
-    if (Number.isInteger(n) && n >= 1) initialStep.current = n;
+    if (p.get("at") !== null && Number.isFinite(at) && at >= 0) initial$.current = at;
+    else if (Number.isInteger(n) && n >= 1) initial$.current = n - 1 + TRANS;
     const m = p.get("mock") === "1";
     setMock(m);
     const q = p.get("q");
@@ -97,48 +127,62 @@ export function HowtoScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const go = useCallback(
-    (next: number | null) => {
-      stopSpeaking();
-      clearTimer();
-      setStep(next === null ? null : Math.max(0, Math.min(total - 1, next)));
-    },
-    [total],
-  );
-
-  // Tự chạy: đọc bước hiện tại rồi sang bước sau.
   useEffect(() => {
-    if (!playing || !guide) return;
-    const cur = step ?? -1;
-    if (step === null) {
-      timer.current = setTimeout(() => setStep(0), AUTO_DELAY_MS);
-      return clearTimer;
-    }
-    const advance = () => {
-      if (cur >= total - 1) setPlaying(false);
-      else timer.current = setTimeout(() => setStep(cur + 1), AUTO_DELAY_MS);
+    if (!guide || initial$.current === null) return;
+    const p = Math.min(initial$.current, guide.steps.length - 0.001);
+    goal$.current = p;
+    setPos(p);
+    initial$.current = null;
+  }, [guide]);
+
+  // Vòng lặp khung hình: chạy video / chạy nốt chuyển cảnh sau khi bấm bước.
+  useEffect(() => {
+    if (!guide) return;
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const p = pos$.current;
+      if (p !== null) {
+        const k = Math.floor(p);
+        const frac = p - k;
+        if (playing$.current) {
+          if (spokenStep$.current !== k) {
+            spokenStep$.current = k;
+            const s = guide.steps[k];
+            speaking$.current =
+              voice && !!s && speakLine(`${s.title}. ${s.detail}`, { onEnd: () => (speaking$.current = false) });
+          }
+          const s = guide.steps[k];
+          const rate = frac < TRANS ? TRANS / TRANS_SEC : (1 - TRANS) / holdSec(s?.detail ?? "");
+          let np = p + dt * rate;
+          if (speaking$.current && np >= k + 1) np = k + 0.999; // chờ đọc xong
+          if (np >= total) {
+            np = total - 1 + TRANS;
+            setPlaying(false);
+          }
+          setPos(np);
+        } else if (p < goal$.current) {
+          setPos(Math.min(goal$.current, p + (dt * TRANS) / TRANS_SEC));
+        }
+      }
+      raf = requestAnimationFrame(loop);
     };
-    const s = guide.steps[cur];
-    const spoke = voice && speakLine(`Bước ${cur + 1}. ${s.title}. ${s.detail}`, { onEnd: advance });
-    if (!spoke) timer.current = setTimeout(advance, NO_VOICE_STEP_MS);
-    return () => {
-      clearTimer();
-      stopSpeaking();
-    };
-  }, [playing, step, guide, voice, total]);
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [guide, voice, total]);
+
+  const step = pos === null ? null : Math.min(total - 1, Math.floor(pos));
+  const t = pos === null || step === null ? 1 : Math.min(1, Math.max(0, (pos - step) / TRANS));
 
   // Phím ← →
   useEffect(() => {
     if (!guide) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
-      if (e.key === "ArrowRight") {
-        setPlaying(false);
-        go(step === null ? 0 : step + 1);
-      } else if (e.key === "ArrowLeft") {
-        setPlaying(false);
-        go(step === null || step === 0 ? null : step - 1);
-      }
+      if (e.key === "ArrowRight") go(step === null ? 0 : step + 1);
+      else if (e.key === "ArrowLeft") go(step === null || step === 0 ? null : step - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -149,8 +193,14 @@ export function HowtoScreen() {
     void ask(draft);
   };
 
-  const shownStep = hoverStep ?? step;
-  /** Bước đã lắp bộ phận đang được di chuột (để sáng dòng tương ứng). */
+  const togglePlay = () => {
+    if (playing) return setPlaying(false);
+    const start = step === null || (step === total - 1 && t >= 1) ? 0 : (pos ?? 0);
+    setPos(prefersReducedMotion() ? Math.floor(start) + TRANS : start);
+    setPlaying(true);
+  };
+
+  const shown = hoverStep !== null ? { step: hoverStep, t: 1 } : { step, t };
   const partStep = guide && hoverPart ? guide.steps.findIndex((s) => s.show.includes(hoverPart)) : -1;
 
   return (
@@ -195,13 +245,13 @@ export function HowtoScreen() {
 
       {status.kind === "idle" && (
         <section className="ht-empty">
-          <p>Chọn một gợi ý hoặc gõ câu hỏi. Bạn sẽ thấy thành phẩm trước, rồi từng bộ phận được lắp vào theo đúng thứ tự.</p>
+          <p>Chọn một gợi ý hoặc gõ câu hỏi. Bạn sẽ thấy thành phẩm trước, rồi xem từng động tác như một đoạn video có thể tua.</p>
         </section>
       )}
       {status.kind === "loading" && (
         <section className="ht-empty is-loading" aria-live="polite">
           <span className="ht-spinner" aria-hidden="true" />
-          <p>Đang soạn các bước và vẽ hình cho “{status.question}”…</p>
+          <p>Đang soạn từng động tác và vẽ hình cho “{status.question}”…</p>
         </section>
       )}
       {status.kind === "error" && (
@@ -223,38 +273,47 @@ export function HowtoScreen() {
               </span>
             </div>
             <div className="ht-canvas">
-              <span className="ht-phase">{shownStep === null ? "Thành phẩm" : `Bước ${shownStep + 1}/${total}`}</span>
-              <HowtoStage guide={guide} step={shownStep} hoverPart={hoverPart} onHoverPart={setHoverPart} />
+              <span className="ht-phase">{shown.step === null ? "Thành phẩm" : `Bước ${shown.step + 1}/${total}`}</span>
+              <HowtoStage guide={guide} step={shown.step} t={shown.t} hoverPart={hoverPart} onHoverPart={setHoverPart} />
+              {shown.step !== null && <p className="ht-caption">{guide.steps[shown.step].title}</p>}
             </div>
-            <div className="ht-controls">
-              <button type="button" onClick={() => { setPlaying(false); go(step === null || step === 0 ? null : step - 1); }} disabled={step === null} aria-label="Bước trước">
-                ‹
-              </button>
-              <div className="ht-dots" role="tablist" aria-label="Các bước">
-                <button type="button" role="tab" aria-selected={step === null} className={step === null ? "is-on" : ""} onClick={() => { setPlaying(false); go(null); }} aria-label="Thành phẩm">
-                  ★
-                </button>
-                {guide.steps.map((s, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    role="tab"
-                    aria-selected={step === i}
-                    aria-label={`Bước ${i + 1}: ${s.title}`}
-                    className={step === i ? "is-on" : step !== null && i < step ? "is-past" : ""}
-                    onClick={() => { setPlaying(false); go(i); }}
-                  />
+
+            <div className="ht-scrub">
+              <input
+                type="range"
+                min={0}
+                max={total}
+                step={0.001}
+                value={pos ?? 0}
+                aria-label="Tua hướng dẫn"
+                aria-valuetext={step === null ? "Thành phẩm" : `Bước ${step + 1}: ${guide.steps[step].title}`}
+                onChange={(e) => {
+                  setPlaying(false);
+                  const v = Math.min(total - 0.001, Number(e.target.value));
+                  goal$.current = v;
+                  setPos(v);
+                }}
+                style={{ ["--ht-fill" as string]: `${(((pos ?? 0) / total) * 100).toFixed(2)}%` }}
+              />
+              <div className="ht-ticks" aria-hidden="true">
+                {guide.steps.map((_, i) => (
+                  <i key={i} style={{ left: `${(i / total) * 100}%` }} className={step !== null && i <= step ? "is-past" : ""} />
                 ))}
               </div>
-              <button type="button" onClick={() => { setPlaying(false); go(step === null ? 0 : step + 1); }} disabled={step === total - 1} aria-label="Bước sau">
+            </div>
+
+            <div className="ht-controls">
+              <button type="button" onClick={() => go(step === null || step === 0 ? null : step - 1)} disabled={step === null} aria-label="Bước trước">
+                ‹
+              </button>
+              <button type="button" className="ht-play" onClick={togglePlay}>
+                {playing ? "❚❚ Dừng" : step === null ? "▶ Xem cách làm" : "▶ Phát tiếp"}
+              </button>
+              <button type="button" onClick={() => go(step === null ? 0 : step + 1)} disabled={step === total - 1} aria-label="Bước sau">
                 ›
               </button>
-              <button type="button" className="ht-play" onClick={() => {
-                if (playing) { setPlaying(false); stopSpeaking(); return; }
-                if (step === total - 1) setStep(null);
-                setPlaying(true);
-              }}>
-                {playing ? "❚❚ Dừng" : step === null ? "▶ Bắt đầu" : "▶ Tự chạy"}
+              <button type="button" className="ht-ghostbtn" onClick={() => go(null)} disabled={step === null}>
+                ★ Thành phẩm
               </button>
               <label className="ht-voice">
                 <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Đọc to
@@ -277,13 +336,16 @@ export function HowtoScreen() {
                     onPointerEnter={() => setHoverStep(i)}
                     onFocus={() => setHoverStep(i)}
                     onBlur={() => setHoverStep(null)}
-                    onClick={() => { setPlaying(false); setHoverStep(null); go(i); }}
+                    onClick={() => {
+                      setHoverStep(null);
+                      go(i);
+                    }}
                   >
                     <span className="ht-num">{step !== null && i < step ? "✓" : i + 1}</span>
                     <span className="ht-text">
                       <strong>{s.title}</strong>
                       {s.detail && <span>{s.detail}</span>}
-                      {s.tip && <em>💡 {s.tip}</em>}
+                      {s.tip && <em>Mẹo: {s.tip}</em>}
                     </span>
                   </button>
                 </li>

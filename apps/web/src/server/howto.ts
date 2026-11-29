@@ -6,6 +6,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_ILLUSTRATOR_MODEL, thinkingConfigFor } from "@proannie/illustrator";
 import { matchMockGuide } from "@/howto/mockGuides";
+import { INK, paletteForPrompt, snapTree } from "@/howto/palette";
 import { sanitizeSvg } from "@/howto/sanitize";
 import {
   ENTER_KINDS,
@@ -39,30 +40,41 @@ Output ONE JSON object, no markdown, no code fences:
 {
   "title": string (≤ 80 chars),
   "summary": string (one sentence, ≤ 200 chars),
-  "parts": [ { "id": kebab-case ascii, "label": string ≤ 40, "enter": ${ENTER_KINDS.map((k) => `"${k}"`).join(" | ")}, "svg": string } ]  (2-${MAX_PARTS - 4} parts),
-  "steps": [ { "title": string ≤ 60 (no "Bước n" prefix), "detail": string ≤ 220, "show": [part ids], "hide": [part ids], "focus": [part ids], "tip"?: string ≤ 120 } ]  (3-${MAX_STEPS} steps)
+  "parts": [ { "id": kebab-case ascii, "label": string ≤ 40, "enter": ${ENTER_KINDS.map((k) => `"${k}"`).join(" | ")}, "svg": string } ]  (3-${MAX_PARTS - 4} parts),
+  "steps": [ { "title": string ≤ 60, "detail": string ≤ 200, "show": [part ids], "hide": [part ids], "focus": [part ids], "tip"?: string ≤ 120 } ]  (6-${MAX_STEPS} steps)
 }
 
+STEPS: WRITE AS THE PERSON DOING IT
+- Imagine your own hands doing the task. Every step is ONE physical action you can do in a few seconds, in real order.
+- "title" = imperative, starts with a verb, names the object: "Lồng trục bánh sau vào hai rãnh khung", "Siết hai ốc trục bánh sau".
+  Never generic titles like "Lắp bánh xe", "Hoàn thiện", "Chuẩn bị". No "Bước n" prefix.
+- "detail" = how exactly (which hand, direction, how far, how tight, what to check), 1-2 short sentences.
+- Split compound actions: insert / align / tighten are separate steps. A step may show nothing new and only "focus" the part being worked on.
+
 HOW THE PICTURE WORKS
-- One shared canvas, viewBox "0 0 ${HOWTO_VIEWBOX.w} ${HOWTO_VIEWBOX.h}". Every part's "svg" is SVG markup (no <svg> wrapper) drawn at its FINAL position in that canvas.
-- The visible picture after step k = parts shown so far minus parts hidden so far. Parts render in array order (first = back).
-- ASSEMBLY tasks (bike, furniture, sandwich, Lego, planting): 4-10 parts, each a distinct physical component added by the hands. Each step "show"s the new part(s); nothing is hidden. The last building step completes the finished object.
-- TRANSFORMATION tasks (folding paper, tying a knot, cooking, drawing): 4-7 parts, each an intermediate STATE of the same object, drawn at the same centre and similar size, each visibly different from the previous. A step "hide"s the previous state and "show"s the new one. Exactly one state visible at a time; the last state is the finished, clearly recognisable result.
-- Steps follow the real-world order; usually one step per part, 4-${MAX_STEPS} steps.
-- "focus" = parts the hands work on in that step (defaults to the shown parts). A check/finishing step may show nothing and only focus.
-- "enter" = where a new part slides in from (wheel → "left"/"right", seat → "top", a folded state → "pop").
+- One shared canvas, viewBox "0 0 ${HOWTO_VIEWBOX.w} ${HOWTO_VIEWBOX.h}". Every part's "svg" is SVG markup (no <svg> wrapper) drawn at its FINAL position.
+- Visible picture after step k = parts shown so far minus parts hidden so far. Parts render in array order (first = back).
+- ASSEMBLY tasks (bike, furniture, sandwich, Lego, planting): 4-12 parts, each a distinct physical component. A part is "show"n in the step where the hands bring it in; later action steps "focus" it. Nothing is hidden.
+- TRANSFORMATION tasks (folding paper, tying a knot, cooking, drawing): each part is a STATE of the same object; usually one new state per step. A step "hide"s the previous state and "show"s the next one; the viewer sees the old state MORPH smoothly into the new one, like a video.
+  To morph well: every state is drawn at the same centre and similar scale, uses the SAME number of shapes in the SAME order (shape 1 = main paper body, shape 2 = loose tail/flap, shape 3 = crease or detail line…), and changes only what that one action changes.
+  Prefer <polygon>/<path> outlines for paper so corners can move. The last state is the finished, clearly recognisable result.
+- "focus" = parts the hands work on in that step (defaults to the shown parts).
+- "enter" = where a new assembly part slides in from (wheel → "left"/"right", seat → "top", screws → "pop"); states use "pop".
 
-DRAWING STYLE (flat, friendly, clear at small size)
-- Allowed elements only: g, path, circle, ellipse, rect, line, polyline, polygon, text. No style, class, id, href, url(), gradients, filters, images or scripts.
-- Bold dark outlines: stroke "#2B2B3A", stroke-width 3-6, stroke-linejoin "round". Flat fills from a cheerful palette:
-  "#E8505B" red, "#FFD166" yellow, "#FFB86B" orange, "#4ECDC4" teal, "#5B8DEF" blue, "#8BD17C" green, "#C9CEDB" metal grey, "#3A3A4A" dark.
-- Recognisable silhouettes with a little detail: 4-20 shapes per part (main body + an inner detail line or a small white highlight). Use paths with curves (Q/C/A) for organic shapes.
-- The finished object should fill the canvas: span roughly x 40-360, y 40-270, centred. Parts must line up exactly so the finished picture reads as ONE object.
-- Never put text labels in the picture.
-- Keep it compact: total svg for all parts under 10000 characters.
+ILLUSTRATION STYLE: warm flat design, clean and premium (like a good IKEA/Kurzgesagt-style manual)
+- Allowed elements only: g, path, circle, ellipse, rect, line, polyline, polygon. No text, style, class, id, href, url(), gradients, filters, images or scripts.
+- Palette ONLY (base + its darker shade): ${paletteForPrompt()}.
+- Every solid part: (1) base shape filled with a base colour, outline ${INK} stroke-width 4, stroke-linejoin "round"; (2) a shade shape in the darker tone covering the bottom/right ~30% (no outline); (3) one small white highlight on the top-left (fill "#FFFFFF" opacity "0.55"). Inner details/creases: ${INK} stroke-width 2-2.5, round caps.
+- Correct proportions and recognisable silhouettes: draw the real object the way a careful illustrator would (wheels are circles with hub and spokes, a frame is tubes, paper is a thin flat sheet).
+- Composition: the finished object is centred and fills x 50-350, y 40-262 (its bottom rests near y 262, a ground shadow is added automatically). Parts must line up exactly so the finished picture reads as ONE object.
+- 4-20 shapes per part. Total svg for all parts under 12000 characters.
 
-EXAMPLE PART (a bicycle wheel, enter "left"):
-<circle cx="110" cy="210" r="62" fill="none" stroke="#2B2B3A" stroke-width="10"/><circle cx="110" cy="210" r="55" fill="none" stroke="#C9CEDB" stroke-width="3"/><line x1="110" y1="158" x2="110" y2="262" stroke="#9AA1B5" stroke-width="2"/><line x1="58" y1="210" x2="162" y2="210" stroke="#9AA1B5" stroke-width="2"/><circle cx="110" cy="210" r="7" fill="#C9CEDB" stroke="#2B2B3A" stroke-width="3"/>`;
+EXAMPLE ASSEMBLY PART (bicycle rear wheel, enter "left"):
+<circle cx="110" cy="205" r="58" fill="none" stroke="${INK}" stroke-width="11"/><circle cx="110" cy="205" r="50" fill="none" stroke="#A3ABBD" stroke-width="2.5"/><path d="M110 155 L110 255 M60 205 L160 205 M75 170 L145 240 M145 170 L75 240" stroke="#A3ABBD" stroke-width="2" stroke-linecap="round"/><circle cx="110" cy="205" r="9" fill="#D9DEE7" stroke="${INK}" stroke-width="3"/><circle cx="107" cy="202" r="2.5" fill="#FFFFFF" opacity="0.55"/>
+
+EXAMPLE TRANSFORMATION (two consecutive states of a square sheet folded into a triangle; same shape order):
+state "to-vuong": <polygon points="120,60 280,60 280,220 120,220" fill="#FFD166" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><polygon points="120,220 280,220 280,220 120,220" fill="#E5B03F"/><path d="M120 60 L280 220" stroke="${INK}" stroke-width="2" stroke-dasharray="6 5"/>
+state "tam-giac": <polygon points="120,60 280,60 280,220 280,220" fill="#FFD166" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><polygon points="120,60 280,220 280,220 120,60" fill="#E5B03F"/><path d="M120 60 L280 220" stroke="${INK}" stroke-width="2.5"/>`;
 
 function userMessage(question: string): string {
   const data = JSON.stringify({ question }).replace(/`/g, "\\u0060");
@@ -78,7 +90,7 @@ function geminiHowto(apiKey: string): HowtoGenerate {
       config: {
         systemInstruction: systemPrompt,
         temperature: 0.5,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 16384,
         responseMimeType: "application/json",
         thinkingConfig: thinkingConfigFor(model),
         abortSignal: signal,
@@ -99,7 +111,7 @@ function extractJSON(raw: string): string {
 /** RawGuide (chuỗi SVG chưa lọc) → HowtoGuide an toàn. null nếu không còn đủ để vẽ. */
 export function finalizeGuide(raw: RawGuide): HowtoGuide | null {
   const parts = raw.parts
-    .map((p) => ({ id: p.id, label: p.label, enter: p.enter, nodes: sanitizeSvg(p.svg) }))
+    .map((p) => ({ id: p.id, label: p.label, enter: p.enter, nodes: snapTree(sanitizeSvg(p.svg)) }))
     .filter((p, i, all) => p.nodes.length > 0 && all.findIndex((q) => q.id === p.id) === i);
   if (!parts.length) return null;
   const steps = normalizeSteps(parts, raw.steps);

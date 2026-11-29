@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../../app/api/howto/route";
 import { sanitizeSvg } from "@/howto/sanitize";
-import { partStates, visibleAt, type HowtoResponse, type SvgNode } from "@/howto/schema";
+import { morphPairs, partStates, visibleAt, type HowtoResponse, type SvgNode } from "@/howto/schema";
 import { BIKE_GUIDE, STAR_GUIDE } from "@/howto/mockGuides";
 import { buildHowto, finalizeGuide, parseGuide } from "@/server/howto";
 
@@ -47,10 +47,13 @@ describe("các bước cộng dồn", () => {
 
   it("biến đổi: mỗi lúc chỉ một trạng thái, trạng thái trung gian không thành bóng mờ", () => {
     const g = finalizeGuide(STAR_GUIDE)!;
-    expect([...visibleAt(g, 2)]).toEqual(["pentagon"]);
+    expect([...visibleAt(g, 2)]).toEqual(["luon-nut"]);
     const s = partStates(g, 2);
-    expect(s.get("strip")).toBe("gone");
-    expect(s.get("star")).toBe("ghost");
+    expect(s.get("dai-giay")).toBe("gone");
+    expect(s.get("ngoi-sao")).toBe("ghost");
+    expect(morphPairs(g, 2)).toEqual([["uon-vong", "luon-nut"]]);
+    // mọi trạng thái cùng số hình để morph liền mạch
+    expect(new Set(g.parts.map((p) => p.nodes.length)).size).toBe(1);
   });
 });
 
@@ -137,5 +140,25 @@ describe("schema khoan dung", () => {
     expect(g.parts[0].id).toBe("banh-sau");
     expect(g.steps[0].show).toEqual(["banh-sau"]);
     expect(g.steps[0].title).toBe("Lắp");
+  });
+});
+
+describe("morph & bảng màu", () => {
+  it("nội suy hai vòng điểm: t=0 là A, t=1 là B, màu chuyển dần", async () => {
+    const { morphShapes, resample } = await import("@/howto/morph");
+    const sq = (x: number) => ({ ring: resample([[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]], 72, true), closed: true, fill: "#000000", stroke: "none", strokeWidth: 0, opacity: 1 });
+    const a = sq(0);
+    const b = { ...sq(100), fill: "#FFFFFF" };
+    const mid = morphShapes([a], [b], 0.5)[0];
+    const cx = mid.ring.reduce((s, p) => s + p[0], 0) / mid.ring.length;
+    expect(cx).toBeCloseTo(55, 0);
+    expect(mid.fill).toBe("#808080");
+    expect(morphShapes([a], [], 1)[0].opacity).toBe(0);
+  });
+
+  it("màu lạ bị kéo về bảng màu, none giữ nguyên", async () => {
+    const { snapColor } = await import("@/howto/palette");
+    expect(snapColor("#E8505B")).toMatch(/^#(E4572E|E07A5F)$/);
+    expect(snapColor("none")).toBe("none");
   });
 });
