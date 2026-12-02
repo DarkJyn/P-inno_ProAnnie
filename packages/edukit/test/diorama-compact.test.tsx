@@ -19,6 +19,11 @@ describe("expandSteps: chương trình Diorama rút gọn", () => {
     ]);
   });
 
+  it("hai bước liền nhau không trùng hình thẻ nếu bước sau còn hiệu ứng khác", () => {
+    const steps = expandSteps([["cloud_form"], ["cloud_dark", "rain"], ["cloud_dark"]]);
+    expect(steps.map((s) => s.picture)).toEqual(["cloud", "rain", "cloud"]);
+  });
+
   it("không có kế hoạch: nhãn mặc định của hiệu ứng đầu", () => {
     expect(expandSteps([["evaporate"], "rain"])).toEqual([
       { label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"] },

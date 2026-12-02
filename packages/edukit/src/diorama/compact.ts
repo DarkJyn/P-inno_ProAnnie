@@ -60,7 +60,10 @@ export function expandSteps(raw: unknown, planSteps?: readonly string[]): Expand
     } else continue;
     const first = parts.fx[0] ? DIORAMA_FX[parts.fx[0]] : undefined;
     const step: ExpandedStep = { label: own || text(planSteps?.[out.length]) || first?.label || "", fx: parts.fx };
-    const picture = parts.picture ?? first?.picture;
+    // hình của thẻ bước: hiệu ứng đầu, trừ khi trùng hình thẻ ngay trước và bước này còn hiệu ứng khác hình
+    const prev = out[out.length - 1]?.picture;
+    const fresh = parts.fx.map((f) => DIORAMA_FX[f]!.picture).find((p) => p !== prev);
+    const picture = parts.picture ?? fresh ?? first?.picture;
     if (picture) step.picture = picture;
     out.push(step);
   }
