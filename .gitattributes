@@ -1,0 +1,2 @@
+# File sinh tự động được so khớp từng byte trong test: luôn dùng LF, kể cả khi checkout trên Windows.
+*.generated.ts text eol=lf
