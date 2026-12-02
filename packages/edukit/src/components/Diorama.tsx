@@ -4,12 +4,14 @@ import { useReducedMotion } from "motion/react";
 import { defineComponent, useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import { quizResultMessage } from "@proannie/contracts";
 import { useFocusStep } from "../focus";
+import { usePlanInfo } from "../plan";
 import { PictureGlyph } from "../pictures";
-import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, PLACE_HINTS, resolvePlace, resolveTarget } from "../diorama/vocab";
+import { DIORAMA_TARGETS, resolvePlace, resolveTarget } from "../diorama/vocab";
+import { expandQuiz, expandSteps } from "../diorama/compact";
 import { quizOptions, sceneAt } from "../diorama/state";
 import { useDioramaStep } from "../diorama/useDioramaStep";
 import { DioramaCanvas, DioramaLoadContext } from "../diorama/DioramaCanvas";
-import { Panel, arr, cat, pictureItem, speak, str, type PictureItem } from "./shared";
+import { Panel, cat, speak, str, type PictureItem } from "./shared";
 import { ProcessStepsView } from "./ProcessSteps";
 import { CycleView } from "./Cycle";
 import { QUIZ_ACTION_TYPE, SpeakerIcon } from "./Quiz";
@@ -20,18 +22,11 @@ export const MAX_DIORAMA_STEPS = 6;
 
 export type { DioramaCanvasProps } from "../diorama/DioramaCanvas";
 
-const dioramaStep = pictureItem.extend({
-  fx: z.array(z.string()).optional().describe("Effect keys that play during this step"),
-});
-type DioramaStep = z.infer<typeof dioramaStep>;
-
-const PLACE_LIST = DIORAMA_PLACES.map((p) => `"${p}" (${PLACE_HINTS[p]})`).join("; ");
-const FX_LIST = Object.entries(DIORAMA_FX)
-  .map(([k, d]) => `"${k}" (${d.hint})`)
-  .join("; ");
-const TARGET_LIST = Object.entries(DIORAMA_TARGETS)
-  .map(([k, d]) => `"${k}" (${d.hint})`)
-  .join("; ");
+const dioramaStep = z.union([
+  z.array(z.string()),
+  z.string(),
+  z.object({ label: z.string().optional(), picture: z.string().optional(), fx: z.array(z.string()).optional() }),
+]);
 
 /**
  * Hàng thẻ bước nằm đè ở mép dưới sa bàn 3D. Bé 5–8 tuổi chưa đọc tốt và lời đã do Annie nói,
@@ -91,6 +86,7 @@ function DioramaQuiz({
 }) {
   return (
     <div className="ek-dio-quiz" data-picks={hidden ? "hidden" : "cards"} role="group" aria-label={question || undefined}>
+      {question ? (
       <button
         type="button"
         className="ek-tap ek-quiz-say ek-dio-say"
@@ -102,6 +98,7 @@ function DioramaQuiz({
       >
         <SpeakerIcon />
       </button>
+      ) : null}
       <div className={hidden ? "ek-sr" : "ek-dio-picks"}>
         {options.map((t) => {
           const p = picked.find((x) => x.target === t);
@@ -127,19 +124,19 @@ function DioramaQuiz({
 export const Diorama = defineComponent({
   name: "Diorama",
   description:
-    "A small animated 3D diorama that ACTS OUT a natural phenomenon step by step (why it rains, the water cycle). Pick one place; each step lists the effects that play while Annie talks about it. Effects place themselves. Same number and order of steps as plan.steps. It can carry its own quiz: the child answers by TAPPING a thing in the scene.",
+    "A small animated 3D diorama that ACTS OUT a natural phenomenon step by step. You write only keys: step labels and the quiz question come from the plan. See the Diorama rules for the keys.",
   props: z.object({
-    place: z.string().describe(`Landscape key. One of: ${PLACE_LIST}`),
-    steps: z.array(dioramaStep).describe(`2-6 steps in order: {label, picture, fx}. fx is a list of effect keys from: ${FX_LIST}`),
-    loop: z.boolean().optional().describe("true for a cycle (after the last step it starts again)"),
+    place: z.string().describe("Place key"),
+    steps: z
+      .array(dioramaStep)
+      .describe('One entry per plan step, in order. Each entry is a list of effect keys, e.g. ["cloud_dark", "rain"], or a picture key such as "frog" when no effect fits'),
+    loop: z.boolean().optional().describe("true for kind cycle"),
     quiz: z
-      .object({ question: z.string(), answer: z.string() })
+      .union([z.string(), z.object({ question: z.string().optional(), answer: z.string() })])
       .optional()
-      .describe(
-        `Tap-in-the-scene quiz: {question, answer}. question = plan.quiz.question (Annie reads it; it is not shown). answer = the key of the thing to tap, one of: ${TARGET_LIST}. Only things that are in the scene at the last step can be the answer.`,
-      ),
+      .describe('Key of the thing the child must TAP to answer plan.quiz, e.g. "cloud"'),
     things: z
-      .array(z.object({ picture: z.string(), label: z.string().optional() }))
+      .array(z.union([z.string(), z.object({ picture: z.string(), label: z.string().optional() })]))
       .optional()
       .describe("Up to 4 extra picture keys standing on the ground; usually omitted"),
     title: z.string().optional(),
@@ -148,9 +145,8 @@ export const Diorama = defineComponent({
     const focus = useFocusStep();
     const trigger = useTriggerAction();
     const streaming = useIsStreaming();
-    const steps = arr<DioramaStep>(props.steps)
-      .filter((s) => !!s && typeof s === "object")
-      .slice(0, MAX_DIORAMA_STEPS);
+    const info = usePlanInfo();
+    const steps = expandSteps(props.steps, info.steps).slice(0, MAX_DIORAMA_STEPS);
     const place = resolvePlace(props.place);
     const loop = !!props.loop;
     const load = useContext(DioramaLoadContext);
@@ -164,9 +160,9 @@ export const Diorama = defineComponent({
     const state = sceneAt(place, steps, step, props.things);
 
     // ----- câu đố chạm vào vật -----
-    const quiz = props.quiz && typeof props.quiz === "object" ? props.quiz : undefined;
+    const quiz = expandQuiz(props.quiz, info.question);
     const answer = resolveTarget(quiz?.answer, place);
-    const question = str(quiz?.question);
+    const question = quiz?.question ?? "";
     const [picked, setPicked] = useState<Picked[]>([]);
     const [feedback, setFeedback] = useState<{ target: string; ok: boolean; n: number } | null>(null);
     const solved = picked.some((p) => p.correct);

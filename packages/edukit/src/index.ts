@@ -5,6 +5,8 @@ export { DIORAMA_PLACES, DIORAMA_FX, type DioramaPlace } from "./diorama/vocab";
 export { edukitFixtures } from "./fixtures";
 export { DIORAMA_DEMOS, type DioramaDemo } from "./fixtures/dioramas";
 export { FocusStepProvider, useFocusStep } from "./focus";
+export { PlanProvider, usePlanInfo, type PlanInfo } from "./plan";
+export { expandSteps, expandQuiz, type ExpandedStep } from "./diorama/compact";
 export {
   PICTURE_KEYS,
   PICTURE_CATEGORIES,
