@@ -38,4 +38,11 @@ describe("createFpsWatch", () => {
     for (let i = 0; i < 300; i++) t = w.sample(16.7);
     expect(t).toBe(0);
   });
+
+  it("máy cực chậm (mọi khung đều dài hơn nửa giây) vẫn bị hạ bậc tới 3", () => {
+    const w = createFpsWatch();
+    let t: number = 0;
+    for (let i = 0; i < 20; i++) t = w.sample(600);
+    expect(t).toBe(3);
+  });
 });

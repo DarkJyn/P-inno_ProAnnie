@@ -81,7 +81,9 @@ export const Diorama = defineComponent({
     // "2d" cho tới khi engine báo sẵn sàng; engine hỏng thì ở lại 2D cho hết lần hiển thị này.
     const [mode, setMode] = useState<"2d" | "3d">("2d");
     const [failed, setFailed] = useState(false);
-    const { step, replay } = useDioramaStep({ count: steps.length, focus, loop, enabled: mode === "3d" && !reduce });
+    // Tự diễn ngay từ lúc engine còn đang nạp (không chờ mode = "3d"): state đầu tiên engine nhận phải là bước 1,
+    // nếu không sa bàn sẽ mở màn bằng cảnh cuối (mưa) rồi mới lùi về nắng.
+    const { step, replay } = useDioramaStep({ count: steps.length, focus, loop, enabled: !failed && !reduce });
     return (
       <Panel kind="diorama" label={str(props.title)}>
         <div className="ek-dio" data-mode={mode} data-place={place} data-loop={loop ? "" : undefined}>

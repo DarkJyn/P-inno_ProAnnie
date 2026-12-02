@@ -163,6 +163,13 @@ describe("Diorama với engine 3D", () => {
     expect(lastState(f.engine).step).toBe(2);
   });
 
+  it("không có focus: state ĐẦU TIÊN engine nhận đã là bước 1 (không mở màn bằng cảnh mưa)", async () => {
+    const f = fakeEngine();
+    mount(f, null);
+    await flush();
+    expect((f.engine.setState.mock.calls[0]![0] as SceneState).step).toBe(1);
+  });
+
   it("không có focus: tự diễn từ bước 1", async () => {
     const f = fakeEngine();
     mount(f, null);
