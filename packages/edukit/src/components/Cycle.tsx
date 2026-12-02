@@ -65,6 +65,96 @@ function CycleGrid({ steps, focus }: { steps: PictureItem[]; focus: number | nul
   );
 }
 
+/** Vòng bước có mũi tên quay về đầu (phần thân của Cycle; Diorama dùng lại làm bản 2D khi loop). */
+export function CycleView({ steps: all, focus, center }: { steps: PictureItem[]; focus: number | null; center?: string }): ReactElement {
+  const reduce = useReducedMotion();
+  const steps = all.slice(0, MAX_STEPS);
+  const n = Math.max(steps.length, 1);
+  const gap = n <= 3 ? 30 : n === 4 ? 25 : 19; // độ hở quanh mỗi thẻ (độ)
+  const small = n > 4;
+  const [box, narrow] = useNarrow<HTMLDivElement>(440);
+  return (
+    <div ref={box} style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+      {narrow && steps.length > 1 ? (
+        <CycleGrid steps={steps} focus={focus} />
+      ) : (
+        <div style={{ position: "relative", width: "100%", maxWidth: "var(--ek-cycle-max, 540px)", aspectRatio: "1 / 1" }}>
+          <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible" }} aria-hidden="true">
+            {/* đường ray tròn nhạt làm nền cho vòng */}
+            <circle cx="50" cy="50" r={R} fill="none" stroke="var(--ek-color-bg-sunk, #FFF1D6)" strokeWidth={7} />
+            {steps.length > 1 &&
+              steps.map((_, i) => {
+                const to = (i + 1) % n;
+                const a0 = -90 + (i * 360) / n + gap;
+                const a1 = -90 + ((i + 1) * 360) / n - gap;
+                const p0 = polar(a0);
+                const p1 = polar(a1 - 3);
+                const tip = polar(a1);
+                const into = stepState(focus, to, n) === "active";
+                const dim = focus != null && !into && stepState(focus, to, n) === "dim";
+                const color = into ? C.primary : cat(to + 1);
+                const d = `M${p2(p0.x)} ${p2(p0.y)} A${R} ${R} 0 0 1 ${p2(p1.x)} ${p2(p1.y)}`;
+                // đầu mũi tên: tam giác theo tiếp tuyến chiều kim đồng hồ tại `tip`
+                const t = ((a1 + 90) * Math.PI) / 180;
+                const nx = Math.cos(t + Math.PI / 2);
+                const ny = Math.sin(t + Math.PI / 2);
+                const back = { x: tip.x - Math.cos(t) * 4.2, y: tip.y - Math.sin(t) * 4.2 };
+                const head = `M${p2(tip.x + Math.cos(t) * 1.2)} ${p2(tip.y + Math.sin(t) * 1.2)}L${p2(back.x + nx * 3.2)} ${p2(back.y + ny * 3.2)}L${p2(back.x - nx * 3.2)} ${p2(back.y - ny * 3.2)}Z`;
+                return (
+                  <g key={i} data-arrow={i + 1} data-active={into || undefined} opacity={dim ? 0.8 : 1}>
+                    <path d={d} fill="none" stroke={C.ink} strokeWidth={into ? 4.6 : 3.8} strokeLinecap="round" />
+                    <path d={d} fill="none" stroke={color} strokeWidth={into ? 2.6 : 2} strokeLinecap="round" />
+                    {!reduce && (
+                      <path
+                        d={d}
+                        className={into ? "ek-flow" : focus == null ? "ek-flow-once" : undefined}
+                        fill="none"
+                        stroke={C.surface}
+                        strokeWidth={0.9}
+                        strokeLinecap="round"
+                        opacity={into || focus == null ? 0.85 : 0}
+                        style={{ animationDelay: `${i * 0.3}s` }}
+                      />
+                    )}
+                    <path d={head} fill={color} stroke={C.ink} strokeWidth={1} strokeLinejoin="round" />
+                  </g>
+                );
+              })}
+          </svg>
+          {center ? (
+            <div
+              style={{
+                position: "absolute",
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%,-50%)",
+                width: small ? "22%" : "26%",
+                aspectRatio: "1 / 1",
+                borderRadius: 999,
+                background: C.surface,
+                border: `3px dashed var(--ek-color-border, #F6E3BF)`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <PictureGlyph name={center} size={small ? 60 : 84} />
+            </div>
+          ) : null}
+          {steps.map((s, i) => {
+            const p = polar(-90 + (i * 360) / n);
+            return (
+              <div key={i} style={{ position: "absolute", left: `${p2(p.x)}%`, top: `${p2(p.y)}%`, transform: "translate(-50%,-50%)" }}>
+                <StepTile item={s} index={i} state={stepState(focus, i, steps.length)} size={small ? 50 : 64} style={{ width: small ? 112 : 136 }} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const Cycle = defineComponent({
   name: "Cycle",
   description:
@@ -76,92 +166,9 @@ export const Cycle = defineComponent({
   }),
   component: ({ props }) => {
     const focus = useFocusStep();
-    const reduce = useReducedMotion();
-    const steps = arr<PictureItem>(props.steps).slice(0, MAX_STEPS);
-    const n = Math.max(steps.length, 1);
-    const gap = n <= 3 ? 30 : n === 4 ? 25 : 19; // độ hở quanh mỗi thẻ (độ)
-    const small = n > 4;
-    const [box, narrow] = useNarrow<HTMLDivElement>(440);
     return (
       <Panel kind="cycle" label={str(props.title)}>
-        <div ref={box} style={{ width: "100%", display: "flex", justifyContent: "center" }}>
-          {narrow && steps.length > 1 ? (
-            <CycleGrid steps={steps} focus={focus} />
-          ) : (
-            <div style={{ position: "relative", width: "100%", maxWidth: "var(--ek-cycle-max, 540px)", aspectRatio: "1 / 1" }}>
-              <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible" }} aria-hidden="true">
-                {/* đường ray tròn nhạt làm nền cho vòng */}
-                <circle cx="50" cy="50" r={R} fill="none" stroke="var(--ek-color-bg-sunk, #FFF1D6)" strokeWidth={7} />
-                {steps.length > 1 &&
-                  steps.map((_, i) => {
-                    const to = (i + 1) % n;
-                    const a0 = -90 + (i * 360) / n + gap;
-                    const a1 = -90 + ((i + 1) * 360) / n - gap;
-                    const p0 = polar(a0);
-                    const p1 = polar(a1 - 3);
-                    const tip = polar(a1);
-                    const into = stepState(focus, to, n) === "active";
-                    const dim = focus != null && !into && stepState(focus, to, n) === "dim";
-                    const color = into ? C.primary : cat(to + 1);
-                    const d = `M${p2(p0.x)} ${p2(p0.y)} A${R} ${R} 0 0 1 ${p2(p1.x)} ${p2(p1.y)}`;
-                    // đầu mũi tên: tam giác theo tiếp tuyến chiều kim đồng hồ tại `tip`
-                    const t = ((a1 + 90) * Math.PI) / 180;
-                    const nx = Math.cos(t + Math.PI / 2);
-                    const ny = Math.sin(t + Math.PI / 2);
-                    const back = { x: tip.x - Math.cos(t) * 4.2, y: tip.y - Math.sin(t) * 4.2 };
-                    const head = `M${p2(tip.x + Math.cos(t) * 1.2)} ${p2(tip.y + Math.sin(t) * 1.2)}L${p2(back.x + nx * 3.2)} ${p2(back.y + ny * 3.2)}L${p2(back.x - nx * 3.2)} ${p2(back.y - ny * 3.2)}Z`;
-                    return (
-                      <g key={i} data-arrow={i + 1} data-active={into || undefined} opacity={dim ? 0.8 : 1}>
-                        <path d={d} fill="none" stroke={C.ink} strokeWidth={into ? 4.6 : 3.8} strokeLinecap="round" />
-                        <path d={d} fill="none" stroke={color} strokeWidth={into ? 2.6 : 2} strokeLinecap="round" />
-                        {!reduce && (
-                          <path
-                            d={d}
-                            className={into ? "ek-flow" : focus == null ? "ek-flow-once" : undefined}
-                            fill="none"
-                            stroke={C.surface}
-                            strokeWidth={0.9}
-                            strokeLinecap="round"
-                            opacity={into || focus == null ? 0.85 : 0}
-                            style={{ animationDelay: `${i * 0.3}s` }}
-                          />
-                        )}
-                        <path d={head} fill={color} stroke={C.ink} strokeWidth={1} strokeLinejoin="round" />
-                      </g>
-                    );
-                  })}
-              </svg>
-              {props.center ? (
-                <div
-                  style={{
-                    position: "absolute",
-                    left: "50%",
-                    top: "50%",
-                    transform: "translate(-50%,-50%)",
-                    width: small ? "22%" : "26%",
-                    aspectRatio: "1 / 1",
-                    borderRadius: 999,
-                    background: C.surface,
-                    border: `3px dashed var(--ek-color-border, #F6E3BF)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <PictureGlyph name={props.center} size={small ? 60 : 84} />
-                </div>
-              ) : null}
-              {steps.map((s, i) => {
-                const p = polar(-90 + (i * 360) / n);
-                return (
-                  <div key={i} style={{ position: "absolute", left: `${p2(p.x)}%`, top: `${p2(p.y)}%`, transform: "translate(-50%,-50%)" }}>
-                    <StepTile item={s} index={i} state={stepState(focus, i, steps.length)} size={small ? 50 : 64} style={{ width: small ? 112 : 136 }} />
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <CycleView steps={arr<PictureItem>(props.steps)} focus={focus} center={props.center} />
       </Panel>
     );
   },

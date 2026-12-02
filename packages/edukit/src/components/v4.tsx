@@ -218,6 +218,23 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
 /* vòng tròn: thẻ bước nhô ra ngoài khung vòng → chừa chỗ để không đè lên tiêu đề / hình bên dưới */
 .ek-panel[data-ek="cycle"]{padding:0 0 40px}
 .ek-panel[data-ek="cycle"] .ek-panel-title{margin-bottom:40px}
+
+/* ---------- Diorama: sa bàn 3D + hàng thẻ bước ---------- */
+.ek-dio{width:100%;display:flex;flex-direction:column;align-items:center;gap:var(--ek-space-3,12px)}
+.ek-dio[data-mode="2d"][data-loop]{padding:40px 0}
+.ek-dio-view{position:relative;width:100%;aspect-ratio:16/10;max-height:min(58vh,560px);border-radius:26px;overflow:hidden;
+  background:linear-gradient(180deg,#bfe6ff 0%,#e6f6ff 58%,#fff6dc 100%);box-shadow:0 8px 0 ${EDGE},${DROP},${HI};
+  touch-action:pan-y;cursor:grab}
+.ek-dio-view:active{cursor:grabbing}
+.ek-dio-view>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ek-dio[data-mode="2d"]>.ek-dio-view{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;box-shadow:none}
+.ek-dio-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
+.ek-dio-chip{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;background:${tint(T, 26)};--ek-ec:${TEDGE};
+  font-weight:800;font-size:clamp(14px,1.5vw,17px);line-height:1.15;color:${INK};text-align:left;max-width:230px}
+.ek-dio-num{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:999px;background:${S};color:${INK};
+  box-shadow:0 3px 0 ${TEDGE};font-size:16px}
+.ek-dio-chip[aria-current="step"]{background:${tint(T, 62)};--ek-ring:${ring(C.primary)}}
+.ek-dio-chip[aria-current="step"] .ek-dio-num{background:${C.secondary}}
 `;
 
 export function EdukitV4Styles() {

@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
+import { Renderer } from "@openuidev/react-lang";
+import { edukitLibrary } from "../src/library";
+import { FocusStepProvider } from "../src/focus";
+import { DioramaSteps } from "../src/components/Diorama";
+import { END_HOLD_MS, STEP_MS, useDioramaStep } from "../src/diorama/useDioramaStep";
+
+afterEach(cleanup);
+
+const STEPS = `[{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}]`;
+const RAIN = `root = Scene("Vì sao trời mưa?", [rain], "rain")
+rain = Diorama("coast", ${STEPS}, [], true)`;
+
+const renderErrors = (onError: ReturnType<typeof vi.fn>) =>
+  onError.mock.calls.flatMap((c) => c[0]).filter((e: { code: string }) => e.code === "render-error");
+
+describe("Diorama (jsdom, không WebGL)", () => {
+  it("bản 2D đủ 4 bước, dạng vòng vì loop", () => {
+    const { container } = render(<Renderer response={RAIN} library={edukitLibrary} />);
+    const dio = container.querySelector('[data-ek="diorama"] .ek-dio');
+    expect(dio?.getAttribute("data-mode")).toBe("2d");
+    expect(dio?.getAttribute("data-place")).toBe("coast");
+    expect(container.querySelectorAll(".ek-tile")).toHaveLength(4);
+    expect(container.querySelector("[data-arrow]")).not.toBeNull();
+  });
+
+  it("không loop: bản 2D dạng hàng bước, không có mũi tên vòng", () => {
+    const { container } = render(<Renderer response={`root = Scene("X", [d])\nd = Diorama("coast", ${STEPS})`} library={edukitLibrary} />);
+    expect(container.querySelectorAll(".ek-tile")).toHaveLength(4);
+    expect(container.querySelector("[data-arrow]")).toBeNull();
+  });
+
+  it("focus_step làm nổi đúng bước", () => {
+    const { container } = render(
+      <FocusStepProvider step={2}>
+        <Renderer response={RAIN} library={edukitLibrary} />
+      </FocusStepProvider>,
+    );
+    expect(container.querySelector('.ek-tile[data-state="active"]')?.getAttribute("data-step")).toBe("2");
+  });
+
+  it("khóa lạ và dữ liệu méo không gây lỗi render", () => {
+    const onError = vi.fn();
+    const { container } = render(
+      <Renderer response={`root = Scene("X", [d])\nd = Diorama("mars", [{label: "Một", fx: "teleport"}])`} library={edukitLibrary} onError={onError} />,
+    );
+    expect(renderErrors(onError)).toEqual([]);
+    expect(container.querySelectorAll(".ek-tile")).toHaveLength(1);
+  });
+
+  for (const frac of [0.2, 0.4, 0.6, 0.8]) {
+    it(`cắt ở ${frac * 100}%: không ném lỗi`, () => {
+      expect(() =>
+        render(<Renderer response={RAIN.slice(0, Math.floor(RAIN.length * frac))} library={edukitLibrary} isStreaming />),
+      ).not.toThrow();
+    });
+  }
+
+  it("hơn 6 bước thì chỉ vẽ 6", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => `{label: "Bước ${i + 1}", picture: "sun"}`).join(", ");
+    const { container } = render(<Renderer response={`root = Scene("X", [d])\nd = Diorama("coast", [${eight}])`} library={edukitLibrary} />);
+    expect(container.querySelectorAll(".ek-tile")).toHaveLength(6);
+  });
+});
+
+describe("DioramaSteps (hàng thẻ bước của chế độ 3D)", () => {
+  const steps = [
+    { label: "Mặt Trời sưởi ấm nước", picture: "sun" },
+    { label: "Hơi nước bay lên", picture: "steam" },
+  ];
+
+  it("đánh dấu bước đang diễn và gọi onPick khi bấm", () => {
+    const onPick = vi.fn();
+    const { container } = render(<DioramaSteps steps={steps} step={2} onPick={onPick} />);
+    const chips = container.querySelectorAll("button.ek-dio-chip");
+    expect(chips).toHaveLength(2);
+    expect(chips[0]!.getAttribute("aria-current")).toBeNull();
+    expect(chips[1]!.getAttribute("aria-current")).toBe("step");
+    expect(chips[1]!.textContent).toContain("Hơi nước bay lên");
+    fireEvent.click(chips[0]!);
+    expect(onPick).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("useDioramaStep", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  type P = { count: number; focus: number | null; loop: boolean; enabled: boolean };
+  const hook = (p: P) => renderHook((props: P) => useDioramaStep(props), { initialProps: p });
+  const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("tự chạy 1→2→3 rồi nối vòng", () => {
+    const h = hook({ count: 3, focus: null, loop: true, enabled: true });
+    expect(h.result.current.step).toBe(1);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(2);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(3);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(1);
+  });
+
+  it("không loop: dừng thêm 2 giây ở bước cuối", () => {
+    const h = hook({ count: 2, focus: null, loop: false, enabled: true });
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(2);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(2);
+    tick(END_HOLD_MS);
+    expect(h.result.current.step).toBe(1);
+  });
+
+  it("focus thắng, kẹp theo count", () => {
+    const h = hook({ count: 4, focus: 9, loop: true, enabled: true });
+    expect(h.result.current.step).toBe(4);
+    tick(STEP_MS * 3);
+    expect(h.result.current.step).toBe(4);
+  });
+
+  it("replay khi có focus: diễn một lần rồi về focus", () => {
+    const h = hook({ count: 4, focus: 2, loop: true, enabled: true });
+    act(() => h.result.current.replay(4));
+    expect(h.result.current.step).toBe(4);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(2);
+  });
+
+  it("focus mới hủy replay", () => {
+    const h = hook({ count: 4, focus: 2, loop: true, enabled: true });
+    act(() => h.result.current.replay(4));
+    h.rerender({ count: 4, focus: 3, loop: true, enabled: true });
+    expect(h.result.current.step).toBe(3);
+  });
+
+  it("replay khi không có focus: tự chạy tiếp từ bước vừa chạm", () => {
+    const h = hook({ count: 4, focus: null, loop: true, enabled: true });
+    act(() => h.result.current.replay(3));
+    expect(h.result.current.step).toBe(3);
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(4);
+  });
+
+  it("enabled=false: đứng ở bước cuối, không tự chạy", () => {
+    const h = hook({ count: 4, focus: null, loop: true, enabled: false });
+    expect(h.result.current.step).toBe(4);
+    tick(20000);
+    expect(h.result.current.step).toBe(4);
+  });
+
+  it("count tăng khi stream không về lại bước 1", () => {
+    const h = hook({ count: 2, focus: null, loop: true, enabled: true });
+    tick(STEP_MS);
+    expect(h.result.current.step).toBe(2);
+    h.rerender({ count: 3, focus: null, loop: true, enabled: true });
+    expect(h.result.current.step).toBe(2);
+  });
+
+  it("count = 0 thì step = 0", () => {
+    expect(hook({ count: 0, focus: null, loop: true, enabled: true }).result.current.step).toBe(0);
+  });
+});

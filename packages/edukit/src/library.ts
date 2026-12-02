@@ -1,7 +1,7 @@
 import { createLibrary } from "@openuidev/react-lang";
 import { Scene, SCENE_CHILDREN } from "./components/Scene";
 
-/** Thư viện OpenUI của EduKit: root = Scene + 19 component con (tổng 20). */
+/** Thư viện OpenUI của EduKit: root = Scene + 20 component con (tổng 21). */
 export const edukitLibrary = createLibrary({
   root: "Scene",
   components: [Scene, ...SCENE_CHILDREN],
@@ -9,7 +9,7 @@ export const edukitLibrary = createLibrary({
     { name: "Root", components: ["Scene"] },
     { name: "Math", components: ["CountingObjects", "NumberLine", "PartWhole", "EqualGroups", "FractionBar", "ClockFace", "ShapeSet", "MeasureBars", "PictureGraph"] },
     { name: "Language", components: ["SyllableBuilder"] },
-    { name: "Explain", components: ["ProcessSteps", "Cycle", "LabeledScene", "Compare", "Timeline", "SortGroups", "FoodChain", "Picture"] },
+    { name: "Explain", components: ["ProcessSteps", "Cycle", "LabeledScene", "Compare", "Timeline", "SortGroups", "FoodChain", "Diorama", "Picture"] },
     { name: "Interact", components: ["Quiz"] },
   ],
 });

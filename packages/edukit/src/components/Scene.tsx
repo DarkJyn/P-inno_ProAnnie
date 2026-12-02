@@ -22,6 +22,7 @@ import { SortGroups } from "./SortGroups";
 import { MeasureBars } from "./MeasureBars";
 import { PictureGraph } from "./PictureGraph";
 import { FoodChain } from "./FoodChain";
+import { Diorama } from "./Diorama";
 import { BACKDROPS, EdukitV2Styles, SceneBackdrop, pickBackdrop } from "./v2";
 import { EdukitV3Styles } from "./v3";
 import { EdukitV4Styles } from "./v4";
@@ -45,6 +46,7 @@ export const SCENE_CHILDREN = [
   MeasureBars,
   PictureGraph,
   FoodChain,
+  Diorama,
   Quiz,
   Picture,
 ] as const;
@@ -67,6 +69,7 @@ const childRef = z.union([
   MeasureBars.ref,
   PictureGraph.ref,
   FoodChain.ref,
+  Diorama.ref,
   Quiz.ref,
   Picture.ref,
 ]);
