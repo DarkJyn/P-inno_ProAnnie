@@ -17,5 +17,5 @@ export function createSlots(max: number): { tryAcquire(owner: object): boolean; 
   };
 }
 
-/** Tối đa 2 sa bàn 3D sống cùng lúc trên một trang. */
-export const dioramaSlots = createSlots(2);
+/** Tối đa 4 sa bàn 3D sống cùng lúc trên một trang (Thư viện hình hiện 4 thẻ một màn hình; máy yếu sẽ tự hạ bậc theo tốc độ khung hình). */
+export const dioramaSlots = createSlots(4);

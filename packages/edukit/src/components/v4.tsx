@@ -235,7 +235,7 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
 .ek-dio-frame{position:relative;width:100%}
 .ek-dio[data-mode="2d"]>.ek-dio-frame{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 /* thẻ bước: chỉ số + hình, nằm đè ở mép dưới sa bàn (không chiếm thêm diện tích) */
-.ek-dio-steps{list-style:none;margin:0;padding:0;position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;
+.ek-dio-steps{list-style:none;margin:0;padding:0;position:absolute;left:0;right:0;bottom:12px;z-index:2;display:flex;justify-content:center;
   gap:12px;pointer-events:none}
 .ek-dio-chip{pointer-events:auto;position:relative;display:grid;place-items:center;width:56px;height:56px;padding:0;border-radius:999px;
   background:${S};--ek-ec:${TEDGE}}
@@ -245,7 +245,7 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
 .ek-dio-chip[aria-current="step"] .ek-dio-num{background:${C.secondary}}
 /* câu đố chạm vào vật: không chữ, chỉ nút loa (và thẻ hình ở bản 2D) */
 .ek-dio{position:relative}
-.ek-dio-quiz[data-picks="hidden"]{position:absolute;left:12px;bottom:12px}
+.ek-dio-quiz[data-picks="hidden"]{position:absolute;left:12px;bottom:12px;z-index:2}
 .ek-dio-say{width:56px;height:56px}
 .ek-dio[data-quiz="ask"] .ek-dio-say{animation:ek-say 2.4s ease-in-out 3}
 .ek-dio-quiz[data-picks="cards"]{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;width:100%}

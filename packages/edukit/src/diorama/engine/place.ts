@@ -34,6 +34,8 @@ export interface Place {
   targets: Record<string, TargetSpot>;
   /** Điểm camera nhìn vào (mặc định do engine chọn). */
   look?: THREE.Vector3;
+  /** Khoảng cách camera so với mặc định (> 1 lùi ra xa, < 1 lại gần). */
+  zoom?: number;
   /** Không gian: nền trời đêm, ánh sáng chỉ từ Mặt Trời của chính địa hình. */
   space?: boolean;
   update(t: number, dt: number, levels: Levels): void;

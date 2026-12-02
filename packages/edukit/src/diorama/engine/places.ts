@@ -199,7 +199,9 @@ function buildGarden(): Place {
     root,
     anchors,
     targets,
-    look: V(0, 1.15, 0.6),
+    // nhìn thấp xuống để phần dưới đất (hạt, rễ) nằm phía trên hàng thẻ bước
+    look: V(0, 0.55, 0.6),
+    zoom: 1.1,
     update(t, _dt, lv: Levels) {
       sway(trees, t, lv.wind ?? 0);
       sway(sprouts, t * 1.5, (lv.wind ?? 0) * 1.4);
@@ -216,7 +218,7 @@ function buildPond(): Place {
   const FLOOR = -1.5;
   const MAT = {
     bed: clay(0xcdb38a, { roughness: 0.95, clearcoat: 0 }),
-    water: new THREE.MeshPhysicalMaterial({ color: 0x57bdf2, roughness: 0.15, transparent: true, opacity: 0.5, depthWrite: false, clearcoat: 1 }),
+    water: new THREE.MeshPhysicalMaterial({ color: 0x57bdf2, roughness: 0.15, transparent: true, opacity: 0.34, depthWrite: false, clearcoat: 1 }),
     stone: clay(0xb9c0c9, { roughness: 0.8 }),
     weed: clay(0x3fae6a, { roughness: 0.7 }),
     pad: clay(0x53c36e, { roughness: 0.6 }),
@@ -318,7 +320,9 @@ function buildPond(): Place {
     root,
     anchors,
     targets,
-    look: V(0, 1.3, 0.4),
+    // nhìn thấp xuống để phần dưới nước nằm phía trên hàng thẻ bước
+    look: V(0, 0.7, 0.4),
+    zoom: 1.08,
     update(t, _dt, lv: Levels) {
       const wind = lv.wind ?? 0;
       sway(trees, t, wind);
@@ -420,7 +424,8 @@ function buildSpace(): Place {
     root,
     anchors,
     targets,
-    look: V(0, 1.9, 0),
+    look: V(0, 1.75, 0),
+    zoom: 0.8,
     space: true,
     update(t, dt, lv: Levels) {
       spinV = approach(spinV, speed(lv.earth_spin, 0.25, 0.8, 2.4), dt, 2);

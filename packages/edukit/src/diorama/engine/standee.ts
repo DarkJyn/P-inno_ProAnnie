@@ -111,7 +111,7 @@ export function createStandee(a: PlaceAnchors, home: THREE.Vector3, size: number
       let s = size;
       if (mode === "stand") target.copy(home);
       else {
-        s = size * 0.62;
+        s = size * 0.85;
         const mid = (water.y + floor.y) / 2 - SIZE * s * 0.5;
         if (mode === "float") target.set(water.x, water.y - SIZE * s * 0.35 + Math.sin(t * 1.6) * 0.05, water.z + 0.6);
         else if (mode === "swim") target.set(water.x + Math.sin(t * 0.7) * spreadX * 0.42, mid + Math.sin(t * 1.9) * 0.1, water.z + 0.9);

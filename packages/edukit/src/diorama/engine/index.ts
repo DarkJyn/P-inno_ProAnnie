@@ -213,7 +213,7 @@ export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): vo
     for (const x of [m.standee, ...m.things]) x.object.rotation.y = -yaw;
     if (snap) look.copy(lookTarget);
     else look.lerp(lookTarget, 1 - Math.exp(-2.6 * dt));
-    cam.position.copy(CAM_OFFSET).multiplyScalar(pullBack).add(base);
+    cam.position.copy(CAM_OFFSET).multiplyScalar(pullBack * (m.place.zoom ?? 1)).add(base);
     cam.position.x = base.x + (look.x - base.x) * 0.6;
     cam.lookAt(look);
     cam.updateMatrixWorld();

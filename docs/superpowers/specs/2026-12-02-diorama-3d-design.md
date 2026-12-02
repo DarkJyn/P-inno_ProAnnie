@@ -159,6 +159,16 @@ Người dùng: "các bước không cần ghi text ra như vậy, rất tốn d
   - Đáp án của plan không phải vật trong cảnh (hoặc model cho khóa lạ) thì Illustrator dùng thẻ `Quiz` như trước. Đây là giới hạn người dùng đã được báo khi chọn.
 - Các quyết định của người viết thiết kế: số vật được đánh dấu (tối đa 4), cách chọn vật gây nhiễu (theo thứ tự cố định của bảng), hình thức vòng sáng, và việc thêm nút ẩn cho bàn phím / trình đọc màn hình.
 
+### 4.8 Giai đoạn 2 đã làm (2026-12-02)
+
+- Đủ 5 địa hình (`coast`, `meadow`, `garden`, `pond`, `space`) và 25 hiệu ứng trong `packages/edukit/src/diorama/vocab.ts`; địa hình mặc định khi khóa lạ là `meadow`.
+- Tấm đứng vẽ bằng đúng tranh SVG của thư viện Picture; ở ao, `swim` / `float` / `sink` diễn bằng hình của chính bước đó. Prop `things` hiện thành tấm đứng phụ.
+- Nền trời đổi theo ngày / hoàng hôn / đêm; `space` luôn là trời đêm, ánh sáng chỉ từ Mặt Trời.
+- Sa bàn chỉ chạy 3D khi đang ở trong màn hình, tối đa 4 cái cùng lúc trên một trang (thay cho "một cái" ở 4.5: Thư viện hình hiện 4 thẻ một màn hình); cái còn lại hiện bản 2D.
+- Fixture `process_steps` là sa bàn vườn "Hạt lớn thành cây". Thư viện hình có thêm mục "Sa bàn 3D theo từng địa hình" (9 cảnh mẫu, `DIORAMA_DEMOS`).
+- Lời dặn của Annie (`persona.ts`) và prompt của Studio: với hiện tượng tự nhiên, câu đố hỏi về một vật bé thấy trong hình để bé trả lời bằng cách chạm. Đây là thay đổi so với mục 2 ("không đổi persona"), người dùng đồng ý ngày 2026-12-02.
+- Chưa làm: huy hiệu số bước trong cảnh 3D; benchmark với Gemini thật; cập nhật `docs/design/design-system.md`.
+
 ## 5. Thứ tự làm
 
 1. Engine + địa hình `coast` + các hiệu ứng của ví dụ mưa, chạy trọn trên `/talk` ở mock mode, có dự phòng 2D và nối `focus_step`. Bước này đã phải đổi fixture `cycle` (mock mode lấy hình từ fixture) và giữ một ví dụ `Cycle` riêng trong prompt; làm trên nhánh riêng, chưa triển khai. Dừng ở đây để người dùng xem và góp ý về "độ wow" trước khi nhân rộng.
