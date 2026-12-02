@@ -24,8 +24,8 @@ export interface DioramaEngine {
 
 /** Thời điểm "đóng băng" cho tư thế tĩnh: hạt mưa / hơi nước rải đều, không dồn một chỗ. */
 const STILL_T = 2.4;
-const LOOK = new THREE.Vector3(0, 2.15, 0);
-const CAM = new THREE.Vector3(0, 6.4, 12.6);
+const LOOK = new THREE.Vector3(0, 1.85, 0);
+const CAM = new THREE.Vector3(0, 6.3, 14.4);
 
 export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): void }): DioramaEngine {
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
@@ -191,7 +191,11 @@ export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): vo
       }
       // camera chỉ lướt nhẹ (12% quãng đường) về phía chỗ đang diễn
       lookTarget.copy(LOOK);
-      if (n) lookTarget.lerp(sum.multiplyScalar(1 / n), 0.12);
+      if (n) {
+        sum.multiplyScalar(1 / n);
+        // lướt ngang là chính; lướt dọc rất ít để đế sa bàn và bầu trời luôn nằm trọn trong khung
+        lookTarget.set(LOOK.x + (sum.x - LOOK.x) * 0.12, LOOK.y + (sum.y - LOOK.y) * 0.04, LOOK.z);
+      }
       if (still) {
         canvas.style.transition = "none";
         canvas.style.opacity = "0.35";

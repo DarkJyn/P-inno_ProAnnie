@@ -106,8 +106,8 @@ function sunShine(a: PlaceAnchors): FxInstance {
       rays.rotation.z = spin;
       rays.scale.setScalar(1 + 0.12 * f.a * (0.5 + 0.5 * Math.sin(t * 4)));
       coreMat.emissiveIntensity = 0.4 + 0.5 * f.a;
-      beamMat.opacity = 0.2 * f.a * (0.82 + 0.18 * Math.sin(t * 2.3));
-      glowMat.opacity = 0.3 * f.a * (0.8 + 0.2 * Math.sin(t * 2.3 + 1));
+      beamMat.opacity = 0.1 * f.a * (0.82 + 0.18 * Math.sin(t * 2.3));
+      glowMat.opacity = 0.2 * f.a * (0.8 + 0.2 * Math.sin(t * 2.3 + 1));
       beam.visible = glow.visible = f.a > 0.01;
       light.intensity = 14 * f.a;
     },
@@ -120,7 +120,7 @@ function evaporate(a: PlaceAnchors): FxInstance {
   const MAX = 60;
   const f = fader();
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false });
-  const puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 12, 10), mat, MAX);
+  const puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 12, 10), mat, MAX);
   puffs.frustumCulled = false;
   let share = 1;
   const top = a.cloud.clone().setY(a.cloud.y - 0.55);
