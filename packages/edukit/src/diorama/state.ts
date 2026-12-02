@@ -2,7 +2,7 @@
  * Hàm thuần: (địa hình, các bước, bước đang diễn) → mô tả cảnh. Không đụng React hay three.js
  * nên test được ở Node; component và engine 3D chỉ việc vẽ theo mô tả này.
  */
-import { isKnownPicture, normalizePictureKey } from "../pictures";
+import { isKnownPicture, normalizePictureKey } from "../pictures/keys";
 import { DIORAMA_FX, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget, type DioramaPlace, type StandeeMode } from "./vocab";
 
 export interface DioramaStepInput {

@@ -22,6 +22,10 @@ export interface FxDef {
   needs?: string;
   /** Hiệu ứng diễn bằng chính hình (`picture`) của bước: tấm đứng bơi / nổi / chìm. */
   standee?: StandeeMode;
+  /** Khóa Picture cho thẻ bước khi chương trình chỉ ghi khóa hiệu ứng. */
+  picture: string;
+  /** Nhãn tiếng Việt mặc định của bước (khi không có nhãn từ kế hoạch). */
+  label: string;
   /** Mô tả tiếng Anh ngắn cho prompt. */
   hint: string;
 }
@@ -38,35 +42,35 @@ const LAND = ["coast", "meadow", "garden", "pond"] as const;
 
 export const DIORAMA_FX: Record<string, FxDef> = {
   // trời
-  sun_shine: { group: "sky", places: LAND, hint: "the Sun shines brightly and warms things" },
-  day: { group: "sky", places: LAND, hint: "daytime, the Sun is high" },
-  sunset: { group: "sky", places: LAND, hint: "the Sun goes down, the sky turns orange" },
-  night: { group: "sky", places: LAND, hint: "night: the Moon and stars come out" },
+  sun_shine: { group: "sky", places: LAND, picture: "sun", label: "Mặt Trời chiếu nắng", hint: "the Sun shines brightly and warms things" },
+  day: { group: "sky", places: LAND, picture: "sun", label: "Ban ngày trời sáng", hint: "daytime, the Sun is high" },
+  sunset: { group: "sky", places: LAND, picture: "sunrise", label: "Mặt Trời lặn", hint: "the Sun goes down, the sky turns orange" },
+  night: { group: "sky", places: LAND, picture: "moon", label: "Đêm có trăng sao", hint: "night: the Moon and stars come out" },
   // nước và thời tiết
-  evaporate: { group: null, places: ["coast", "pond"], hint: "water vapour rises from the water into the sky" },
-  cloud_form: { group: "cloud", places: LAND, hint: "a white cloud puffs up in the sky" },
-  cloud_dark: { group: "cloud", places: LAND, hint: "the cloud grows heavy and grey" },
-  rain: { group: "precip", places: LAND, needs: "cloud_form", hint: "rain falls from the cloud" },
-  snow: { group: "precip", places: LAND, needs: "cloud_form", hint: "snow falls from the cloud" },
-  lightning: { group: null, places: LAND, needs: "cloud_form", hint: "lightning flashes from the cloud" },
-  rainbow: { group: null, places: LAND, hint: "a rainbow appears" },
-  wind: { group: null, places: LAND, hint: "wind blows, trees sway" },
-  river_flow: { group: null, places: ["coast"], hint: "the river flows fast to the sea" },
+  evaporate: { group: null, places: ["coast", "pond"], picture: "steam", label: "Hơi nước bay lên", hint: "water vapour rises from the water into the sky" },
+  cloud_form: { group: "cloud", places: LAND, picture: "cloud", label: "Mây hiện ra", hint: "a white cloud puffs up in the sky" },
+  cloud_dark: { group: "cloud", places: LAND, picture: "cloud", label: "Mây đen nặng dần", hint: "the cloud grows heavy and grey" },
+  rain: { group: "precip", places: LAND, needs: "cloud_form", picture: "rain", label: "Mưa rơi xuống", hint: "rain falls from the cloud" },
+  snow: { group: "precip", places: LAND, needs: "cloud_form", picture: "snow", label: "Tuyết rơi", hint: "snow falls from the cloud" },
+  lightning: { group: null, places: LAND, needs: "cloud_form", picture: "lightning", label: "Chớp lóe sáng", hint: "lightning flashes from the cloud" },
+  rainbow: { group: null, places: LAND, picture: "rainbow", label: "Cầu vồng hiện ra", hint: "a rainbow appears" },
+  wind: { group: null, places: LAND, picture: "wind", label: "Gió thổi mạnh", hint: "wind blows, trees sway" },
+  river_flow: { group: null, places: ["coast"], picture: "sea", label: "Sông chảy ra biển", hint: "the river flows fast to the sea" },
   // cây (vườn)
-  seed: { group: "plant", places: ["garden"], hint: "a seed lies in the soil" },
-  sprout: { group: "plant", places: ["garden"], hint: "the seed sprouts: a root goes down, a shoot comes up" },
-  grow: { group: "plant", places: ["garden"], hint: "the plant grows tall with leaves" },
-  bloom: { group: "plant", places: ["garden"], hint: "the plant flowers" },
-  fruit: { group: "plant", places: ["garden"], hint: "the plant bears fruit" },
-  leaves_fall: { group: "plant", places: ["garden"], hint: "the leaves fall off" },
+  seed: { group: "plant", places: ["garden"], picture: "seed", label: "Hạt nằm trong đất", hint: "a seed lies in the soil" },
+  sprout: { group: "plant", places: ["garden"], picture: "sprout", label: "Hạt nảy mầm", hint: "the seed sprouts: a root goes down, a shoot comes up" },
+  grow: { group: "plant", places: ["garden"], picture: "plant", label: "Cây lớn lên", hint: "the plant grows tall with leaves" },
+  bloom: { group: "plant", places: ["garden"], picture: "flower", label: "Cây nở hoa", hint: "the plant flowers" },
+  fruit: { group: "plant", places: ["garden"], picture: "apple", label: "Cây kết quả", hint: "the plant bears fruit" },
+  leaves_fall: { group: "plant", places: ["garden"], picture: "leaf", label: "Lá rụng xuống", hint: "the leaves fall off" },
   // không gian
-  earth_spin: { group: null, places: ["space"], hint: "the Earth spins: day on the side facing the Sun, night on the other" },
-  earth_orbit: { group: null, places: ["space"], hint: "the Earth travels around the Sun" },
-  moon_orbit: { group: null, places: ["space"], hint: "the Moon travels around the Earth" },
+  earth_spin: { group: null, places: ["space"], picture: "earth", label: "Trái Đất tự quay", hint: "the Earth spins: day on the side facing the Sun, night on the other" },
+  earth_orbit: { group: null, places: ["space"], picture: "sun", label: "Trái Đất quanh Mặt Trời", hint: "the Earth travels around the Sun" },
+  moon_orbit: { group: null, places: ["space"], picture: "moon", label: "Mặt Trăng quanh Trái Đất", hint: "the Moon travels around the Earth" },
   // ao: diễn bằng hình của chính bước đó
-  swim: { group: "body", places: ["pond"], standee: "swim", hint: "this step's picture swims under the water" },
-  float: { group: "body", places: ["pond"], standee: "float", hint: "this step's picture floats on the water" },
-  sink: { group: "body", places: ["pond"], standee: "sink", hint: "this step's picture sinks to the bottom" },
+  swim: { group: "body", places: ["pond"], standee: "swim", picture: "fish", label: "Bơi dưới nước", hint: "this step's picture swims under the water" },
+  float: { group: "body", places: ["pond"], standee: "float", picture: "leaf", label: "Nổi trên nước", hint: "this step's picture floats on the water" },
+  sink: { group: "body", places: ["pond"], standee: "sink", picture: "stone", label: "Chìm xuống đáy", hint: "this step's picture sinks to the bottom" },
 };
 
 const norm = (raw: unknown): string =>
