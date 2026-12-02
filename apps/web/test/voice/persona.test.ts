@@ -23,3 +23,11 @@ describe("persona: quy tắc an toàn cho trẻ (#19)", () => {
     expect(sec).toMatch(/KHÔNG gọi show_visual/);
   });
 });
+
+describe("persona: câu đố chạm vào vật trong hình", () => {
+  it("với hiện tượng tự nhiên, đáp án là tên một vật bé nhìn thấy trong hình", () => {
+    const sec = P.slice(P.indexOf("# Hình minh hoạ"));
+    expect(sec).toMatch(/chạm vào vật đó/);
+    for (const name of ["Mặt Trời", "đám mây", "hơi nước", "cầu vồng", "Mặt Trăng", "Trái Đất", "rễ cây"]) expect(sec).toContain(name);
+  });
+});

@@ -1,6 +1,7 @@
 import { VISUAL_KINDS } from "@proannie/contracts";
 import { edukitLibrary } from "./library";
 import { edukitFixtures } from "./fixtures";
+import { DIORAMA_DEMOS } from "./fixtures/dioramas";
 import { PICTURE_CATEGORIES } from "./pictures";
 import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, PLACE_HINTS } from "./diorama/vocab";
 
@@ -28,14 +29,21 @@ export const KIND_TO_COMPONENT: Record<(typeof VISUAL_KINDS)[number], string> = 
 /** Kind được phép dùng Diorama (sa bàn 3D) thay cho component chính khi chủ đề là hiện tượng tự nhiên. */
 export const DIORAMA_KINDS = ["process_steps", "cycle"] as const;
 
-/** Ví dụ thêm trong prompt, ngoài fixture theo kind: fixture `cycle` nay là Diorama nên cần một ví dụ Cycle riêng. */
+/**
+ * Ví dụ thêm trong prompt, ngoài fixture theo kind. Fixture `cycle` và `process_steps` nay là Diorama,
+ * nên cần ví dụ riêng cho Cycle và ProcessSteps; thêm một Diorama không phải bờ biển.
+ */
 export const PROMPT_EXTRA_EXAMPLES: readonly string[] = [
   `root = Scene("Vòng đời của ếch", [cycle], "frog")
 cycle = Cycle([{label: "Trứng ếch", picture: "egg"}, {label: "Nòng nọc", picture: "tadpole"}, {label: "Ếch con", picture: "frog"}, {label: "Ếch lớn đẻ trứng", picture: "frog"}])`,
+  `root = Scene("Rửa tay thật sạch", [steps, quiz], "soap")
+steps = ProcessSteps([{label: "Làm ướt tay", picture: "water-drop"}, {label: "Xoa xà phòng", picture: "soap"}, {label: "Rửa lại bằng nước", picture: "hand"}, {label: "Lau khô tay", picture: "sparkle"}])
+quiz = Quiz("Rửa tay cần gì?", [{label: "Xà phòng", picture: "soap"}, {label: "Kẹo", picture: "candy"}], "Xà phòng", "choose")`,
+  DIORAMA_DEMOS.find((d) => d.title === "Đồng cỏ: ngày và đêm")!.program,
 ];
 
 const DIORAMA_RULE =
-  `For kinds ${DIORAMA_KINDS.join(" and ")} with at least 2 steps: if the topic is a NATURAL PHENOMENON that one Diorama place and the listed effects can act out (for example why it rains, the water cycle), use Diorama instead of the usual component. ` +
+  `For kinds ${DIORAMA_KINDS.join(" and ")} with at least 2 steps: if the topic is a NATURAL PHENOMENON that one Diorama place and the listed effects can act out (for example why it rains, day and night, a rainbow, a storm, a seed growing into a plant, floating and sinking, the Earth spinning), use Diorama instead of the usual component. ` +
   "Give each step the `fx` that plays while Annie talks about it, keep the same steps in the same order as plan.steps, and set loop to true for kind cycle. " +
   "Use ONLY these keys. Places: " +
   DIORAMA_PLACES.map((p) => `"${p}" = ${PLACE_HINTS[p]}`).join("; ") +
@@ -43,7 +51,7 @@ const DIORAMA_RULE =
   Object.entries(DIORAMA_FX)
     .map(([k, d]) => `"${k}" = ${d.hint}`)
     .join("; ") +
-  ". If no place or effect fits (animals, life cycles, how-to steps, things people do), or you are unsure, use the usual component.";
+  ". A step with no fitting effect may leave fx out: its picture then stands in the scene. If no place fits (how-to steps, things people do, body parts), or you are unsure, use the usual component.";
 
 const DIORAMA_QUIZ_RULE =
   "Quiz with a Diorama: the child should answer by TAPPING a thing in the scene, with no text. If plan.quiz.answer names one of these tappable things, put the quiz INSIDE the Diorama as its `quiz` argument {question: plan.quiz.question, answer: \"<key>\"} and do NOT add a Quiz component. Tappable things: " +
@@ -53,7 +61,7 @@ const DIORAMA_QUIZ_RULE =
   ". The answer must be in the scene at the last step (the Sun, vapour, cloud and rain only exist if a step used their effect). If plan.quiz.answer is none of these things, add a normal Quiz after the Diorama instead.";
 
 /** Các ví dụ trong prompt (≥ 4 kind). */
-export const PROMPT_EXAMPLE_KINDS = ["cycle", "counting", "number_line", "labeled_scene", "clock", "equal_groups"] as const;
+export const PROMPT_EXAMPLE_KINDS = ["cycle", "process_steps", "counting", "number_line", "labeled_scene", "clock", "equal_groups"] as const;
 
 const PREAMBLE = `You are the Illustrator of ProAnnie, a voice tutor for Vietnamese children aged 5-8 (kindergarten 5-6, grade 1, grade 2).
 You receive a VisualPlan JSON {topic, ageBand, kind, keyIdea, steps?, data?, quiz?} and must output ONE OpenUI Lang program that draws a kid-friendly, icon-first picture for it.

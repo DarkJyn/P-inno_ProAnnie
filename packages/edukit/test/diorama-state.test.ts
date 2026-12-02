@@ -18,6 +18,8 @@ describe("sceneAt", () => {
       active: ["cloud_form"],
       settled: ["sun_shine", "evaporate"],
       standee: null,
+      standeeMode: "stand",
+      things: [],
     });
   });
 
@@ -33,7 +35,7 @@ describe("sceneAt", () => {
 
   it("khóa lạ: địa hình về mặc định, hiệu ứng bị bỏ, bước hiện tấm đứng", () => {
     const s = sceneAt("mars", [{ picture: "frog", fx: ["teleport"] }], 1);
-    expect(s).toEqual({ place: "coast", step: 1, active: [], settled: [], standee: "frog" });
+    expect(s).toMatchObject({ place: "meadow", step: 1, active: [], settled: [], standee: "frog" });
   });
 
   it("fx là chuỗi, viết hoa, gạch nối", () => {
@@ -43,25 +45,24 @@ describe("sceneAt", () => {
   it("n ngoài phạm vi và steps thiếu", () => {
     expect(sceneAt("coast", RAIN, 9).step).toBe(4);
     expect(sceneAt("coast", RAIN, -2).step).toBe(0);
-    expect(sceneAt("coast", undefined, 1)).toEqual({ place: "coast", step: 0, active: [], settled: [], standee: null });
+    expect(sceneAt("coast", undefined, 1)).toMatchObject({ place: "coast", step: 0, active: [], settled: [], standee: null });
     expect(sceneAt("coast", [{ label: "Hơi" } as never, null as never], 2).step).toBe(2);
   });
 
   it("bước 0: chưa có gì diễn", () => {
-    expect(sceneAt("coast", RAIN, 0)).toEqual({ place: "coast", step: 0, active: [], settled: [], standee: null });
+    expect(sceneAt("coast", RAIN, 0)).toMatchObject({ place: "coast", step: 0, active: [], settled: [], standee: null });
   });
 });
 
 describe("vocab", () => {
-  it("giai đoạn 1: coast và đúng 5 hiệu ứng, mọi hiệu ứng chạy được ở coast", () => {
-    expect([...DIORAMA_PLACES]).toEqual(["coast"]);
-    expect(Object.keys(DIORAMA_FX).sort()).toEqual(["cloud_dark", "cloud_form", "evaporate", "rain", "sun_shine"]);
-    for (const def of Object.values(DIORAMA_FX)) expect(def.places).toContain("coast");
+  it("năm hiệu ứng của ví dụ mưa đều chạy được ở coast", () => {
+    expect([...DIORAMA_PLACES]).toContain("coast");
+    for (const fx of ["cloud_dark", "cloud_form", "evaporate", "rain", "sun_shine"]) expect(DIORAMA_FX[fx]!.places).toContain("coast");
   });
 
   it("resolvePlace / resolveFx khoan dung", () => {
     expect(resolvePlace(" Coast ")).toBe("coast");
-    expect(resolvePlace(42)).toBe("coast");
+    expect(resolvePlace(42)).toBe("meadow");
     expect(resolveFx(["rain", "RAIN", "nope", 3, null], "coast")).toEqual(["rain"]);
     expect(resolveFx(undefined, "coast")).toEqual([]);
   });

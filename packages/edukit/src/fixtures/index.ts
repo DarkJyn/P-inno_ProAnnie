@@ -1,4 +1,11 @@
 import type { VisualKind } from "@proannie/contracts";
+import { DIORAMA_DEMOS } from "./dioramas";
+
+const demo = (title: string): string => {
+  const found = DIORAMA_DEMOS.find((d) => d.title === title);
+  if (!found) throw new Error(`Không có cảnh mẫu Diorama "${title}"`);
+  return found.program;
+};
 
 /**
  * Một chương trình OpenUI Lang mẫu cho mỗi `VisualKind` (tiếng Việt, đã rà kiến thức).
@@ -26,12 +33,9 @@ quiz = Quiz("2 × 3 bằng mấy?", ["5", "6", "8"], "6", "count", "orange")`,
 half = FractionBar(2, 1, "circle", "Chia đôi bằng nhau", "pizza")
 quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "pizza")`,
 
-  process_steps: `root = Scene("Hạt lớn thành cây", [steps, quiz], "sprout")
-steps = ProcessSteps([{label: "Gieo hạt xuống đất", picture: "seed"}, {label: "Tưới nước", picture: "water-drop"}, {label: "Hạt nảy mầm", picture: "sprout"}, {label: "Cây lớn lên", picture: "tree"}])
-quiz = Quiz("Cây cần gì để lớn?", [{label: "Nước", picture: "water-drop"}, {label: "Kẹo", picture: "candy"}, {label: "Đồ chơi", picture: "ball"}], "Nước", "choose")`,
+  process_steps: demo("Vườn: hạt lớn thành cây"),
 
-  cycle: `root = Scene("Vì sao trời mưa?", [rain], "rain")
-rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], true, {question: "Mây được tạo từ gì?", answer: "steam"})`,
+  cycle: demo("Bờ biển: vì sao trời mưa"),
 
   labeled_scene: `root = Scene("Các bộ phận của cây", [tree, quiz], "tree")
 tree = LabeledScene("tree", [{label: "Rễ", picture: "root", at: "bottom"}, {label: "Thân cây", picture: "wood", at: "bottom-left"}, {label: "Lá", picture: "leaf", at: "top-right"}, {label: "Hoa", picture: "flower", at: "top-left"}, {label: "Quả", picture: "apple", at: "right"}])

@@ -3,7 +3,7 @@
  * nên test được ở Node; component và engine 3D chỉ việc vẽ theo mô tả này.
  */
 import { isKnownPicture, normalizePictureKey } from "../pictures";
-import { DIORAMA_FX, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget, type DioramaPlace } from "./vocab";
+import { DIORAMA_FX, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget, type DioramaPlace, type StandeeMode } from "./vocab";
 
 export interface DioramaStepInput {
   label?: unknown;
@@ -19,13 +19,34 @@ export interface SceneState {
   active: string[];
   /** Kết quả còn lại của các bước trước (tĩnh nhẹ), theo thứ tự xuất hiện. */
   settled: string[];
-  /** Khóa Picture hiện thành "tấm đứng" khi bước đang diễn không có hiệu ứng nào chạy được. */
+  /**
+   * Khóa Picture hiện thành "tấm đứng" của bước đang diễn: khi bước không có hiệu ứng nào chạy được,
+   * hoặc khi hiệu ứng diễn bằng chính hình của bước (bơi / nổi / chìm). Tấm của bước trước không ở lại.
+   */
   standee: string | null;
+  standeeMode: StandeeMode;
+  /** Tấm đứng phụ (prop `things`), luôn có mặt. */
+  things: string[];
 }
 
-const groupOf = (fx: string) => DIORAMA_FX[fx]?.group ?? null;
+/** Số tấm đứng phụ tối đa. */
+export const MAX_THINGS = 4;
 
-export function sceneAt(place: unknown, steps: readonly DioramaStepInput[] | undefined, n: number): SceneState {
+const groupOf = (fx: string) => DIORAMA_FX[fx]?.group ?? null;
+const pictureKey = (raw: unknown): string | null => (isKnownPicture(raw) ? normalizePictureKey(raw) : null);
+
+function resolveThings(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    const key = pictureKey(item && typeof item === "object" ? (item as { picture?: unknown }).picture : item);
+    if (key && !out.includes(key)) out.push(key);
+    if (out.length >= MAX_THINGS) break;
+  }
+  return out;
+}
+
+export function sceneAt(place: unknown, steps: readonly DioramaStepInput[] | undefined, n: number, things?: unknown): SceneState {
   const p = resolvePlace(place);
   const list = Array.isArray(steps) ? steps : [];
   const step = Math.max(0, Math.min(list.length, Number.isFinite(n) ? Math.floor(n) : 0));
@@ -33,8 +54,9 @@ export function sceneAt(place: unknown, steps: readonly DioramaStepInput[] | und
 
   const active = step >= 1 ? fxOf(step - 1) : [];
   // Dòng thời gian các hiệu ứng trước bước đang diễn; duyệt ngược để hiệu ứng mới nhất của mỗi nhóm thắng.
+  // Hiệu ứng diễn bằng hình của bước (bơi / nổi / chìm) chỉ sống trong bước của nó.
   const before: string[] = [];
-  for (let i = 0; i < step - 1; i++) before.push(...fxOf(i));
+  for (let i = 0; i < step - 1; i++) before.push(...fxOf(i).filter((fx) => !DIORAMA_FX[fx]?.standee));
   const takenGroups = new Set(active.map(groupOf).filter((g) => g !== null));
   const kept: string[] = [];
   for (let i = before.length - 1; i >= 0; i--) {
@@ -55,20 +77,22 @@ export function sceneAt(place: unknown, steps: readonly DioramaStepInput[] | und
   }
 
   const picture = step >= 1 ? (list[step - 1] as DioramaStepInput | null | undefined)?.picture : undefined;
-  const standee = step >= 1 && active.length === 0 && isKnownPicture(picture) ? normalizePictureKey(picture) : null;
-  return { place: p, step, active, settled, standee };
+  const mode = active.map((fx) => DIORAMA_FX[fx]?.standee).find((m) => m !== undefined);
+  const standee = step >= 1 && (active.length === 0 || mode) ? pictureKey(picture) : null;
+  return { place: p, step, active, settled, standee, standeeMode: mode ?? "stand", things: resolveThings(things) };
 }
 
 /** Số vật tối đa được đánh dấu "chạm được" cho một câu đố (đáp án + vật gây nhiễu). */
 export const MAX_QUIZ_OPTIONS = 4;
 
-/** Vật này có đang hiện diện trong cảnh không? (vật gắn với hiệu ứng chỉ có khi hiệu ứng đó, hoặc hiệu ứng cùng nhóm, đang có) */
+/** Vật này có đang hiện diện trong cảnh không? */
 function present(target: string, s: SceneState): boolean {
   const def = DIORAMA_TARGETS[target];
   if (!def || !def.places.includes(s.place)) return false;
-  if (!def.fx) return true;
-  const g = groupOf(def.fx);
-  return [...s.active, ...s.settled].some((fx) => fx === def.fx || (g !== null && groupOf(fx) === g));
+  // chỉ xét những hiệu ứng chạy được ở địa hình này; không còn cái nào thì vật luôn có mặt
+  const when = (def.when ?? []).filter((fx) => DIORAMA_FX[fx]?.places.includes(s.place));
+  if (!when.length) return true;
+  return [...s.active, ...s.settled].some((fx) => when.includes(fx));
 }
 
 /**

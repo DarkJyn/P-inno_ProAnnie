@@ -1,24 +1,17 @@
 /**
- * Năm hiệu ứng của ví dụ "vì sao trời mưa": sun_shine, evaporate, cloud_form, cloud_dark, rain.
+ * Hiệu ứng nước của ví dụ "vì sao trời mưa": evaporate, cloud_form, cloud_dark, rain (Mặt Trời nằm ở sky.ts).
  * Mỗi hiệu ứng tự biết chỗ của mình qua các "neo" của địa hình (PlaceAnchors).
  * Mức 0 = tắt, 1 = kết quả còn lại của bước trước (tĩnh nhẹ), 2 = đang diễn (chuyển động mạnh).
  */
 import * as THREE from "three";
 import type { QualityTier } from "../quality";
-import type { PlaceAnchors } from "./coast";
+import type { FxInstance, PlaceAnchors } from "./place";
 import { approach, clay, hash, mesh, pop, smooth } from "./materials";
 
-export interface FxInstance {
-  object: THREE.Object3D;
-  setLevel(level: 0 | 1 | 2, instant: boolean): void;
-  update(t: number, dt: number): void;
-  setQuality(tier: QualityTier): void;
-  /** Chỗ camera lướt tới khi hiệu ứng đang diễn. */
-  focus: THREE.Vector3;
-}
+export type { FxInstance } from "./place";
 
 /** Hai giá trị mượt: `k` có mặt (0..1), `a` đang diễn (0..1). */
-function fader(rateK = 3.2, rateA = 2.6) {
+export function fader(rateK = 3.2, rateA = 2.6) {
   const f = {
     k: 0,
     a: 0,
@@ -40,93 +33,24 @@ function fader(rateK = 3.2, rateA = 2.6) {
   return f;
 }
 
-const dummy = new THREE.Object3D();
-const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
-
-/* ------------------------------ Mặt Trời ------------------------------ */
-
-function sunShine(a: PlaceAnchors): FxInstance {
-  const object = new THREE.Group();
-  const f = fader();
-  const sun = new THREE.Group();
-  sun.position.copy(a.sun);
-  object.add(sun);
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d00, emissiveIntensity: 0.45, roughness: 0.45 });
-  mesh(new THREE.SphereGeometry(0.62, 40, 28), coreMat, sun, false);
-  const dark = new THREE.MeshStandardMaterial({ color: 0x7a4a12, roughness: 0.4 });
-  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.055, 12, 10), dark, sun, false).position.set(s * 0.2, 0.1, 0.57);
-  const smile = mesh(new THREE.TorusGeometry(0.15, 0.028, 8, 20, Math.PI), dark, sun, false);
-  smile.rotation.z = Math.PI;
-  smile.position.set(0, -0.06, 0.58);
-  const rays = new THREE.Group();
-  sun.add(rays);
-  const rayGeo = new THREE.CapsuleGeometry(0.075, 0.26, 6, 12);
-  const rayMat = new THREE.MeshStandardMaterial({ color: 0xffd65c, emissive: 0xffa400, emissiveIntensity: 0.35, roughness: 0.5 });
-  const N = 10;
-  for (let i = 0; i < N; i++) {
-    const ang = (i / N) * Math.PI * 2;
-    const r = mesh(rayGeo, rayMat, rays, false);
-    r.position.set(Math.cos(ang) * 1.02, Math.sin(ang) * 1.02, 0);
-    r.rotation.z = ang - Math.PI / 2;
-  }
-
-  // vệt nắng chiếu xuống mặt biển
-  const up = a.sun.clone().sub(a.sea);
-  const len = up.length();
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xffe07a,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const beam = mesh(new THREE.CylinderGeometry(0.3, 1.7, len, 28, 1, true), beamMat, object, false);
-  beam.position.copy(a.sea).add(a.sun).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up.normalize());
-  const glowMat = beamMat.clone();
-  const glow = mesh(new THREE.CircleGeometry(1.7, 32), glowMat, object, false);
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.copy(a.sea).setY(a.sea.y + 0.02);
-  const light = new THREE.PointLight(0xffd27a, 0, 16, 1.6);
-  light.position.copy(a.sun);
-  object.add(light);
-
-  let spin = 0;
-  return {
-    object,
-    focus: a.sun.clone().lerp(a.sea, 0.45),
-    setLevel: (l, i) => f.set(l, i),
-    setQuality: () => {},
-    update(t, dt) {
-      f.step(dt);
-      spin += dt * (0.25 + 1.0 * f.a);
-      sun.visible = f.k > 0.01;
-      sun.scale.setScalar(pop(f.k) * (1 + 0.05 * f.a * Math.sin(t * 3.2)));
-      rays.rotation.z = spin;
-      rays.scale.setScalar(1 + 0.12 * f.a * (0.5 + 0.5 * Math.sin(t * 4)));
-      coreMat.emissiveIntensity = 0.4 + 0.5 * f.a;
-      beamMat.opacity = 0.1 * f.a * (0.82 + 0.18 * Math.sin(t * 2.3));
-      glowMat.opacity = 0.2 * f.a * (0.8 + 0.2 * Math.sin(t * 2.3 + 1));
-      beam.visible = glow.visible = f.a > 0.01;
-      light.intensity = 14 * f.a;
-    },
-  };
-}
+export const dummy = new THREE.Object3D();
+export const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /* ------------------------------ Bốc hơi ------------------------------ */
 
-function evaporate(a: PlaceAnchors): FxInstance {
+export function evaporate(a: PlaceAnchors): FxInstance {
   const MAX = 60;
   const f = fader();
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false });
   const puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 12, 10), mat, MAX);
   puffs.frustumCulled = false;
   let share = 1;
+  const water = a.water ?? a.ground;
+  const [spreadX, spreadZ] = a.waterSpread ?? [2.6, 3.6];
   const top = a.cloud.clone().setY(a.cloud.y - 0.55);
   return {
     object: puffs,
-    focus: a.sea.clone().lerp(a.cloud, 0.4),
+    focus: water.clone().lerp(a.cloud, 0.4),
     setLevel: (l, i) => f.set(l, i),
     setQuality: (tier) => (share = tier >= 1 ? 0.5 : 1),
     update(t, dt) {
@@ -138,11 +62,11 @@ function evaporate(a: PlaceAnchors): FxInstance {
       for (let i = 0; i < n; i++) {
         const u = (t * speed * (0.8 + 0.4 * hash(i, 1)) + hash(i, 2)) % 1;
         // xuất phát rải trên mặt biển, lên cao thì tụ dần về chỗ đám mây
-        const sx = a.sea.x + (hash(i, 3) - 0.5) * 2.6;
-        const sz = a.sea.z + (hash(i, 4) - 0.5) * 3.6;
+        const sx = water.x + (hash(i, 3) - 0.5) * spreadX;
+        const sz = water.z + (hash(i, 4) - 0.5) * spreadZ;
         const pull = u * u;
         const wob = Math.sin(t * 2.2 + i * 1.9) * 0.14 * (1 - u);
-        dummy.position.set(sx + (top.x - sx) * pull + wob, a.sea.y + (top.y - a.sea.y) * u, sz + (top.z - sz) * pull);
+        dummy.position.set(sx + (top.x - sx) * pull + wob, water.y + (top.y - water.y) * u, sz + (top.z - sz) * pull);
         dummy.scale.setScalar(Math.sin(Math.PI * Math.min(1, u * 1.05)) * (0.7 + 0.8 * hash(i, 5)));
         dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
@@ -155,7 +79,7 @@ function evaporate(a: PlaceAnchors): FxInstance {
 
 /* ------------------------------ Đám mây (dùng chung) ------------------------------ */
 
-interface CloudRig {
+export interface CloudRig {
   group: THREE.Group;
   formT: number;
   formA: number;
@@ -181,7 +105,7 @@ const PUFFS: [number, number, number, number][] = [
 const WHITE = new THREE.Color(0xffffff);
 const GREY = new THREE.Color(0x6f7c98);
 
-function cloudRig(a: PlaceAnchors): CloudRig {
+export function cloudRig(a: PlaceAnchors): CloudRig {
   const found = rigs.get(a);
   if (found) return found;
   const group = new THREE.Group();
@@ -231,7 +155,7 @@ function cloudRig(a: PlaceAnchors): CloudRig {
   return rig;
 }
 
-function cloudForm(a: PlaceAnchors): FxInstance {
+export function cloudForm(a: PlaceAnchors): FxInstance {
   const rig = cloudRig(a);
   return {
     object: rig.group,
@@ -247,7 +171,7 @@ function cloudForm(a: PlaceAnchors): FxInstance {
   };
 }
 
-function cloudDark(a: PlaceAnchors): FxInstance {
+export function cloudDark(a: PlaceAnchors): FxInstance {
   const rig = cloudRig(a);
   return {
     object: new THREE.Group(),
@@ -264,7 +188,7 @@ function cloudDark(a: PlaceAnchors): FxInstance {
 
 /* ------------------------------ Mưa ------------------------------ */
 
-function rain(a: PlaceAnchors): FxInstance {
+export function rain(a: PlaceAnchors): FxInstance {
   const MAX = 250;
   const RINGS = 14;
   const f = fader(3.2, 2.2);
@@ -325,12 +249,3 @@ function rain(a: PlaceAnchors): FxInstance {
     },
   };
 }
-
-/** Khóa ở đây phải khớp với DIORAMA_FX (vocab.ts). */
-export const FX_FACTORIES: Record<string, (a: PlaceAnchors) => FxInstance> = {
-  sun_shine: sunShine,
-  evaporate,
-  cloud_form: cloudForm,
-  cloud_dark: cloudDark,
-  rain,
-};

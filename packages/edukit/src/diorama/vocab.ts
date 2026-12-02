@@ -1,15 +1,18 @@
 /**
- * Từ vựng của Diorama: địa hình và hiệu ứng. Đây là NGUỒN DUY NHẤT mà prompt, hàm trạng thái (state.ts)
- * và engine 3D cùng đọc. Giai đoạn 1 chỉ có `coast` và 5 hiệu ứng của ví dụ "vì sao trời mưa".
+ * Từ vựng của Diorama: địa hình, hiệu ứng và vật chạm được. Đây là NGUỒN DUY NHẤT mà prompt,
+ * hàm trạng thái (state.ts) và engine 3D cùng đọc.
  */
-export const DIORAMA_PLACES = ["coast"] as const;
+export const DIORAMA_PLACES = ["coast", "meadow", "garden", "pond", "space"] as const;
 export type DioramaPlace = (typeof DIORAMA_PLACES)[number];
 
-/** Địa hình dùng khi model cho khóa lạ (giai đoạn 2 đổi thành "meadow"). */
-export const DEFAULT_PLACE: DioramaPlace = "coast";
+/** Địa hình dùng khi model cho khóa lạ. */
+export const DEFAULT_PLACE: DioramaPlace = "meadow";
 
 /** Cùng nhóm thì hiệu ứng xuất hiện sau thay hiệu ứng trước (không cộng dồn). */
-export type FxGroup = "sky" | "cloud" | "precip";
+export type FxGroup = "sky" | "cloud" | "precip" | "plant" | "body";
+
+/** Cách tấm đứng của bước chuyển động khi hiệu ứng dùng hình của bước. */
+export type StandeeMode = "stand" | "swim" | "float" | "sink";
 
 export interface FxDef {
   group: FxGroup | null;
@@ -17,20 +20,53 @@ export interface FxDef {
   places: readonly DioramaPlace[];
   /** Hiệu ứng phải có sẵn; thiếu (và không có hiệu ứng nào cùng nhóm với nó) thì tự thêm vào `settled`. */
   needs?: string;
+  /** Hiệu ứng diễn bằng chính hình (`picture`) của bước: tấm đứng bơi / nổi / chìm. */
+  standee?: StandeeMode;
   /** Mô tả tiếng Anh ngắn cho prompt. */
   hint: string;
 }
 
 export const PLACE_HINTS: Record<DioramaPlace, string> = {
   coast: "sea, sandy shore, meadow, mountains and a river (rain, water cycle, wind, rivers)",
+  meadow: "grassy hills with trees and flowers under a big sky (weather, rainbow, snow, wind, day and night)",
+  garden: "a garden bed cut open so you can see under the soil (a seed sprouting, roots, a plant growing, flowering, fruiting)",
+  pond: "a pond cut open so you can see under the water (frog or fish life, floating and sinking)",
+  space: "the Sun, the Earth and the Moon in space (day and night, the Earth spinning and going around the Sun, the Moon going around the Earth)",
 };
 
+const LAND = ["coast", "meadow", "garden", "pond"] as const;
+
 export const DIORAMA_FX: Record<string, FxDef> = {
-  sun_shine: { group: "sky", places: ["coast"], hint: "the Sun shines and warms the water" },
-  evaporate: { group: null, places: ["coast"], hint: "water vapour rises from the water into the sky" },
-  cloud_form: { group: "cloud", places: ["coast"], hint: "a white cloud puffs up in the sky" },
-  cloud_dark: { group: "cloud", places: ["coast"], hint: "the cloud grows heavy and grey" },
-  rain: { group: "precip", places: ["coast"], needs: "cloud_form", hint: "rain falls from the cloud" },
+  // trời
+  sun_shine: { group: "sky", places: LAND, hint: "the Sun shines brightly and warms things" },
+  day: { group: "sky", places: LAND, hint: "daytime, the Sun is high" },
+  sunset: { group: "sky", places: LAND, hint: "the Sun goes down, the sky turns orange" },
+  night: { group: "sky", places: LAND, hint: "night: the Moon and stars come out" },
+  // nước và thời tiết
+  evaporate: { group: null, places: ["coast", "pond"], hint: "water vapour rises from the water into the sky" },
+  cloud_form: { group: "cloud", places: LAND, hint: "a white cloud puffs up in the sky" },
+  cloud_dark: { group: "cloud", places: LAND, hint: "the cloud grows heavy and grey" },
+  rain: { group: "precip", places: LAND, needs: "cloud_form", hint: "rain falls from the cloud" },
+  snow: { group: "precip", places: LAND, needs: "cloud_form", hint: "snow falls from the cloud" },
+  lightning: { group: null, places: LAND, needs: "cloud_form", hint: "lightning flashes from the cloud" },
+  rainbow: { group: null, places: LAND, hint: "a rainbow appears" },
+  wind: { group: null, places: LAND, hint: "wind blows, trees sway" },
+  river_flow: { group: null, places: ["coast"], hint: "the river flows fast to the sea" },
+  // cây (vườn)
+  seed: { group: "plant", places: ["garden"], hint: "a seed lies in the soil" },
+  sprout: { group: "plant", places: ["garden"], hint: "the seed sprouts: a root goes down, a shoot comes up" },
+  grow: { group: "plant", places: ["garden"], hint: "the plant grows tall with leaves" },
+  bloom: { group: "plant", places: ["garden"], hint: "the plant flowers" },
+  fruit: { group: "plant", places: ["garden"], hint: "the plant bears fruit" },
+  leaves_fall: { group: "plant", places: ["garden"], hint: "the leaves fall off" },
+  // không gian
+  earth_spin: { group: null, places: ["space"], hint: "the Earth spins: day on the side facing the Sun, night on the other" },
+  earth_orbit: { group: null, places: ["space"], hint: "the Earth travels around the Sun" },
+  moon_orbit: { group: null, places: ["space"], hint: "the Moon travels around the Earth" },
+  // ao: diễn bằng hình của chính bước đó
+  swim: { group: "body", places: ["pond"], standee: "swim", hint: "this step's picture swims under the water" },
+  float: { group: "body", places: ["pond"], standee: "float", hint: "this step's picture floats on the water" },
+  sink: { group: "body", places: ["pond"], standee: "sink", hint: "this step's picture sinks to the bottom" },
 };
 
 const norm = (raw: unknown): string =>
@@ -66,22 +102,38 @@ export interface TargetDef {
   label: string;
   /** Khóa Picture cho thẻ hình ở bản 2D. */
   picture: string;
-  /** Hiệu ứng tạo ra vật này; vật chỉ có mặt khi hiệu ứng đó (hoặc hiệu ứng cùng nhóm) đang có trong cảnh. */
-  fx?: string;
+  /**
+   * Vật chỉ có mặt khi một trong các hiệu ứng này đang có trong cảnh. Hiệu ứng không chạy được ở địa hình
+   * đang xét thì không tính; nếu không còn hiệu ứng nào thì vật luôn có mặt (ví dụ Mặt Trời ở `space`).
+   */
+  when?: readonly string[];
   /** Mô tả tiếng Anh ngắn cho prompt. */
   hint: string;
 }
 
+const GROWN = ["sprout", "grow", "bloom", "fruit", "leaves_fall"] as const;
+
 /** Thứ tự ở đây cũng là thứ tự ưu tiên khi chọn vật gây nhiễu cho câu đố. */
 export const DIORAMA_TARGETS: Record<string, TargetDef> = {
-  sun: { places: ["coast"], label: "Mặt Trời", picture: "sun", fx: "sun_shine", hint: "the Sun" },
+  sun: { places: DIORAMA_PLACES, label: "Mặt Trời", picture: "sun", when: ["sun_shine", "day", "sunset"], hint: "the Sun" },
   sea: { places: ["coast"], label: "Biển", picture: "sea", hint: "the sea" },
-  steam: { places: ["coast"], label: "Hơi nước", picture: "steam", fx: "evaporate", hint: "the water vapour rising" },
-  cloud: { places: ["coast"], label: "Đám mây", picture: "cloud", fx: "cloud_form", hint: "the cloud" },
-  rain: { places: ["coast"], label: "Mưa", picture: "rain", fx: "rain", hint: "the falling rain" },
+  steam: { places: ["coast", "pond"], label: "Hơi nước", picture: "steam", when: ["evaporate"], hint: "the water vapour rising" },
+  cloud: { places: LAND, label: "Đám mây", picture: "cloud", when: ["cloud_form", "cloud_dark"], hint: "the cloud" },
+  rain: { places: LAND, label: "Mưa", picture: "rain", when: ["rain"], hint: "the falling rain" },
+  snow: { places: LAND, label: "Tuyết", picture: "snow", when: ["snow"], hint: "the falling snow" },
+  rainbow: { places: LAND, label: "Cầu vồng", picture: "rainbow", when: ["rainbow"], hint: "the rainbow" },
+  moon: { places: DIORAMA_PLACES, label: "Mặt Trăng", picture: "moon", when: ["night"], hint: "the Moon" },
+  earth: { places: ["space"], label: "Trái Đất", picture: "earth", hint: "the Earth" },
+  seed: { places: ["garden"], label: "Hạt giống", picture: "seed", when: ["seed"], hint: "the seed in the soil" },
+  root: { places: ["garden"], label: "Rễ cây", picture: "root", when: GROWN, hint: "the roots under the soil" },
+  plant: { places: ["garden"], label: "Cây con", picture: "sprout", when: GROWN, hint: "the plant above the soil" },
+  flower: { places: ["garden", "meadow"], label: "Bông hoa", picture: "flower", when: ["bloom"], hint: "the flower" },
+  fruit: { places: ["garden"], label: "Quả", picture: "apple", when: ["fruit", "leaves_fall"], hint: "the fruit" },
+  water: { places: ["pond"], label: "Mặt nước", picture: "water-drop", hint: "the pond water" },
+  lily: { places: ["pond"], label: "Lá súng", picture: "leaf", hint: "the lily pad" },
   river: { places: ["coast"], label: "Dòng sông", picture: "river", hint: "the river" },
   mountain: { places: ["coast"], label: "Ngọn núi", picture: "mountain", hint: "the mountains" },
-  tree: { places: ["coast"], label: "Cái cây", picture: "tree", hint: "a tree" },
+  tree: { places: ["coast", "meadow"], label: "Cái cây", picture: "tree", hint: "a tree" },
   house: { places: ["coast"], label: "Ngôi nhà", picture: "house", hint: "the little house" },
   boat: { places: ["coast"], label: "Con thuyền", picture: "boat", hint: "the sailboat" },
 };

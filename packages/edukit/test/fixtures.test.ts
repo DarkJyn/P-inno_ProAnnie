@@ -39,6 +39,14 @@ describe("edukitFixtures", () => {
     expect(Object.keys(edukitFixtures).sort()).toEqual([...VISUAL_KINDS].sort());
   });
 
+  it("fixture process_steps là sa bàn vườn: hạt lớn thành cây, câu đố chạm vào rễ", () => {
+    const main = (parser.parse(edukitFixtures.process_steps).root!.props.children as ElementNode[])[0];
+    expect(main.typeName).toBe("Diorama");
+    expect(main.props.place).toBe("garden");
+    expect(main.props.steps as unknown[]).toHaveLength(4);
+    expect(main.props.quiz).toEqual({ question: "Bộ phận nào hút nước?", answer: "root" });
+  });
+
   for (const kind of VISUAL_KINDS) {
     it(`${kind} parses with zero errors`, () => {
       const src = edukitFixtures[kind];

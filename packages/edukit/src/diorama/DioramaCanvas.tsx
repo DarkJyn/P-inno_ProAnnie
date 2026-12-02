@@ -4,15 +4,18 @@
  * Không dùng được 3D (không WebGL, engine nạp lỗi, mất context, máy quá chậm) → `onFail`, Diorama ở lại bản 2D.
  * File này KHÔNG import three (xem test diorama-no-static-three).
  */
-import { createContext, useEffect, useRef, type PointerEvent, type ReactElement } from "react";
+import { createContext, useEffect, useRef, useState, type PointerEvent, type ReactElement } from "react";
 import type { DioramaEngine } from "./engine";
 import type { SceneState } from "./state";
+import { dioramaSlots } from "./slots";
 
 export type DioramaCanvasProps = {
   state: SceneState;
   still: boolean;
   onFail(): void;
   onReady(): void;
+  /** Sa bàn ra khỏi màn hình (hoặc chưa tới lượt): engine đã được gỡ, hãy hiện bản 2D cho tới lần onReady sau. */
+  onSleep?(): void;
   /** Câu đố "chạm vào vật": các vật đang chạm được (engine vẽ vòng sáng lên chúng); null = không có câu đố lúc này. */
   quizTargets?: readonly string[] | null;
   /** Bé chạm (không phải kéo) trúng một vật trong `quizTargets`. */
@@ -55,6 +58,7 @@ export function DioramaCanvas({
   still,
   onFail,
   onReady,
+  onSleep,
   quizTargets = null,
   onPick,
   feedback = null,
@@ -62,10 +66,59 @@ export function DioramaCanvas({
 }: DioramaCanvasProps & { load?: DioramaLoader }): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<DioramaEngine | null>(null);
-  const latest = useRef({ state, still, onFail, onReady, quizTargets, onPick });
-  latest.current = { state, still, onFail, onReady, quizTargets, onPick };
+  const latest = useRef({ state, still, onFail, onReady, onSleep, quizTargets, onPick });
+  latest.current = { state, still, onFail, onReady, onSleep, quizTargets, onPick };
+
+  // Chỉ chạy 3D khi sa bàn đang ở trong màn hình và còn chỗ (trang nhiều hình như Thư viện, Studio).
+  // Không có IntersectionObserver (trình duyệt cũ, jsdom) thì coi như luôn trong màn hình.
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [live, setLive] = useState(typeof IntersectionObserver === "undefined");
+  // mỗi lần dựng lại dùng một <canvas> mới: canvas cũ đã bị thu hồi context khi gỡ engine
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const host = hostRef.current;
+    if (!host) return;
+    const owner = {};
+    let retry: ReturnType<typeof setInterval> | null = null;
+    let awake = false;
+    const stopRetry = () => {
+      if (retry) clearInterval(retry);
+      retry = null;
+    };
+    const wake = () => {
+      if (!dioramaSlots.tryAcquire(owner)) return false;
+      stopRetry();
+      awake = true;
+      setLive(true);
+      return true;
+    };
+    const io = new IntersectionObserver((entries) => {
+      const visible = entries[entries.length - 1]?.isIntersecting ?? false;
+      if (visible) {
+        if (!awake && !wake() && !retry) retry = setInterval(wake, 800);
+      } else {
+        stopRetry();
+        dioramaSlots.release(owner);
+        if (awake) {
+          awake = false;
+          setLive(false);
+          setGen((g) => g + 1);
+          latest.current.onSleep?.();
+        }
+      }
+    });
+    // quan sát khối .ek-dio (khung canvas bị thu nhỏ 1px khi đang ở bản 2D)
+    io.observe(host.closest(".ek-dio") ?? host);
+    return () => {
+      io.disconnect();
+      stopRetry();
+      dioramaSlots.release(owner);
+    };
+  }, []);
 
   useEffect(() => {
+    if (!live) return;
     const canvas = canvasRef.current;
     if (!canvas || !canWebGL()) {
       latest.current.onFail();
@@ -78,6 +131,8 @@ export function DioramaCanvas({
         if (dead) return;
         const engine = createDioramaEngine(canvas, { onFail: () => latest.current.onFail() });
         engineRef.current = engine;
+        // gán cleanup ngay: nếu các lệnh dưới ném lỗi thì engine vẫn được gỡ
+        cleanup = () => engine.dispose();
         engine.setStill(latest.current.still);
         engine.setState(latest.current.state);
         engine.setQuiz(latest.current.quizTargets ? [...latest.current.quizTargets] : null);
@@ -108,7 +163,7 @@ export function DioramaCanvas({
       engineRef.current = null;
       cleanup();
     };
-  }, [load]);
+  }, [load, live, gen]);
 
   // sceneAt trả object mới mỗi lần render; chỉ báo engine khi nội dung thật sự đổi
   const stateKey = JSON.stringify(state);
@@ -154,8 +209,8 @@ export function DioramaCanvas({
   };
 
   return (
-    <div className="ek-dio-view" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      <canvas ref={canvasRef} aria-hidden="true" />
+    <div ref={hostRef} className="ek-dio-view" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <canvas key={gen} ref={canvasRef} aria-hidden="true" />
     </div>
   );
 }

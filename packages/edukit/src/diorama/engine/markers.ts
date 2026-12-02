@@ -26,8 +26,7 @@ interface Marker {
   mode: "idle" | "ok" | "bad";
   t: number;
   phase: number;
-  /** Vị trí x gốc (phản hồi "sai" lắc quanh đây). */
-  home: number;
+  name: string;
 }
 
 export function createMarkers(spots: Record<string, TargetSpot>): {
@@ -46,11 +45,10 @@ export function createMarkers(spots: Record<string, TargetSpot>): {
   const rimGeo = new THREE.TorusGeometry(0.34, 0.085, 10, 36);
   const markers = new Map<string, Marker>();
   let i = 0;
-  for (const [name, spot] of Object.entries(spots)) {
+  for (const [name] of Object.entries(spots)) {
     // luôn vẽ đè lên cảnh để bé thấy được cả vòng nằm sau đám mây / ngọn núi
     const mat = new THREE.MeshBasicMaterial({ color: IDLE, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
     const group = new THREE.Group();
-    group.position.copy(spot.pos);
     group.visible = false;
     group.renderOrder = 10;
     const rimMat = new THREE.MeshBasicMaterial({ color: 0x1f2a44, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false });
@@ -63,7 +61,7 @@ export function createMarkers(spots: Record<string, TargetSpot>): {
     dot.renderOrder = 10;
     group.add(ring, dot);
     object.add(group);
-    markers.set(name, { group, mat, rimMat, wanted: false, k: 0, mode: "idle", t: 0, phase: i++ * 0.9, home: spot.pos.x });
+    markers.set(name, { group, mat, rimMat, wanted: false, k: 0, mode: "idle", t: 0, phase: i++ * 0.9, name });
   }
   const sphere = new THREE.Sphere();
   const hit = new THREE.Vector3();
@@ -99,12 +97,13 @@ export function createMarkers(spots: Record<string, TargetSpot>): {
     },
     update(t, dt, camera, snap) {
       markers.forEach((m) => {
+        // vật có thể di chuyển (Trái Đất, Mặt Trăng): vòng sáng bám theo mỗi khung hình
+        m.group.position.copy(spots[m.name]!.pos);
         if (m.mode === "idle") {
           m.k = snap ? (m.wanted ? 1 : 0) : approach(m.k, m.wanted ? 1 : 0, dt, 6);
           m.mat.color.copy(IDLE);
           m.mat.opacity = 0.95 * m.k;
           m.group.scale.setScalar(m.k * (1 + 0.14 * Math.sin(t * 4 + m.phase)));
-          m.group.position.x = m.home;
         } else {
           m.t += snap ? FEEDBACK_S : dt;
           const u = Math.min(1, m.t / FEEDBACK_S);
@@ -116,7 +115,7 @@ export function createMarkers(spots: Record<string, TargetSpot>): {
             m.mat.color.copy(BAD);
             m.mat.opacity = 0.95 * (1 - u * u);
             m.group.scale.setScalar(1);
-            m.group.position.x = m.home + Math.sin(u * Math.PI * 6) * 0.12 * (1 - u);
+            m.group.position.x += Math.sin(u * Math.PI * 6) * 0.12 * (1 - u);
           }
           if (u >= 1) {
             // vật đã chạm không nhấp nháy lại; Diorama sẽ bỏ nó khỏi danh sách chạm được

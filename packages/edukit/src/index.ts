@@ -3,6 +3,7 @@ export { edukitLibrary, edukitJSONSchema, type EdukitLibrary } from "./library";
 export { edukitPrompt, KIND_TO_COMPONENT, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES, DIORAMA_KINDS } from "./prompt";
 export { DIORAMA_PLACES, DIORAMA_FX, type DioramaPlace } from "./diorama/vocab";
 export { edukitFixtures } from "./fixtures";
+export { DIORAMA_DEMOS, type DioramaDemo } from "./fixtures/dioramas";
 export { FocusStepProvider, useFocusStep } from "./focus";
 export {
   PICTURE_KEYS,

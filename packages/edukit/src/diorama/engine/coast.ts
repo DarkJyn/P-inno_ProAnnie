@@ -4,18 +4,8 @@
  */
 import * as THREE from "three";
 import { clay, hash, mesh } from "./materials";
+import type { Levels, Place, PlaceAnchors } from "./place";
 import type { TargetSpot } from "./markers";
-
-export interface PlaceAnchors {
-  /** Giữa mặt biển (hơi nước bốc lên từ đây). */
-  sea: THREE.Vector3;
-  sun: THREE.Vector3;
-  cloud: THREE.Vector3;
-  /** Mặt đất dưới đám mây (mưa rơi xuống đây). */
-  ground: THREE.Vector3;
-  /** Chỗ trống phía trước để đặt tấm đứng. */
-  center: THREE.Vector3;
-}
 
 const W = 5;
 const D = 3;
@@ -27,7 +17,7 @@ const SEA_Y = 0.2;
 const coastX = (z: number) => -1.25 + 0.42 * Math.sin(z * 1.15 + 0.4) + 0.16 * Math.sin(z * 2.7);
 
 /** Các điểm (x, z) của hình chữ nhật bo góc, ngược chiều kim đồng hồ khi nhìn từ trên. */
-function roundedRect(x0: number, x1: number, z0: number, z1: number, r: number): [number, number][] {
+export function roundedRect(x0: number, x1: number, z0: number, z1: number, r: number): [number, number][] {
   const pts: [number, number][] = [];
   const corner = (cx: number, cz: number, a0: number) => {
     for (let i = 0; i <= 8; i++) {
@@ -43,7 +33,7 @@ function roundedRect(x0: number, x1: number, z0: number, z1: number, r: number):
 }
 
 /** Tấm dày nằm ngang từ đa giác (x, z), mặt trên ở `top`. */
-function slab(pts: [number, number][], top: number, height: number, bevel: number): THREE.BufferGeometry {
+export function slab(pts: [number, number][], top: number, height: number, bevel: number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   pts.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
   shape.closePath();
@@ -80,14 +70,7 @@ function landShape(inset: number): [number, number][] {
   return pts;
 }
 
-export function buildCoast(): {
-  root: THREE.Group;
-  anchors: PlaceAnchors;
-  /** Vùng chạm của từng vật trong DIORAMA_TARGETS (vocab.ts) cho câu đố "chạm vào vật". */
-  targets: Record<string, TargetSpot>;
-  /** `flow` 0..1: sông chảy nhanh và sáng hơn khi mưa. */
-  update(t: number, dt: number, flow: number): void;
-} {
+export function buildCoast(): Place {
   const root = new THREE.Group();
   const MAT = {
     soil: clay(0xb9835a, { roughness: 0.9, clearcoat: 0 }),
@@ -210,7 +193,10 @@ export function buildCoast(): {
   mesh(new THREE.BoxGeometry(0.16, 0.26, 0.02), MAT.roof, house, false).position.set(0, 0.13, 0.31);
 
   const anchors: PlaceAnchors = {
-    sea: new THREE.Vector3(-3.25, SEA_Y, 0.2),
+    water: new THREE.Vector3(-3.25, SEA_Y, 0.2),
+    waterSpread: [2.6, 3.6],
+    rainbow: new THREE.Vector3(1.0, GRASS_Y, -2.4),
+    moon: new THREE.Vector3(3.6, 5.0, -1.4),
     sun: new THREE.Vector3(-3.55, 5.0, -1.4),
     cloud: new THREE.Vector3(1.55, 4.55, -0.35),
     ground: new THREE.Vector3(1.55, GRASS_Y, -0.1),
@@ -221,9 +207,12 @@ export function buildCoast(): {
   const targets: Record<string, TargetSpot> = {
     sun: { pos: anchors.sun.clone(), r: 1.0 },
     sea: { pos: V(-3.6, SEA_Y + 0.15, -0.9), r: 1.1 },
-    steam: { pos: anchors.sea.clone().lerp(anchors.cloud, 0.42), r: 0.95 },
+    steam: { pos: anchors.water!.clone().lerp(anchors.cloud, 0.42), r: 0.95 },
     cloud: { pos: anchors.cloud.clone(), r: 1.5 },
     rain: { pos: anchors.cloud.clone().lerp(anchors.ground, 0.62), r: 0.9 },
+    snow: { pos: anchors.cloud.clone().lerp(anchors.ground, 0.62), r: 0.9 },
+    rainbow: { pos: V(1.0, GRASS_Y + 2.3, -2.4), r: 1.0 },
+    moon: { pos: anchors.moon!.clone(), r: 0.9 },
     river: { pos: V(0.9, GRASS_Y + 0.1, 0.45), r: 0.6 },
     mountain: { pos: V(3.6, GRASS_Y + 1.5, -1.9), r: 0.95 },
     tree: { pos: V(4.1, GRASS_Y + 0.9, 0.9), r: 0.6 },
@@ -237,14 +226,16 @@ export function buildCoast(): {
     root,
     anchors,
     targets,
-    update(t, dt, flow) {
+    update(t, dt, lv: Levels) {
+      const flow = Math.max(lv.rain ?? 0, lv.river_flow ?? 0);
+      const wind = lv.wind ?? 0;
       waves.forEach((w, i) => {
         w.position.y = SEA_Y + 0.012 + Math.sin(t * 1.4 + i * 1.7) * 0.012;
         w.scale.x = (0.6 + hash(i, 3) * 0.7) * (0.85 + 0.15 * Math.sin(t * 0.9 + i));
       });
       boat.position.y = SEA_Y - 0.03 + Math.sin(t * 1.3) * 0.02;
       boat.rotation.z = Math.sin(t * 1.1) * 0.06;
-      trees.forEach((g, i) => (g.rotation.z = Math.sin(t * 1.2 + i * 2) * (0.02 + 0.03 * flow)));
+      trees.forEach((g, i) => (g.rotation.z = Math.sin(t * (1.2 + 2 * wind) + i * 2) * (0.02 + 0.03 * flow + 0.1 * wind) + 0.08 * wind));
       travelled += dt * (0.07 + 0.22 * flow);
       MAT.river.emissiveIntensity = 0.05 + 0.3 * flow;
       ripples.forEach((m, i) => {

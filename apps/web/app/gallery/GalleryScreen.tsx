@@ -9,6 +9,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { VISUAL_KINDS, type VisualKind } from "@proannie/contracts";
 import {
   AnnieAvatar,
+  DIORAMA_DEMOS,
   EduThemeProvider,
   FocusStepProvider,
   PICTURE_CATEGORIES,
@@ -192,6 +193,25 @@ export function GalleryScreen() {
                   <div className="pa-gframe">
                     <FocusStepProvider step={focus}>
                       <Renderer key={k} response={edukitFixtures[k]} library={edukitLibrary} />
+                    </FocusStepProvider>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <h2 className="pa-gallery-section">Sa bàn 3D theo từng địa hình</h2>
+            <div className="pa-grid">
+              {DIORAMA_DEMOS.map((d) => (
+                <article key={d.title} className="pa-gcard" data-group="nature">
+                  <div className="pa-gcard-head">
+                    <div className="pa-gcard-titles">
+                      <h2>{d.title}</h2>
+                      <p>Chạm thẻ số để xem từng bước; kéo ngang để xoay.</p>
+                    </div>
+                  </div>
+                  <div className="pa-gframe">
+                    <FocusStepProvider step={focus}>
+                      <Renderer response={d.program} library={edukitLibrary} />
                     </FocusStepProvider>
                   </div>
                 </article>

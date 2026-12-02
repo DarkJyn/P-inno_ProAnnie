@@ -161,7 +161,7 @@ export const Diorama = defineComponent({
     // Tự diễn ngay từ lúc engine còn đang nạp (không chờ mode = "3d"): state đầu tiên engine nhận phải là bước 1,
     // nếu không sa bàn sẽ mở màn bằng cảnh cuối (mưa) rồi mới lùi về nắng.
     const { step, replay } = useDioramaStep({ count: steps.length, focus, loop, enabled: !failed && !reduce });
-    const state = sceneAt(place, steps, step);
+    const state = sceneAt(place, steps, step, props.things);
 
     // ----- câu đố chạm vào vật -----
     const quiz = props.quiz && typeof props.quiz === "object" ? props.quiz : undefined;
@@ -206,6 +206,7 @@ export const Diorama = defineComponent({
                 onPick={pick}
                 feedback={feedback}
                 onReady={() => setMode("3d")}
+                onSleep={() => setMode("2d")}
                 onFail={() => {
                   setFailed(true);
                   setMode("2d");

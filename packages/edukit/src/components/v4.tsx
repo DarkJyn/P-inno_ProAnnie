@@ -226,7 +226,12 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
   background:linear-gradient(180deg,#bfe6ff 0%,#e6f6ff 58%,#fff6dc 100%);box-shadow:0 8px 0 ${EDGE},${DROP},${HI};
   touch-action:pan-y;cursor:grab}
 .ek-dio-view:active{cursor:grabbing}
-.ek-dio-view>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ek-dio-view>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+/* nền trời: engine đặt data-sky; hai lớp phủ mờ dần vào / ra để chuyển ngày → hoàng hôn → đêm */
+.ek-dio-view::before,.ek-dio-view::after{content:"";position:absolute;inset:0;z-index:0;opacity:0;pointer-events:none;transition:opacity 1.4s ease}
+.ek-dio-view::before{background:linear-gradient(180deg,#6f8fd8 0%,#ffb08a 56%,#ffe2a8 100%)}
+.ek-dio-view::after{background:linear-gradient(180deg,#10173a 0%,#232e66 58%,#3a4a8a 100%)}
+.ek-dio-view[data-sky="sunset"]::before,.ek-dio-view[data-sky="night"]::after{opacity:1}
 .ek-dio-frame{position:relative;width:100%}
 .ek-dio[data-mode="2d"]>.ek-dio-frame{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 /* thẻ bước: chỉ số + hình, nằm đè ở mép dưới sa bàn (không chiếm thêm diện tích) */

@@ -76,7 +76,7 @@ describe("focus step", () => {
   it("highlights the focused step in ProcessSteps and updates on change", () => {
     const ui = (step: number | null) => (
       <FocusStepProvider step={step}>
-        <Renderer response={edukitFixtures.process_steps} library={edukitLibrary} />
+        <Renderer response={PROMPT_EXTRA_EXAMPLES[1]!} library={edukitLibrary} />
       </FocusStepProvider>
     );
     const { container, rerender } = render(ui(2));
