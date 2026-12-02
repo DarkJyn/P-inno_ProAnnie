@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildProof, componentUsage, parseReply, replySteps, type ParseSummary } from "@/studio/analyze";
+import { buildProof, componentUsage, mainComponent, parseReply, replySteps, type ParseSummary } from "@/studio/analyze";
 import { applyEvent, type Turn } from "@/studio/useStudio";
 
 const KNOWN = new Set(["Scene", "CountingObjects", "Quiz", "Diorama"]);
@@ -110,5 +110,24 @@ describe("applyEvent", () => {
     t = applyEvent(t, { t: "error", message: "x" }, 60);
     t = applyEvent(t, { t: "done" }, 70);
     expect([t.stage, t.error]).toEqual(["error", "x"]);
+  });
+});
+
+describe("mainComponent: component thật của hình (không suy từ kind)", () => {
+  it("lấy component của phần tử đầu trong Scene", () => {
+    expect(mainComponent('root = Scene("Mưa", [rain], "rain")\nrain = Diorama("coast", [["rain"]], true, "cloud")')).toBe("Diorama");
+    expect(mainComponent('root = Scene("Đếm", [c, q])\nc = CountingObjects("apple", [3])\nq = Quiz("?", ["3"], "3")')).toBe("CountingObjects");
+    expect(mainComponent('root = Scene("Vòng", [Cycle([{label: "a"}])])')).toBe("Cycle");
+  });
+
+  it("hình dự phòng nối sau: định nghĩa cuối cùng thắng", () => {
+    const src = 'root = Scene("Mưa", [d])\nd = Diorama("coast", [["rain"]])\n// fallback\nroot = Scene("Mưa", [main], "rain")\nmain = Cycle([{label: "a"}, {label: "b"}])';
+    expect(mainComponent(src)).toBe("Cycle");
+  });
+
+  it("chưa đủ để biết (đang stream, hoặc chỉ có tiêu đề chứa chữ giống mã) thì trả null", () => {
+    expect(mainComponent("")).toBeNull();
+    expect(mainComponent('root = Scene("Mưa", [rain')).toBeNull();
+    expect(mainComponent('root = Scene("a = Cycle(", [')).toBeNull();
   });
 });

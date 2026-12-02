@@ -10,18 +10,21 @@
  */
 import type { ReactNode } from "react";
 import { Renderer } from "@openuidev/react-lang";
-import { EduThemeProvider, FocusStepProvider, edukitLibrary } from "@proannie/edukit";
+import type { VisualPlan } from "@proannie/contracts";
+import { EduThemeProvider, FocusStepProvider, PlanProvider, edukitLibrary } from "@proannie/edukit";
 import { Icon } from "./icons";
 import { ILLUSTRATION_INCOMPLETE, type IllustrationState } from "./useIllustration";
 
 export interface VisualStageProps {
   illustration: IllustrationState;
   focusStep: number | null;
+  /** Kế hoạch của hình đang hiện: hình chỉ ghi khóa (Diorama) lấy nhãn bước và câu hỏi từ đây. */
+  plan?: VisualPlan | null;
   onAction?: (ev: unknown) => void;
   empty?: ReactNode;
 }
 
-export function VisualStage({ illustration, focusStep, onAction, empty }: VisualStageProps) {
+export function VisualStage({ illustration, focusStep, plan, onAction, empty }: VisualStageProps) {
   const { text, isStreaming, seq, error, retry } = illustration;
   const incomplete = !isStreaming && error === ILLUSTRATION_INCOMPLETE;
   const hasPicture = text.trim().length > 0;
@@ -29,15 +32,17 @@ export function VisualStage({ illustration, focusStep, onAction, empty }: Visual
     <EduThemeProvider>
       <div className="pa-stage-inner" aria-busy={isStreaming} aria-live="off" data-streaming={isStreaming || undefined}>
         {hasPicture ? (
-          <FocusStepProvider step={focusStep}>
-            <Renderer
-              key={seq}
-              response={text}
-              library={edukitLibrary}
-              isStreaming={isStreaming}
-              onAction={(ev) => onAction?.(ev)}
-            />
-          </FocusStepProvider>
+          <PlanProvider plan={plan}>
+            <FocusStepProvider step={focusStep}>
+              <Renderer
+                key={seq}
+                response={text}
+                library={edukitLibrary}
+                isStreaming={isStreaming}
+                onAction={(ev) => onAction?.(ev)}
+              />
+            </FocusStepProvider>
+          </PlanProvider>
         ) : (
           (empty ?? null)
         )}

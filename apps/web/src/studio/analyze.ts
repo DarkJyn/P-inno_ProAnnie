@@ -20,6 +20,23 @@ export function componentUsage(program: string): ComponentCount[] {
   return [...counts].map(([name, count]) => ({ name, count }));
 }
 
+/**
+ * Component chính mà hình THẬT dùng (phần tử đầu trong Scene), đọc từ chương trình chứ không suy từ `plan.kind`:
+ * một kind có thể vẽ bằng component khác (vd. `cycle` → Diorama) hoặc rơi về hình dự phòng.
+ * Định nghĩa cuối cùng thắng (giống parser). Chưa đủ để biết thì trả null.
+ */
+export function mainComponent(program: string): string | null {
+  const src = stripStrings(program);
+  const roots = [...src.matchAll(/^[ \t]*root\s*=\s*Scene\(\s*""\s*,\s*\[\s*([A-Za-z_][A-Za-z0-9_]*)\s*([(,\]])/gm)];
+  const root = roots[roots.length - 1];
+  if (!root) return null;
+  const name = root[1]!;
+  if (root[2] === "(") return name; // viết thẳng: Scene("…", [Cycle(…)])
+  let found: string | null = null;
+  for (const m of src.matchAll(/^[ \t]*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Z][A-Za-z0-9]*)\s*\(/gm)) if (m[1] === name) found = m[2]!;
+  return found;
+}
+
 export type ReplyBlock = { type: "p"; text: string } | { type: "steps"; items: string[] };
 
 const STEP_RE = /^\s*\d+[.)]\s+(.+?)\s*$/;

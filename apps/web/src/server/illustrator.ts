@@ -1,17 +1,36 @@
-import { createIllustrator, type Illustrator } from "@proannie/illustrator";
+import { createIllustrator, type Illustrator, type IllustratorConfig } from "@proannie/illustrator";
+// Luật thuần của EduKit (không React) nên route import thẳng được.
+import { DIORAMA_KINDS, checkDiorama, planFallbackProgram } from "@proannie/edukit/rules";
 // = edukitPrompt() / edukitJSONSchema() / edukitFixtures, sinh sẵn vì route chạy ở lớp react-server
 // (không import được component React của EduKit). Test illustrator-assets giữ cho khớp.
-import { ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_BY_KIND, ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
 
 let real: Illustrator | null = null;
 let mock: Illustrator | null = null;
 
+/**
+ * Cấu hình Illustrator của app (chưa có khóa API):
+ * - mỗi kind có prompt + schema riêng (ngắn hơn nhiều, và bắt được component dùng nhầm);
+ * - Diorama được kiểm với kế hoạch (số bước, đáp án câu đố chạm vào vật);
+ * - hình dự phòng của `cycle` / `process_steps` dựng từ chính `plan.steps`.
+ */
+export function illustratorConfig(): IllustratorConfig {
+  return {
+    systemPrompt: ILLUSTRATOR_SYSTEM_PROMPT,
+    schema: ILLUSTRATOR_SCHEMA,
+    fixtures: ILLUSTRATOR_FIXTURES,
+    byKind: ILLUSTRATOR_BY_KIND,
+    tapQuizKinds: DIORAMA_KINDS,
+    planFallback: planFallbackProgram,
+    checkDiorama,
+  };
+}
+
 /** Illustrator dùng chung cho mọi route: `forceMock` → stream fixture; ngược lại dùng GEMINI_API_KEY nếu có. */
 export function getIllustrator(forceMock: boolean): Illustrator {
-  const base = { systemPrompt: ILLUSTRATOR_SYSTEM_PROMPT, schema: ILLUSTRATOR_SCHEMA, fixtures: ILLUSTRATOR_FIXTURES };
-  if (forceMock) return (mock ??= createIllustrator(base));
+  if (forceMock) return (mock ??= createIllustrator(illustratorConfig()));
   return (real ??= createIllustrator({
-    ...base,
+    ...illustratorConfig(),
     apiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
     model: process.env.GEMINI_ILLUSTRATOR_MODEL?.trim() || undefined,
   }));

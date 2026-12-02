@@ -303,7 +303,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
 
         <main className="pa-stage" aria-label="Hình minh họa" ref={stageRef}>
           {t.error ? <ErrorCard error={t.error} talk={t} /> : null}
-          <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
+          <VisualStage illustration={shown} focusStep={t.focusStep} plan={t.plan} onAction={t.onStageAction} empty={empty} />
         </main>
 
         <footer className="pa-dock">
