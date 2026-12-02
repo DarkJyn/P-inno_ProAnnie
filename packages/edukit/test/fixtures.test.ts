@@ -5,9 +5,10 @@ import { edukitFixtures } from "../src/fixtures";
 import { edukitJSONSchema } from "../src/library";
 import { DIORAMA_KINDS, KIND_TO_COMPONENT } from "../src/prompt";
 import { DIORAMA_TARGETS } from "../src/diorama/vocab";
+import { expandQuiz } from "../src/diorama/compact";
 
 /** Câu đố nằm trong chính Diorama (bé chạm vào vật trong cảnh) thay cho component Quiz. */
-const tapQuiz = (main: ElementNode) => (main.typeName === "Diorama" ? (main.props.quiz as { question: string; answer: string } | undefined) : undefined);
+const tapQuiz = (main: ElementNode) => (main.typeName === "Diorama" ? (expandQuiz(main.props.quiz) ?? undefined) : undefined);
 
 const parser = createParser(edukitJSONSchema(), "Scene");
 
@@ -32,7 +33,7 @@ describe("edukitFixtures", () => {
     expect(main.props.place).toBe("coast");
     expect(main.props.steps as unknown[]).toHaveLength(4);
     expect(main.props.loop).toBe(true);
-    expect(main.props.quiz).toEqual({ question: "Mây được tạo từ gì?", answer: "steam" });
+    expect(main.props.quiz).toBe("steam");
   });
 
   it("has exactly one fixture per VisualKind", () => {
@@ -44,7 +45,7 @@ describe("edukitFixtures", () => {
     expect(main.typeName).toBe("Diorama");
     expect(main.props.place).toBe("garden");
     expect(main.props.steps as unknown[]).toHaveLength(4);
-    expect(main.props.quiz).toEqual({ question: "Bộ phận nào hút nước?", answer: "root" });
+    expect(main.props.quiz).toBe("root");
   });
 
   for (const kind of VISUAL_KINDS) {

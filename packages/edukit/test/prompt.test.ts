@@ -55,7 +55,7 @@ describe("edukitPrompt", () => {
       expect(prompt).toContain(`"${key}"`);
       expect(prompt).toContain(t.label);
     }
-    expect(prompt).toMatch(/INSIDE the Diorama/);
+    expect(prompt).toMatch(/4th argument of Diorama/);
   });
 
   it("có ví dụ Diorama ngoài bờ biển (vườn, đồng cỏ) và vẫn có ví dụ ProcessSteps", () => {

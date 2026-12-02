@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const parser = createParser(edukitJSONSchema(), "Scene");
-type Step = { label: string; picture?: string; fx?: string[] };
+import { expandQuiz, expandSteps } from "../src/diorama/compact";
 
 describe("các cảnh mẫu Diorama (thư viện hình + ví dụ cho prompt)", () => {
   it("mỗi địa hình có ít nhất một cảnh mẫu", () => {
@@ -28,7 +28,7 @@ describe("các cảnh mẫu Diorama (thư viện hình + ví dụ cho prompt)", 
       const r = parser.parse(demo.program);
       const main = (r.root!.props.children as ElementNode[])[0]!;
       const place = main.props.place as DioramaPlace;
-      const steps = main.props.steps as Step[];
+      const steps = expandSteps(main.props.steps);
 
       it("đúng cú pháp, nhãn ngắn, mọi hiệu ứng đều chạy được ở địa hình đó", () => {
         expect(r.meta.errors).toEqual([]);
@@ -37,14 +37,16 @@ describe("các cảnh mẫu Diorama (thư viện hình + ví dụ cho prompt)", 
         expect(steps.length).toBeGreaterThanOrEqual(2);
         expect(steps.length).toBeLessThanOrEqual(5);
         for (const s of steps) {
+          expect(s.label.trim(), JSON.stringify(s)).not.toBe("");
           expect(s.label.trim().split(/\s+/).length, s.label).toBeLessThanOrEqual(6);
+          expect(s.picture, s.label).toBeTruthy();
           for (const fx of s.fx ?? []) expect(Object.keys(DIORAMA_FX), fx).toContain(fx);
           expect(resolveFx(s.fx, place), s.label).toEqual(s.fx ?? []);
         }
       });
 
       it("câu đố (nếu có) hỏi được ở bước cuối", () => {
-        const quiz = main.props.quiz as { question: string; answer: string } | undefined;
+        const quiz = expandQuiz(main.props.quiz);
         if (!quiz) return;
         expect(quiz.question.trim().split(/\s+/).length).toBeLessThanOrEqual(10);
         expect(Object.keys(DIORAMA_TARGETS)).toContain(quiz.answer);
