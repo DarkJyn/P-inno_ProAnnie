@@ -169,7 +169,7 @@ Người dùng: "các bước không cần ghi text ra như vậy, rất tốn d
 - Lời dặn của Annie (`persona.ts`) và prompt của Studio: với hiện tượng tự nhiên, câu đố hỏi về một vật bé thấy trong hình để bé trả lời bằng cách chạm. Đây là thay đổi so với mục 2 ("không đổi persona"), người dùng đồng ý ngày 2026-12-02.
 - Chưa làm: huy hiệu số bước trong cảnh 3D; benchmark với Gemini thật; cập nhật `docs/design/design-system.md`.
 
-### 4.9 Tối ưu chi phí và thời gian (đề xuất 2026-12-02, chờ duyệt)
+### 4.9 Tối ưu chi phí và thời gian (duyệt và làm xong 2026-12-02)
 
 **Ý định.** Người dùng: "làm sao mà vẫn hiệu quả ở chi phí và thời gian", "ý tưởng ở đây là có thể tái sử dụng các component nhanh chóng". Tức là AI chỉ nên viết một chương trình thật ngắn để gọi các component dựng sẵn, và mỗi lần vẽ chỉ trả tiền cho phần nó cần.
 
@@ -192,6 +192,17 @@ Người dùng: "các bước không cần ghi text ra như vậy, rất tốn d
 - **Đo.** Chạy benchmark sẵn có (`apps/web/bench`) trước và sau: thời gian tới token đầu, thời gian xong hình, số token vào / ra, tỉ lệ rơi về hình dự phòng, tỉ lệ chọn Diorama cho câu hỏi hiện tượng.
 
 **Ngoài phạm vi:** bộ nhớ đệm theo câu hỏi (hướng 3); đổi model; đổi contract `VisualPlan`.
+
+**Kết quả triển khai** (kế hoạch: `docs/superpowers/plans/2026-12-02-diorama-cost-time.md`)
+- Prompt mỗi lần vẽ (đếm ký tự): trước 21.286; nay khoảng 7.500–7.900 cho 15 kind không phải hiện tượng (giảm khoảng 64%) và khoảng 11.900 cho `cycle` / `process_steps` (giảm khoảng 44%).
+- Chương trình sa bàn mưa AI phải viết: 420 → 152 ký tự.
+- Chưa đo với Gemini thật (thời gian tới token đầu, số token, tỉ lệ chọn Diorama): cần người dùng cho phép chạy `apps/web/bench`. Mã benchmark đã chuyển sang prompt theo kind.
+
+**Quyết định khác với đề xuất ban đầu**
+- Đáp án câu đố trong sa bàn sai khóa: KHÔNG thêm `Quiz` thường, vì kế hoạch chỉ có đáp án đúng, không có lựa chọn gây nhiễu (server tự bịa lựa chọn thì dễ sai kiến thức). Thay vào đó server thử khớp `plan.quiz.answer` với tên tiếng Việt của một vật đang có trong cảnh rồi sửa khóa; không khớp được thì sa bàn không hiện câu đố (Annie vẫn hỏi bằng lời) và server ghi một dòng đếm.
+- Sa bàn lệch số bước so với `plan.steps` bị thay bằng hình 2D dựng từ `plan.steps` (hình của từng bước đoán từ chữ tiếng Việt), thay vì chỉ ghi nhận.
+- Hình của thẻ bước lấy từ hiệu ứng đầu của bước; nếu trùng hình thẻ ngay trước thì lấy hiệu ứng kế tiếp.
+- Luật kiểm nằm ở `@proannie/edukit/rules` (module thuần, không React) và được app truyền vào Illustrator, nên gói Illustrator vẫn không phụ thuộc EduKit.
 
 ## 5. Thứ tự làm
 

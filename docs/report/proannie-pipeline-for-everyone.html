@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annie vẽ khi đang nói · Bài thuyết trình cho mọi người</title>
+<style>
+@font-face{font-family:"Baloo 2";font-weight:400 800;font-display:swap;src:url("../../apps/web/public/fonts/baloo-2-vietnamese-wght-normal.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Baloo 2";font-weight:400 800;font-display:swap;src:url("../../apps/web/public/fonts/baloo-2-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Baloo 2";font-weight:400 800;font-display:swap;src:url("../../apps/web/public/fonts/baloo-2-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("../../apps/web/public/fonts/nunito-vietnamese-wght-normal.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("../../apps/web/public/fonts/nunito-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("../../apps/web/public/fonts/nunito-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --bg:#FFF8EC;--bg2:#FFF1D6;--ink:#1F2A44;--soft:#4A5578;--line:rgb(31 42 68/.14);
+  --blue:#2F5BEA;--blue-d:#1E40AF;--blue-s:#E7EEFF;--sun:#FFC93C;--sun-s:#FFF4CC;--pink:#FF8FB1;--pink-d:#E0457B;--pink-s:#FFE4EE;
+  --green:#15803D;--green-s:#DCFCE7;--violet:#8B3DFF;--violet-s:#EDE4FF;--red:#D92D20;--night:#121829;
+  --shadow:0 5px 0 rgb(31 42 68/.12),0 18px 40px rgb(31 42 68/.14);
+  --display:"Baloo 2","Nunito",ui-rounded,"Segoe UI",system-ui,sans-serif;
+  --body:"Nunito",ui-rounded,"Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-snap-type:y mandatory;scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--body);font-size:clamp(17px,1.35vw,23px);line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0}
+p{margin:0 0 .6em}
+code{font-family:var(--mono);font-size:.84em;background:var(--bg2);padding:.05em .4em;border-radius:.4em}
+b{font-weight:800}
+
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.75}
+.bg i:nth-child(1){width:600px;height:600px;left:-180px;top:-200px;background:var(--sun-s)}
+.bg i:nth-child(2){width:560px;height:560px;right:-200px;top:20%;background:var(--blue-s)}
+.bg i:nth-child(3){width:520px;height:520px;left:28%;bottom:-260px;background:var(--pink-s)}
+#bar{position:fixed;top:0;left:0;height:6px;width:0;background:linear-gradient(90deg,var(--blue),var(--pink),var(--sun));z-index:20;transition:width .35s}
+#count{position:fixed;right:22px;bottom:16px;z-index:20;font:800 .8rem var(--body);color:var(--soft);background:rgb(255 255 255/.8);padding:4px 12px;border-radius:999px;border:2px solid var(--line)}
+#help{position:fixed;left:22px;bottom:16px;z-index:20;font:700 .78rem var(--body);color:var(--soft)}
+#help kbd{font:800 .75rem var(--mono);background:#fff;border:2px solid var(--line);border-radius:6px;padding:0 6px}
+
+.slide{position:relative;min-height:100vh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:6vh 7vw 8vh;max-width:1500px;margin:0 auto}
+.kicker{font:800 .85rem var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--blue-d);margin-bottom:.6em}
+.slide h2{font-size:clamp(2rem,4.2vw,3.6rem);font-weight:800;margin-bottom:.35em}
+.lead{font-size:1.18em;color:var(--soft);max-width:48em}
+.lead b{color:var(--ink)}
+.hl{background:linear-gradient(transparent 58%,var(--sun) 58% 92%,transparent 92%);padding:0 .1em}
+
+/* ----- hiệu ứng vào ----- */
+.anim{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s cubic-bezier(.22,1,.36,1);transition-delay:calc(var(--d,0) * 1s)}
+.slide.on .anim{opacity:1;transform:none}
+
+/* ----- thẻ / lưới ----- */
+.card{background:#fff;border:2.5px solid var(--ink);border-radius:26px;box-shadow:var(--shadow);padding:.9em 1.1em}
+.grid{display:grid;gap:1em}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:3vw;align-items:center}
+.pill{display:inline-block;padding:.05em .7em;border-radius:999px;font:800 .8em var(--body);background:var(--blue-s);color:var(--blue-d)}
+a.site{color:inherit;text-decoration:none}a.site:hover{text-decoration:underline}
+.pill.g{background:var(--green-s);color:var(--green)}.pill.s{background:var(--sun-s);color:#7a5a00}.pill.p{background:var(--pink-s);color:var(--pink-d)}.pill.v{background:var(--violet-s);color:#5a1fc4}
+
+/* ----- Annie ----- */
+.annie svg{display:block;width:100%;height:auto}
+.annie .ek-annie__halo{fill:var(--blue-s)}
+.annie .ek-annie--happy .ek-annie__halo{fill:var(--sun-s)}
+.annie .ek-annie--thinking .ek-annie__halo{fill:var(--pink-s)}
+.annie .ek-annie__bubble{fill:#fff;stroke:#1F2A44;stroke-width:3}
+.annie .ek-annie__sparkle{fill:#FFC93C;stroke:#1F2A44;stroke-width:3;stroke-linejoin:round}
+.annie.bob{animation:bob 3.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+
+/* ----- slide 1 ----- */
+.s-title{align-items:flex-start}
+.s-title h1{font-size:clamp(3rem,7vw,6rem);font-weight:800;line-height:.98;margin:.1em 0 .25em;background:linear-gradient(100deg,var(--blue) 10%,var(--pink-d) 90%);-webkit-background-clip:text;background-clip:text;color:transparent;max-width:min(9em,58vw)}
+.s-title .lead{font-size:1.3em;max-width:min(40em,56vw)}
+.s-title .annie{position:absolute;right:7vw;top:50%;width:clamp(180px,24vw,360px);transform:translateY(-55%)}
+.s-title .tag{margin-top:1.4em;display:flex;gap:.6em;flex-wrap:wrap}
+
+/* ----- slide 2: trước / sau ----- */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:2.4vw;align-items:start}
+.vs .card h3{font-size:1.4em;margin-bottom:.3em}
+.wall{font:600 .86em var(--body);color:var(--soft);background:var(--bg2);border-radius:14px;padding:.8em 1em;line-height:1.5;max-height:11em;overflow:hidden;position:relative}
+.wall::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3em;background:linear-gradient(transparent,var(--bg2))}
+.sample{border-radius:16px;border:2px solid var(--line);width:100%;display:block}
+
+/* ----- slide 3: hai nghệ sĩ ----- */
+.duo{display:grid;grid-template-columns:1fr auto 1fr;gap:1.6vw;align-items:stretch}
+.who{text-align:center;padding:1.1em 1em}
+.who .face{width:clamp(80px,9vw,130px);margin:0 auto .3em}
+.who h3{font-size:1.5em}
+.who p{color:var(--soft);font-size:.95em}
+.who ul{text-align:left;margin:.5em 0 0;padding-left:1.1em;font-size:.92em}
+.amp{align-self:center;font:800 2.6em var(--display);color:var(--pink-d);text-align:center}
+.amp small{display:block;font:800 .3em var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.painter{display:grid;place-items:center;width:clamp(80px,9vw,130px);height:clamp(80px,9vw,130px);margin:0 auto .3em;border-radius:50%;background:var(--sun-s);border:4px solid var(--ink)}
+.painter svg{width:62%}
+
+/* ----- slide 4: tuần tự vs song song ----- */
+.gantt{margin-top:.6em}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:1em;align-items:center;margin:.55em 0}
+.row>b{font:800 .95em var(--display)}
+.track{position:relative;height:3.1em;background:rgb(31 42 68/.05);border-radius:14px}
+.bar{position:absolute;top:.25em;bottom:.25em;border-radius:11px;border:2.5px solid var(--ink);display:grid;place-items:center;font:800 .78em var(--body);white-space:nowrap;overflow:hidden;transform:scaleX(0);transform-origin:left;transition:transform .8s cubic-bezier(.22,1,.36,1);transition-delay:calc(var(--d,0) * 1s)}
+.slide.on .bar{transform:none}
+.b-hear{background:var(--green-s)}.b-think{background:var(--violet-s)}.b-draw{background:var(--sun-s)}.b-say{background:var(--pink-s)}.b-show{background:var(--blue-s)}
+.axis{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:1em;color:var(--soft);font:700 .75em var(--body)}
+.axis div{display:flex;justify-content:space-between}
+.sep{height:0;border-top:3px dashed var(--line);margin:1em 0 .6em}
+.cap{font-size:.8em;color:var(--soft);margin-top:.5em}
+.fact{display:inline-flex;align-items:center;gap:.5em;margin-top:.5em;padding:.45em 1em;background:var(--green-s);border:2.5px solid var(--green);border-radius:16px;font-weight:800;font-size:.95em}
+
+/* ----- slide 5/6: OpenUI hoạt động ----- */
+.recipe{display:grid;grid-template-columns:minmax(0,1fr) 62px minmax(0,.62fr);gap:1vw;align-items:center}
+.arrowbig{font:800 2.4em var(--display);color:var(--pink-d);text-align:center;line-height:1}
+.arrowbig small{display:block;font:800 .26em var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-top:.4em}
+pre.code{margin:0;padding:1em 1.1em;background:var(--night);color:#e8ecf8;border-radius:22px;box-shadow:var(--shadow);font:600 .8em/1.85 var(--mono);overflow:hidden;white-space:pre-wrap;word-break:break-word}
+.ln{display:block;padding:.05em .5em;margin:0 -.5em;border-radius:10px;opacity:.25;transition:opacity .4s,background .4s}
+.ln.on{opacity:1;background:rgb(255 201 60/.16)}
+.tk-c{color:#ffc93c;font-weight:800}.tk-d{color:#7fb2ff;font-weight:800}.tk-r{color:#b9c3ff}.tk-s{color:#6ee7b7}.tk-n{color:#ff9dbe}.tk-p{color:#7d88ad}
+.legend{display:flex;flex-direction:column;gap:.5em;margin-top:.9em}
+.legend div{display:flex;gap:.6em;align-items:flex-start;font-size:.88em;color:var(--soft)}
+.legend i{flex:none;width:1.5em;height:1.5em;display:grid;place-items:center;border-radius:50%;font:800 .85em var(--display);font-style:normal;color:#fff}
+.n1{background:var(--blue)}.n2{background:var(--pink-d)}.n3{background:var(--green)}
+.shot{position:relative;border-radius:22px;overflow:hidden;border:3px solid var(--ink);box-shadow:var(--shadow);background:#fff;max-width:min(340px,calc(64vh * .448));margin:0 auto}
+.shot img{display:block;width:100%;height:auto}
+.shot img.reveal{clip-path:inset(0 0 100% 0);transition:clip-path .7s cubic-bezier(.22,1,.36,1)}
+.shot[data-stage="1"] img.reveal{clip-path:inset(0 0 81% 0)}
+.shot[data-stage="2"] img.reveal{clip-path:inset(0 0 45% 0)}
+.shot[data-stage="3"] img.reveal{clip-path:inset(0 0 0 0)}
+.badge{position:absolute;left:8px;width:2em;height:2em;display:grid;place-items:center;border-radius:50%;border:3px solid #fff;font:800 1em var(--display);color:#fff;box-shadow:0 2px 6px rgb(0 0 0/.3);opacity:0;transition:opacity .3s}
+.badge.show{opacity:1}
+.steps4{counter-reset:s;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9em;list-style:none;margin:1em 0 0;padding:0}
+.steps4 li{counter-increment:s;position:relative;padding:1.2em .9em .8em;background:#fff;border:2.5px solid var(--ink);border-radius:22px;box-shadow:0 4px 0 rgb(31 42 68/.15);font-size:.88em;line-height:1.45}
+.steps4 li::before{content:counter(s);position:absolute;top:-.8em;left:.8em;width:1.8em;height:1.8em;display:grid;place-items:center;border-radius:50%;background:var(--sun);border:2.5px solid var(--ink);font:800 1em var(--display)}
+.steps4 b{display:block;font:800 1.1em var(--display);margin-bottom:.15em}
+
+/* ----- slide 7: hộp gạch ----- */
+.bricks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55em;margin:0;padding:0;list-style:none}
+.bricks li{padding:.55em .35em;border-radius:14px;border:2.5px solid var(--ink);background:#fff;text-align:center;font-size:.72em;overflow-wrap:anywhere;font-weight:800;line-height:1.25}
+.bricks li small{display:block;font:600 .85em var(--body);color:var(--soft)}
+.bricks li:nth-child(5n+1){background:var(--pink-s)}.bricks li:nth-child(5n+2){background:var(--sun-s)}.bricks li:nth-child(5n+3){background:var(--green-s)}.bricks li:nth-child(5n+4){background:var(--blue-s)}.bricks li:nth-child(5n){background:var(--violet-s)}
+.kits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em}
+.kits img{width:100%;display:block;border-radius:14px;border:2.5px solid var(--ink)}
+
+/* ----- slide 8: dây chuyền ----- */
+.line5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8em;margin:.8em 0 0;padding:0;list-style:none;counter-reset:l}
+.line5 li{counter-increment:l;position:relative;padding:1.25em .9em .9em;border:2.5px solid var(--ink);border-radius:24px;box-shadow:0 5px 0 rgb(31 42 68/.18);background:#fff;font-size:.86em;line-height:1.4}
+.line5 li::before{content:counter(l);position:absolute;top:-.85em;left:.8em;width:1.9em;height:1.9em;display:grid;place-items:center;border-radius:50%;background:var(--sun);border:2.5px solid var(--ink);font:800 1em var(--display)}
+.line5 li:not(:last-child)::after{content:"";position:absolute;right:-.62em;top:50%;width:.7em;height:.7em;margin-top:-.35em;border-top:3px solid var(--ink);border-right:3px solid var(--ink);transform:rotate(45deg);background:var(--bg);z-index:2}
+.line5 b{display:block;font:800 1.18em var(--display);margin-bottom:.2em}
+.line5 .what{display:block;margin-top:.55em;padding:.4em .6em;border-radius:10px;background:rgb(31 42 68/.06);font:700 .82em var(--body)}
+.line5 li:nth-child(1){background:var(--pink-s)}.line5 li:nth-child(2){background:var(--violet-s)}.line5 li:nth-child(3){background:var(--sun-s)}.line5 li:nth-child(4){background:var(--green-s)}.line5 li:nth-child(5){background:var(--blue-s)}
+.analogy{margin-top:1em;font-size:.95em;color:var(--soft)}
+
+/* ----- slide 9: gác cổng ----- */
+.safety{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;margin-top:.4em}
+.safety .card h3{font-size:1.25em;margin:.25em 0 .2em}
+.safety .card p{font-size:.88em;color:var(--soft);margin:0}
+.safety .ico{width:2.4em;height:2.4em;display:grid;place-items:center;border-radius:14px;border:2.5px solid var(--ink);font:800 1.25em var(--display)}
+.promise{margin-top:1.1em;padding:.8em 1.1em;background:var(--sun-s);border:2.5px solid #e6bd3c;border-radius:20px;font-weight:700}
+
+/* ----- slide 10: swimlane ----- */
+.lanes{position:relative;margin-top:.7em;background:#fff;border:2.5px solid var(--ink);border-radius:26px;box-shadow:var(--shadow);padding:.8em 1em 1em}
+.lane{display:grid;grid-template-columns:8.2em minmax(0,1fr);gap:.8em;align-items:center;margin:.35em 0}
+.lane>b{font:800 .92em var(--display)}
+.lane .t{position:relative;height:3em;background:rgb(31 42 68/.05);border-radius:12px}
+.it{position:absolute;top:.22em;bottom:.22em;display:grid;place-items:center;padding:0 .3em;border-radius:10px;border:2.5px solid rgb(31 42 68/.45);background:#fff;font:800 .72em var(--body);text-align:center;line-height:1.1;transition:background .25s,border-color .25s,transform .25s,box-shadow .25s;opacity:.7}
+.it.lit{opacity:1;border-color:var(--ink);transform:translateY(-3px);box-shadow:0 5px 0 rgb(31 42 68/.2)}
+.lane.l1 .it.lit{background:var(--pink-s)}.lane.l2 .it.lit{background:var(--sun-s)}.lane.l3 .it.lit{background:var(--blue-s)}
+.playhead{position:absolute;top:2.2em;bottom:.6em;width:3px;background:var(--pink-d);border-radius:3px;left:calc(8.2em + 1.8em + var(--p,0) * (100% - 8.2em - 2.8em));z-index:3;box-shadow:0 0 0 4px rgb(224 69 123/.18)}
+.playhead::before{content:"";position:absolute;top:-8px;left:-6px;width:15px;height:15px;border-radius:50%;background:var(--pink-d);border:3px solid #fff}
+.caption{margin-top:.8em;min-height:3.2em;padding:.7em 1em;border-radius:18px;background:var(--bg2);border:2.5px dashed var(--line);font-weight:800;font-size:.98em}
+.caption span{color:var(--pink-d)}
+.tw{display:flex;gap:.9em;align-items:center;margin-top:.5em}
+.tw .annie{flex:none;width:4.2em}
+.mini{font-size:.82em;color:var(--soft);margin-top:.5em}
+
+/* ----- slide benchmark ----- */
+.hb{display:flex;flex-direction:column;gap:.55em;margin-top:.5em}
+.hb .r{display:grid;grid-template-columns:minmax(0,1fr);gap:.15em}
+.hb .r>span{font:800 .78em var(--body);color:var(--soft)}
+.hb .tr{position:relative;height:1.35em;background:rgb(31 42 68/.07);border-radius:999px;overflow:hidden}
+.hb .tr i{position:absolute;left:0;top:0;bottom:0;width:max(var(--w),1.2%);border-radius:999px;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform 1s cubic-bezier(.22,1,.36,1);transition-delay:calc(var(--d,0) * 1s)}
+.slide.on .hb .tr i{transform:none}
+.hb .r.hit .tr i{background:var(--pink-d)}
+.hb .r b{font:800 .95em var(--display)}
+.hb .r.hit b{color:var(--pink-d)}
+.slide.bench{padding-top:4vh;padding-bottom:9vh}
+.bench h2{margin-bottom:.2em}
+.bench .grid .card{font-size:.9em;padding:.7em .95em}
+.bench .hb{gap:.3em}
+.bench .hb .tr{height:1.1em}
+.bench .fine{margin-top:.5em}
+.bench h3{font-size:1.15em;margin-bottom:.1em}
+.bench .sub2{font-size:.78em;color:var(--soft);margin:0 0 .3em}
+.bigcost{display:grid;grid-template-columns:1.1fr 1fr;gap:1em;margin-top:.7em}
+.bigcost .card{font-size:.84em;padding:.6em .9em}
+.bigcost b.n{font:800 1.5em var(--display);color:var(--pink-d)}
+
+/* ----- slide 11: demo ----- */
+.demo{border-radius:26px;border:3px solid var(--ink);box-shadow:var(--shadow);display:block;width:100%}
+.tips{display:grid;gap:.6em;margin:0;padding:0;list-style:none}
+.tips li{padding:.6em .9em;border-radius:16px;background:#fff;border:2.5px solid var(--ink);font-size:.9em}
+.tips b{color:var(--blue-d)}
+
+/* ----- slide 12: số liệu + chốt ----- */
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8em}
+.nums .card{text-align:center;padding:.8em .6em}
+.nums b{display:block;font:800 clamp(2rem,4vw,3.4rem)/1 var(--display);background:linear-gradient(100deg,var(--blue),var(--pink-d));-webkit-background-clip:text;background-clip:text;color:transparent}
+.nums span{font-size:.82em;color:var(--soft);line-height:1.35;display:block;margin-top:.2em}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;margin-top:1em}
+.three .card{font-size:.95em}
+.three h3{font-size:1.3em;margin-bottom:.15em}
+.fine{font-size:.74em;color:var(--soft);margin-top:.9em}
+
+/* ----- ghi chú người nói ----- */
+.notes{display:none}
+#notes{position:fixed;left:50%;bottom:44px;transform:translate(-50%,24px);width:min(920px,92vw);max-height:36vh;overflow:auto;z-index:30;background:var(--night);color:#e8ecf8;border-radius:22px;padding:1em 1.3em;font-size:.88rem;line-height:1.6;box-shadow:0 16px 50px rgb(0 0 0/.35);opacity:0;pointer-events:none;transition:.25s}
+#notes.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#notes b{color:var(--sun)}
+
+@media (max-width:900px){
+  .cols,.recipe,.duo,.vs,.g2,.g3,.safety,.three{grid-template-columns:1fr}
+  .g4,.steps4,.nums{grid-template-columns:1fr 1fr}
+  .line5{grid-template-columns:1fr 1fr}.line5 li::after{display:none}
+  .bricks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .s-title .annie{position:static;width:140px;transform:none;margin-bottom:1em}
+  .arrowbig{transform:rotate(90deg)}
+  .row,.axis,.lane{grid-template-columns:5.5em minmax(0,1fr)}
+  .playhead{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .anim{opacity:1;transform:none;transition:none}
+  .bar{transform:none;transition:none}
+  .annie.bob{animation:none}
+  .shot img.reveal{clip-path:none;transition:none}
+}
+@media print{
+  html{scroll-snap-type:none}
+  .bg,#bar,#count,#help,#notes{display:none}
+  .slide{min-height:auto;page-break-after:always;padding:20px 30px}
+  .anim{opacity:1;transform:none}.bar{transform:none}
+  .notes{display:block;margin-top:14px;padding:10px 14px;border:2px dashed #999;border-radius:12px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="bar" aria-hidden="true"></div>
+<div id="help" aria-hidden="true"><kbd>←</kbd> <kbd>→</kbd> chuyển slide · <kbd>N</kbd> lời gợi ý cho người nói · <kbd>F</kbd> toàn màn hình</div>
+<div id="count" aria-live="polite">1 / 13</div>
+<div id="notes" role="note" aria-live="polite"></div>
+
+<!-- ================================================================ 1 -->
+<section class="slide s-title on" data-title="Mở đầu">
+  <div class="annie bob" aria-hidden="true"><svg class="ek-annie ek-annie--happy" data-state="happy" role="img" aria-label="Annie đang rất vui" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><title>Annie đang rất vui</title><circle class="ek-annie__halo" cx="100" cy="104" r="92"></circle><g class="ek-annie__figure"><rect x="91" y="136" width="18" height="18" rx="6" fill="var(--ek-annie-skin-shade, #f7c2a0)"></rect><path d="M38 200 C38 166 64 148 100 148 C136 148 162 166 162 200 Z" fill="var(--ek-annie-shirt, #2f5bea)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M84 150 Q100 170 116 150" fill="var(--ek-color-surface, #ffffff)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M100.0 173.0 L102.4 178.8 L108.6 179.2 L103.8 183.2 L105.3 189.3 L100.0 186.0 L94.7 189.3 L96.2 183.2 L91.4 179.2 L97.6 178.8 Z" fill="var(--ek-annie-clip, #ffc93c)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="2.5" stroke-linejoin="round"></path><g class="ek-annie__head"><circle cx="60" cy="46" r="15" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><circle cx="140" cy="46" r="15" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><path d="M44 102 C40 56 68 34 100 34 C132 34 160 56 156 102 L157 128 C152 138 140 138 136 130 L64 130 C60 138 48 138 43 128 Z" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><circle cx="100" cy="97" r="50" fill="var(--ek-annie-skin, #ffd9bf)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><path d="M50 94 C48 62 70 44 100 44 C130 44 152 62 150 94 C140 80 124 72 106 72 C110 78 109 83 107 86 C96 74 72 76 50 94 Z" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M136.0 51.0 L138.9 58.0 L146.5 58.6 L140.8 63.5 L142.5 70.9 L136.0 67.0 L129.5 70.9 L131.2 63.5 L125.5 58.6 L133.1 58.0 Z" fill="var(--ek-annie-clip, #ffc93c)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="3" stroke-linejoin="round"></path><ellipse cx="69" cy="117" rx="9" ry="5.5" fill="var(--ek-annie-cheek, #ff8fb1)" opacity="0.7"></ellipse><ellipse cx="131" cy="117" rx="9" ry="5.5" fill="var(--ek-annie-cheek, #ff8fb1)" opacity="0.7"></ellipse><g class="ek-annie__eyes" fill="none" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="5" stroke-linecap="round"><path d="M71 102 Q80 91 89 102"></path><path d="M111 102 Q120 91 129 102"></path></g><g class="ek-annie__mouth"><path d="M84 118 Q100 140 116 118 Z" fill="var(--ek-annie-line, #1f2a44)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="3" stroke-linejoin="round"></path><path d="M92 127 Q100 133 108 127 Q100 124 92 127 Z" fill="var(--ek-annie-cheek, #ff8fb1)"></path></g></g></g><g class="ek-annie__fx" aria-hidden="true"><path class="ek-annie__sparkle" d="M24.0 43.0 L26.9 50.0 L34.5 50.6 L28.8 55.5 L30.5 62.9 L24.0 59.0 L17.5 62.9 L19.2 55.5 L13.5 50.6 L21.1 50.0 Z"></path><path class="ek-annie__sparkle" d="M178.0 31.0 L180.4 36.8 L186.6 37.2 L181.8 41.2 L183.3 47.3 L178.0 44.0 L172.7 47.3 L174.2 41.2 L169.4 37.2 L175.6 36.8 Z"></path><path class="ek-annie__sparkle" d="M182.0 124.0 L184.1 129.2 L189.6 129.5 L185.3 133.1 L186.7 138.5 L182.0 135.5 L177.3 138.5 L178.7 133.1 L174.4 129.5 L179.9 129.2 Z"></path></g></svg></div>
+  <div class="kicker anim" style="--d:.05">Dự án ProAnnie</div>
+  <h1 class="anim" style="--d:.15">Annie vẽ khi đang nói</h1>
+  <p class="lead anim" style="--d:.3">Cách một trợ lý AI trả lời bé 5–8 tuổi bằng <b>giọng nói</b> và <b>hình minh họa bấm được</b>, cùng một lúc, chỉ nhờ vài dòng “công thức”.</p>
+  <div class="tag anim" style="--d:.45"><span class="pill">Không cần biết lập trình</span><span class="pill p">13 slide · khoảng 14 phút</span><a class="pill g site" href="https://proannie.proptit.com" target="_blank" rel="noopener">Dùng thử: proannie.proptit.com</a></div>
+  <aside class="notes"><b>Mở bài (30 giây).</b> “Hôm nay tôi kể một câu chuyện ngắn: làm sao để một AI nói chuyện với bé năm tuổi mà bé hiểu được. Câu trả lời không phải là nói hay hơn, mà là vừa nói vừa vẽ. Tôi sẽ không dùng thuật ngữ khó; cuối buổi, ai cũng giải thích lại được cách nó chạy.”</aside>
+</section>
+
+<!-- ================================================================ 2 -->
+<section class="slide" data-title="Vấn đề">
+  <div class="kicker anim">Vấn đề</div>
+  <h2 class="anim" style="--d:.05">AI trả lời bằng <span class="hl">tường chữ</span>. Bé 5 tuổi chưa đọc được.</h2>
+  <div class="vs">
+    <div class="card anim" style="--d:.15">
+      <span class="pill s">Hôm nay</span>
+      <h3>Một khối chữ dài</h3>
+      <div class="wall">Hiện tượng mưa xảy ra do chu trình tuần hoàn của nước trong tự nhiên. Dưới tác dụng của bức xạ Mặt Trời, nước ở sông, hồ, biển bốc hơi và bay lên cao. Khi gặp lớp không khí lạnh, hơi nước ngưng tụ thành các hạt nước nhỏ li ti tạo nên mây. Khi các hạt nước đủ lớn và nặng, chúng rơi xuống mặt đất dưới dạng mưa. Quá trình này lặp đi lặp lại liên tục, tạo nên vòng tuần hoàn nước…</div>
+      <p class="cap">Đúng kiến thức, nhưng trẻ mầm non không đọc nổi, và không có gì để chạm.</p>
+    </div>
+    <div class="card anim" style="--d:.3">
+      <span class="pill g">Mục tiêu của ProAnnie</span>
+      <h3>Nghe là hiểu · nhìn là thấy · chạm là thử</h3>
+      <img class="sample" src="assets/studio-answer.png" alt="Một câu trả lời của Annie: lời nói, hình vòng tuần hoàn nước và câu đố" style="max-height:22em;object-fit:cover;object-position:top">
+      <p class="cap">Cùng câu hỏi “Vì sao trời mưa?”: lời Annie nói, hình dựng dần, có câu đố cuối bài.</p>
+    </div>
+  </div>
+  <aside class="notes"><b>Nói:</b> “AI thường trả lời bằng một đoạn văn. Với người lớn thì ổn. Với bé năm tuổi, đó là một bức tường. Bé cần nghe, cần thấy hình, và cần chạm thử. Đó là điều ProAnnie làm: cùng một câu hỏi ‘vì sao trời mưa’, bé nghe Annie nói, đồng thời thấy hình nước bay lên thành mây, rồi trả lời câu đố.” <b>Chuyển ý:</b> “Nhưng làm được điều đó cùng lúc là chuyện không dễ. Lý do nằm ở kiến trúc.”</aside>
+</section>
+
+<!-- ================================================================ 3 -->
+<section class="slide" data-title="Hai nghệ sĩ">
+  <div class="kicker anim">Ý tưởng cốt lõi</div>
+  <h2 class="anim" style="--d:.05">Không một AI làm hết. Có <span class="hl">hai nghệ sĩ</span> làm cùng lúc.</h2>
+  <div class="duo">
+    <div class="card who anim" style="--d:.15">
+      <div class="face annie bob" aria-hidden="true"><svg class="ek-annie ek-annie--speaking" data-state="speaking" role="img" aria-label="Annie đang nói" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><title>Annie đang nói</title><circle class="ek-annie__halo" cx="100" cy="104" r="92"></circle><g class="ek-annie__figure"><rect x="91" y="136" width="18" height="18" rx="6" fill="var(--ek-annie-skin-shade, #f7c2a0)"></rect><path d="M38 200 C38 166 64 148 100 148 C136 148 162 166 162 200 Z" fill="var(--ek-annie-shirt, #2f5bea)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M84 150 Q100 170 116 150" fill="var(--ek-color-surface, #ffffff)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M100.0 173.0 L102.4 178.8 L108.6 179.2 L103.8 183.2 L105.3 189.3 L100.0 186.0 L94.7 189.3 L96.2 183.2 L91.4 179.2 L97.6 178.8 Z" fill="var(--ek-annie-clip, #ffc93c)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="2.5" stroke-linejoin="round"></path><g class="ek-annie__head"><circle cx="60" cy="46" r="15" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><circle cx="140" cy="46" r="15" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><path d="M44 102 C40 56 68 34 100 34 C132 34 160 56 156 102 L157 128 C152 138 140 138 136 130 L64 130 C60 138 48 138 43 128 Z" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><circle cx="100" cy="97" r="50" fill="var(--ek-annie-skin, #ffd9bf)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4"></circle><path d="M50 94 C48 62 70 44 100 44 C130 44 152 62 150 94 C140 80 124 72 106 72 C110 78 109 83 107 86 C96 74 72 76 50 94 Z" fill="var(--ek-annie-hair, #3b2a26)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="4" stroke-linejoin="round"></path><path d="M136.0 51.0 L138.9 58.0 L146.5 58.6 L140.8 63.5 L142.5 70.9 L136.0 67.0 L129.5 70.9 L131.2 63.5 L125.5 58.6 L133.1 58.0 Z" fill="var(--ek-annie-clip, #ffc93c)" stroke="var(--ek-annie-line, #1f2a44)" stroke-width="3" stroke-linejoin="round"></path><ellipse cx="69" cy="117" rx="9" ry="5.5" fill="var(--ek-annie-cheek, #ff8fb1)" opacity="0.7"></ellipse><ellipse cx="131" cy="117" rx="9" ry="5.5" fill="var(--ek-annie-cheek, #ff8fb1)" opacity="0.7"></ellipse><g class="ek-annie__eyes"><ellipse cx="80" cy="100" rx="7.5" ry="9" fill="var(--ek-annie-line, #1f2a44)"></ellipse><ellipse cx="120" cy="100" rx="7.5" ry="9" fill="var(--ek-annie-line, #1f2a44)"></ellipse><circle cx="82.5" cy="96" r="2.8" fill="var(--ek-color-surface, #ffffff)"></circle><circle cx="122.5" cy="96" r="2.8" fill="var(--ek-color-surface, #ffffff)"></circle></g><g class="ek-annie__mouth"><ellipse cx="100" cy="126" rx="9" ry="7" fill="var(--ek-annie-line, #1f2a44)"></ellipse><ellipse cx="100" cy="129.5" rx="5" ry="2.6" fill="var(--ek-annie-cheek, #ff8fb1)"></ellipse></g></g></g></svg></div>
+      <span class="pill p">Người nói</span>
+      <h3>Annie</h3>
+      <p>Nghe bé hỏi, hiểu ý, nói bằng giọng tự nhiên.</p>
+      <ul><li>Quyết định <b>nên vẽ gì</b> (một bản phác ngắn)</li><li>Nói ngay, không chờ hình</li><li>Báo “bước 2 nhé” để hình sáng đúng chỗ</li></ul>
+    </div>
+    <div class="amp anim" style="--d:.3">+<small>cùng lúc</small></div>
+    <div class="card who anim" style="--d:.4">
+      <div class="painter" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#1F2A44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 52l6-14L44 12l8 8-26 26z" fill="#FFC93C"/><path d="M38 18l8 8M12 52l10-4" /></svg></div>
+      <span class="pill s">Người vẽ</span>
+      <h3>Họa sĩ</h3>
+      <p>Nhận bản phác, viết “công thức” của hình.</p>
+      <ul><li>Chỉ viết <b>vài dòng</b>, không vẽ từng nét</li><li>Chỉ dùng “viên gạch” có sẵn</li><li>Gửi từng chữ về ngay khi viết</li></ul>
+    </div>
+  </div>
+  <p class="analogy anim" style="--d:.55">Giống nhà hàng: <b>người phục vụ</b> chào khách và nói chuyện ngay, trong khi <b>đầu bếp</b> làm món. Khách không phải ngồi nhìn tường chờ đến lúc món sẵn.</p>
+  <aside class="notes"><b>Nói:</b> “Thay vì một AI làm tuần tự, chúng tôi tách hai vai. Annie là người nói: nghe, hiểu, và nói ngay. Họa sĩ là người vẽ: nhận một bản phác rất ngắn rồi viết ra công thức của hình. Hai người làm cùng lúc, như phục vụ và đầu bếp: phục vụ chào khách ngay, đầu bếp làm món trong lúc đó.” <b>Nhấn mạnh:</b> “Đây là quyết định kiến trúc quan trọng nhất của dự án.”</aside>
+</section>
+
+<!-- ================================================================ 4 -->
+<section class="slide" data-title="Tuần tự và song song">
+  <div class="kicker anim">Chạy song song</div>
+  <h2 class="anim" style="--d:.05">Cùng việc, nhưng <span class="hl">không phải chờ nhau</span></h2>
+  <div class="card gantt anim" style="--d:.15">
+    <p style="margin:0 0 .3em"><span class="pill s">Cách cũ · làm lần lượt</span></p>
+    <div class="row"><b>Một AI làm hết</b>
+      <div class="track">
+        <span class="bar b-hear" style="left:0;width:13%;--d:.4">Nghe</span>
+        <span class="bar b-think" style="left:13%;width:22%;--d:.8">Nghĩ &amp; soạn</span>
+        <span class="bar b-draw" style="left:35%;width:30%;--d:1.2">Vẽ hình</span>
+        <span class="bar b-say" style="left:65%;width:35%;--d:1.6">Nói + hiện hình</span>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <p style="margin:0 0 .3em"><span class="pill g">Cách của ProAnnie · làm song song</span></p>
+    <div class="row"><b>Người nói</b>
+      <div class="track">
+        <span class="bar b-hear" style="left:0;width:13%;--d:2.2">Nghe</span>
+        <span class="bar b-say" style="left:16%;width:78%;--d:2.6">Annie nói: câu mở đầu → bước 1 → bước 2 → câu hỏi</span>
+      </div>
+    </div>
+    <div class="row"><b>Người vẽ</b>
+      <div class="track">
+        <span class="bar b-think" style="left:13%;width:12%;--d:3">Bản phác</span>
+        <span class="bar b-draw" style="left:25%;width:50%;--d:3.4">Viết công thức → hình hiện dần</span>
+      </div>
+    </div>
+    <div class="axis"><span></span><div><span>bé hỏi xong</span><span>→ thời gian →</span><span>xong</span></div></div>
+    <p class="cap">Minh họa, không theo đúng tỷ lệ. Điểm mấu chốt: lời và hình bắt đầu gần như cùng lúc, thay vì nối đuôi nhau.</p>
+  </div>
+  <div class="fact anim" style="--d:.5">⏱ Đo thật: Annie bắt đầu nói sau ~1,7 giây · nét vẽ đầu tiên hiện sau khoảng 2–2,5 giây</div>
+  <aside class="notes"><b>Nói:</b> “Nhìn thanh phía trên: cách cũ làm lần lượt, nghe, nghĩ, vẽ, rồi mới nói. Bé phải chờ cả chuỗi. Phía dưới là cách của ProAnnie: Annie bắt đầu nói gần như ngay, và trong lúc đó họa sĩ đang viết công thức, hình hiện dần. Hai việc chồng lên nhau.” <b>Số thật:</b> “Chúng tôi đo được Annie bắt đầu nói sau khoảng một phẩy bảy giây; nét vẽ đầu tiên khoảng hai đến hai rưỡi giây.” <b>Lưu ý:</b> thanh chỉ là minh họa, không đúng tỷ lệ.</aside>
+</section>
+
+<!-- ================================================================ 5 -->
+<section class="slide" data-title="OpenUI là gì">
+  <div class="kicker anim">Trái tim của hệ thống · OpenUI</div>
+  <h2 class="anim" style="--d:.05">AI không vẽ hình. AI <span class="hl">viết công thức</span> của hình.</h2>
+  <div class="recipe anim" style="--d:.15">
+    <div>
+      <pre class="code" aria-label="Ba dòng công thức OpenUI Lang"><span class="ln on" id="r1"><span class="tk-d">root</span> <span class="tk-p">=</span> <span class="tk-c">Scene</span><span class="tk-p">(</span><span class="tk-s">"Cùng đếm: 3 + 4"</span><span class="tk-p">, [</span><span class="tk-r">count</span><span class="tk-p">,</span> <span class="tk-r">quiz</span><span class="tk-p">])</span></span><span class="ln on" id="r2"><span class="tk-d">count</span> <span class="tk-p">=</span> <span class="tk-c">CountingObjects</span><span class="tk-p">(</span><span class="tk-s">"apple"</span><span class="tk-p">, [</span><span class="tk-n">3</span><span class="tk-p">,</span> <span class="tk-n">4</span><span class="tk-p">],</span> <span class="tk-s">"+"</span><span class="tk-p">)</span></span><span class="ln on" id="r3"><span class="tk-d">quiz</span> <span class="tk-p">=</span> <span class="tk-c">Quiz</span><span class="tk-p">(</span><span class="tk-s">"3 cộng 4 bằng mấy?"</span><span class="tk-p">, [</span><span class="tk-s">"6"</span><span class="tk-p">,</span> <span class="tk-s">"7"</span><span class="tk-p">,</span> <span class="tk-s">"8"</span><span class="tk-p">],</span> <span class="tk-s">"7"</span><span class="tk-p">)</span></span></pre>
+      <div class="legend">
+        <div><i class="n1">1</i><span><b>Dòng 1: khung.</b> “Đây là một trang, tên là ‘Cùng đếm 3 + 4’, gồm hai phần.”</span></div>
+        <div><i class="n2">2</i><span><b>Dòng 2: hình chính.</b> “Hãy đặt 3 quả táo, thêm 4 quả táo.”</span></div>
+        <div><i class="n3">3</i><span><b>Dòng 3: câu đố.</b> “Hỏi bé 3 cộng 4 bằng mấy, có ba lựa chọn, đáp án là 7.”</span></div>
+      </div>
+    </div>
+    <div class="arrowbig" aria-hidden="true">→<small>thành</small></div>
+    <div class="shot">
+      <img src="assets/visual-3p4.png" alt="Hình đếm táo 3 cộng 4 và câu đố, được dựng từ ba dòng công thức bên trái">
+      <span class="badge" style="top:11%;background:var(--blue)">1</span>
+      <span class="badge" style="top:30%;background:var(--pink-d)">2</span>
+      <span class="badge" style="top:63%;background:var(--green)">3</span>
+    </div>
+  </div>
+  <p class="analogy anim" style="--d:.35">Giống <b>bản hướng dẫn xếp Lego</b>: người viết hướng dẫn chỉ ghi “lấy viên này, gắn vào viên kia”. Việc xếp thành mô hình là của một bộ phận khác.</p>
+  <aside class="notes"><b>Đây là slide quan trọng nhất.</b> “OpenUI là một ngôn ngữ để mô tả giao diện, không phải để vẽ giao diện. Nhìn ba dòng bên trái: dòng một nói ‘đây là một trang tên Cùng đếm’; dòng hai nói ‘đặt ba quả táo, thêm bốn quả’; dòng ba nói ‘hỏi bé, đáp án là bảy’. Chỉ vậy. Bên phải là hình thật được dựng ra từ đúng ba dòng đó. Giống bản hướng dẫn Lego.” <b>Gợi ý:</b> chỉ từng dòng và từng số trên hình để khán giả nối được 1–2–3.</aside>
+</section>
+
+<!-- ================================================================ 6 -->
+<section class="slide live" data-title="Cách OpenUI chạy">
+  <div class="kicker anim">Cách OpenUI hoạt động</div>
+  <h2 class="anim" style="--d:.05">Hình <span class="hl">hiện dần</span> theo từng chữ được viết</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps4" style="grid-template-columns:1fr 1fr">
+        <li class="anim" style="--d:.15"><b>Viết</b>Họa sĩ (AI) viết công thức, từng chữ một, và gửi đi <u>ngay</u>, không chờ viết xong.</li>
+        <li class="anim" style="--d:.25"><b>Đọc</b>Bộ “đọc công thức” hiểu từng dòng ngay khi dòng đó đến, kể cả khi chưa hết.</li>
+        <li class="anim" style="--d:.35"><b>Lấy gạch</b>Mỗi cái tên (Scene, CountingObjects, Quiz) ứng với một viên gạch trong hộp có sẵn.</li>
+        <li class="anim" style="--d:.45"><b>Ráp</b>Ráp gạch lên màn hình. Có thêm chữ mới thì ráp thêm, không làm lại từ đầu.</li>
+      </ol>
+      <p class="analogy anim" style="--d:.6">Vì thế dòng 1 (khung) xuất hiện trước, rồi tới hình chính, rồi tới câu đố. Trẻ thấy hình <b>lớn lên</b> thay vì chờ một màn hình trắng.</p>
+      <pre class="code anim" style="--d:.7;margin-top:.7em" id="typing" aria-hidden="true"><span class="ln" id="t1"><span class="tk-d">root</span> <span class="tk-p">=</span> <span class="tk-c">Scene</span><span class="tk-p">(…)</span>  <span class="tk-p">// khung hiện</span></span><span class="ln" id="t2"><span class="tk-d">count</span> <span class="tk-p">=</span> <span class="tk-c">CountingObjects</span><span class="tk-p">(…)</span>  <span class="tk-p">// táo hiện</span></span><span class="ln" id="t3"><span class="tk-d">quiz</span> <span class="tk-p">=</span> <span class="tk-c">Quiz</span><span class="tk-p">(…)</span>  <span class="tk-p">// câu đố hiện</span></span></pre>
+    </div>
+    <div class="shot anim" style="--d:.3" data-stage="0">
+      <img class="reveal" src="assets/visual-3p4.png" alt="Hình đang được dựng dần: khung, rồi hình đếm táo, rồi câu đố">
+    </div>
+  </div>
+  <aside class="notes"><b>Nói:</b> “Điều thú vị là cách nó chạy. Họa sĩ không viết xong rồi mới gửi; mỗi chữ viết ra là gửi đi ngay. Bộ đọc công thức hiểu từng dòng khi dòng đó vừa tới, rồi lấy đúng viên gạch trong hộp để ráp. Nên dòng một, cái khung, hiện trước; sau đó tới táo; sau cùng là câu đố. Bé thấy hình lớn dần chứ không phải nhìn màn hình trắng.” <b>Thao tác:</b> chờ vòng lặp hình chạy một lượt (khoảng 9 giây).</aside>
+</section>
+
+<!-- ================================================================ 7 -->
+<section class="slide" data-title="Hộp gạch">
+  <div class="kicker anim">Vì sao an toàn</div>
+  <h2 class="anim" style="--d:.05">AI chỉ được lấy gạch trong <span class="hl">hộp có sẵn</span></h2>
+  <div class="cols" style="align-items:start">
+    <div>
+      <p class="lead anim" style="--d:.12;margin-bottom:.8em">Hộp gạch tên là <b>EduKit</b>: 15 viên, do người làm dự án thiết kế sẵn cho trẻ nhỏ. AI <b>không thể bịa ra viên gạch mới</b>.</p>
+      <ul class="bricks anim" style="--d:.25">
+        <li>Scene<small>khung trang</small></li><li>CountingObjects<small>đếm đồ vật</small></li><li>NumberLine<small>tia số, ếch nhảy</small></li><li>PartWhole<small>tách – gộp số</small></li><li>EqualGroups<small>chia nhóm đều</small></li>
+        <li>FractionBar<small>phân số</small></li><li>ProcessSteps<small>các bước</small></li><li>Cycle<small>vòng tuần hoàn</small></li><li>LabeledScene<small>gọi tên bộ phận</small></li><li>Compare<small>so sánh</small></li>
+        <li>Timeline<small>dòng thời gian</small></li><li>ClockFace<small>đồng hồ</small></li><li>ShapeSet<small>hình khối</small></li><li>Quiz<small>câu đố</small></li><li>Picture<small>tranh nhỏ</small></li>
+      </ul>
+      <p class="analogy anim" style="--d:.4">Mọi viên đều đã được thiết kế cho bé: nút to, hình trước chữ, ít chữ, màu không là cách duy nhất để biết đúng sai.</p>
+    </div>
+    <div class="kits anim" style="--d:.3">
+      <img src="assets/kit-cycle.png" alt="Viên gạch Cycle: vòng tuần hoàn nước" loading="lazy">
+      <img src="assets/kit-counting.png" alt="Viên gạch CountingObjects: đếm táo" loading="lazy">
+      <img src="assets/kit-fraction.png" alt="Viên gạch FractionBar: một nửa cái bánh" loading="lazy">
+      <img src="assets/kit-clock.png" alt="Viên gạch ClockFace: đồng hồ 7 giờ" loading="lazy">
+    </div>
+  </div>
+  <aside class="notes"><b>Nói:</b> “Vì sao cho AI viết công thức mà không để nó tự vẽ? Vì với công thức, AI chỉ có thể dùng những viên gạch trong hộp. Hộp này có mười lăm viên, do chúng tôi thiết kế riêng cho bé: nút to, ít chữ, hình đi trước chữ. AI không thể bịa ra một nút lạ hay một giao diện rối. Nó chỉ chọn và sắp xếp.” <b>Ý nhấn:</b> “An toàn và đẹp đến từ hộp gạch, không phải từ may rủi của AI.”</aside>
+</section>
+
+<!-- ================================================================ 8 -->
+<section class="slide" data-title="Dây chuyền 5 trạm">
+  <div class="kicker anim">Toàn bộ hành trình</div>
+  <h2 class="anim" style="--d:.05">Từ câu hỏi đến hình: <span class="hl">5 trạm</span></h2>
+  <ol class="line5">
+    <li class="anim" style="--d:.1"><b>Nghe &amp; hiểu</b>Annie nghe bé hỏi và hiểu bé muốn biết gì.<span class="what">câu hỏi của bé</span></li>
+    <li class="anim" style="--d:.2"><b>Bản phác</b>Annie ghi nhanh: dạng hình nào, mấy bước, câu đố gì.<span class="what">một tờ phác ngắn</span></li>
+    <li class="anim" style="--d:.3"><b>Viết công thức</b>Họa sĩ biến bản phác thành vài dòng OpenUI.<span class="what">3–4 dòng, gửi từng chữ</span></li>
+    <li class="anim" style="--d:.4"><b>Kiểm tra</b>“Người gác cổng” soi từng chữ trước khi tới màn hình bé.<span class="what">lọc, đặt giờ, kiểm lỗi</span></li>
+    <li class="anim" style="--d:.5"><b>Ráp &amp; chơi</b>Ráp gạch thành hình. Bé chạm đáp án, Annie khen.<span class="what">hình sống, tương tác</span></li>
+  </ol>
+  <p class="analogy anim" style="--d:.7">Trạm 1–2 do <b>người nói</b>, trạm 3–4 do <b>người vẽ</b>, trạm 5 chạy trên máy của bé. Trạm 1 và 3 chạy <b>chồng lên nhau</b>: Annie nói tiếp trong lúc công thức đang được viết.</p>
+  <aside class="notes"><b>Nói:</b> “Tóm lại có năm trạm. Một: Annie nghe và hiểu. Hai: ghi một bản phác ngắn. Ba: họa sĩ viết công thức. Bốn: người gác cổng kiểm tra từng chữ. Năm: máy của bé ráp gạch thành hình, bé chạm thử, Annie khen.” <b>Nhấn mạnh:</b> “Annie không đợi trạm ba và bốn xong mới nói; đó chính là chỗ chạy song song.”</aside>
+</section>
+
+<!-- ================================================================ 9 -->
+<section class="slide" data-title="Người gác cổng">
+  <div class="kicker anim">Trạm 4 · Người gác cổng</div>
+  <h2 class="anim" style="--d:.05">Nếu AI viết sai thì sao? <span class="hl">Bé hầu như không thấy lỗi.</span></h2>
+  <div class="safety">
+    <div class="card anim" style="--d:.15"><div class="ico" style="background:var(--green-s)">1</div><h3>Chặn “văn xuôi”</h3><p>Nếu AI trả lời bằng đoạn văn thay vì công thức, cổng không cho đi qua. Chữ lạ bị chặn lại, không tới màn hình bé.</p></div>
+    <div class="card anim" style="--d:.28"><div class="ico" style="background:var(--sun-s)">2</div><h3>Đặt giờ chờ</h3><p>Quá 6 giây chưa có chữ đầu, hoặc quá 15 giây chưa xong thì dừng lại. Không để bé chờ vô hạn.</p></div>
+    <div class="card anim" style="--d:.41"><div class="ico" style="background:var(--pink-s)">3</div><h3>Kiểm tra công thức</h3><p>Soát lỗi cú pháp, kiểm tra có đủ khung, có dùng viên gạch lạ hay không, câu đố có đáp án giải được không.</p></div>
+  </div>
+  <div class="promise anim" style="--d:.55">🛟 Có sự cố ở bất kỳ bước nào → thay bằng một <b>hình mẫu đã được rà kiến thức</b>, đổi tiêu đề theo câu hỏi của bé. Phần đã hiện không bị vẽ lại, chỉ được <b>nối thêm</b>.</div>
+  <aside class="notes"><b>Nói:</b> “Câu hỏi hay nhất là: AI viết sai thì sao? Có ba lớp bảo vệ. Một, chặn mọi thứ không phải công thức. Hai, đặt giờ: quá sáu giây chưa có chữ đầu thì thôi. Ba, kiểm tra kỹ công thức, kể cả câu đố phải giải được. Nếu vẫn hỏng, hệ thống thay bằng một hình mẫu đã được rà kiến thức. Bé hầu như không bao giờ thấy màn hình trắng hay hình lỗi.” <b>Chi tiết hay:</b> “Chỉ nối thêm chứ không vẽ lại, nên không bị giật.”</aside>
+</section>
+
+<!-- ================================================================ 10 -->
+<section class="slide" id="par" data-title="Song song chi tiết">
+  <div class="kicker anim">Chạy song song, xem kỹ</div>
+  <h2 class="anim" style="--d:.05">Ba việc cùng chạy, <span class="hl">khớp nhịp</span> với nhau</h2>
+  <div class="lanes anim" style="--d:.12" id="lanes">
+    <div class="playhead" id="playhead" aria-hidden="true"></div>
+    <div class="lane l1"><b>🗣 Giọng Annie</b><div class="t">
+      <span class="it" style="left:0;width:15%" data-s="0" data-e="15">Chào bé!</span>
+      <span class="it" style="left:16%;width:17%" data-s="16" data-e="33">Bước 1</span>
+      <span class="it" style="left:34%;width:17%" data-s="34" data-e="51">Bước 2</span>
+      <span class="it" style="left:52%;width:17%" data-s="52" data-e="69">Bước 3</span>
+      <span class="it" style="left:70%;width:20%" data-s="70" data-e="90">Câu hỏi cuối</span></div></div>
+    <div class="lane l2"><b>🖌 Họa sĩ</b><div class="t">
+      <span class="it" style="left:4%;width:14%" data-s="4" data-e="18">Bản phác</span>
+      <span class="it" style="left:19%;width:12%" data-s="19" data-e="31">Viết khung</span>
+      <span class="it" style="left:32%;width:20%" data-s="32" data-e="52">Viết hình chính</span>
+      <span class="it" style="left:53%;width:16%" data-s="53" data-e="69">Viết câu đố</span>
+      <span class="it" style="left:70%;width:20%" data-s="70" data-e="90">Kiểm tra lần cuối</span></div></div>
+    <div class="lane l3"><b>📱 Màn hình bé</b><div class="t">
+      <span class="it" style="left:19%;width:14%" data-s="19" data-e="33">Khung hiện</span>
+      <span class="it" style="left:34%;width:17%" data-s="34" data-e="51">Hình hiện, bước sáng</span>
+      <span class="it" style="left:52%;width:17%" data-s="52" data-e="69">Câu đố hiện</span>
+      <span class="it" style="left:70%;width:20%" data-s="70" data-e="90">Bé chạm đáp án</span></div></div>
+    <div class="caption" id="cap" aria-live="off">Bấm vào slide để xem thanh chạy…</div>
+  </div>
+  <p class="mini anim" style="--d:.3">Minh họa nhịp phối hợp (không theo đúng thời gian thật). Điểm cần thấy: không hàng nào phải đợi hàng khác xong.</p>
+  <aside class="notes"><b>Nói:</b> “Đây là cảnh quay chậm. Thanh hồng chạy qua thời gian. Hàng trên là giọng Annie: câu mở đầu, bước một, bước hai, bước ba, câu hỏi cuối. Hàng giữa là họa sĩ: bản phác, viết khung, viết hình chính, viết câu đố. Hàng dưới là điều bé thấy trên màn hình. Để ý: khi Annie nói bước hai, hình đã hiện và bước hai sáng lên. Mỗi hàng đi theo nhịp riêng, không chờ hàng khác xong.” <b>Điểm đồng bộ:</b> Annie báo ‘bước n’ thì hình sáng bước n.</aside>
+</section>
+
+<!-- ================================================================ benchmark -->
+<section class="slide bench" data-title="Benchmark">
+  <div class="kicker anim">Benchmark thật · 24 câu hỏi của trẻ</div>
+  <h2 class="anim" style="--d:.05">Viết công thức: <span class="hl">nhanh gấp 5, rẻ gấp 3,6–34 lần</span></h2>
+  <div class="grid g3">
+    <div class="card anim" style="--d:.15">
+      <h3>Thời gian ra một hình</h3>
+      <p class="sub2">trung vị, cùng một model (Flash-Lite)</p>
+      <div class="hb">
+        <div class="r hit"><span>AI viết công thức (ProAnnie)</span><div class="tr"><i style="--w:19.6%;--d:.4"></i></div><b>1,1 giây</b></div>
+        <div class="r"><span>AI tự vẽ cả hình (HTML)</span><div class="tr"><i style="--w:100%;--d:.6"></i></div><b>5,6 giây</b></div>
+      </div>
+    </div>
+    <div class="card anim" style="--d:.25">
+      <h3>Tiền cho một hình</h3>
+      <p class="sub2">đô la Mỹ, theo bảng giá Google</p>
+      <div class="hb">
+        <div class="r hit"><span>Công thức (ProAnnie)</span><div class="tr"><i style="--w:2.9%;--d:.5"></i></div><b>$0,00145</b></div>
+        <div class="r"><span>Tự vẽ · cùng model</span><div class="tr"><i style="--w:10.8%;--d:.65"></i></div><b>$0,0053 · gấp 3,6×</b></div>
+        <div class="r"><span>Tự vẽ · model mạnh hơn</span><div class="tr"><i style="--w:44%;--d:.8"></i></div><b>$0,0217 · gấp 15×</b></div>
+        <div class="r"><span>Tự vẽ · Gemini 4</span><div class="tr"><i style="--w:100%;--d:.95"></i></div><b>$0,0492 · gấp 34×</b></div>
+      </div>
+    </div>
+    <div class="card anim" style="--d:.35">
+      <h3>AI phải viết bao nhiêu?</h3>
+      <p class="sub2">“token” ≈ một mảnh chữ</p>
+      <div class="hb">
+        <div class="r hit"><span>Công thức (ProAnnie)</span><div class="tr"><i style="--w:1.6%;--d:.6"></i></div><b>105 token</b></div>
+        <div class="r"><span>Tự vẽ · cùng model</span><div class="tr"><i style="--w:32%;--d:.75"></i></div><b>2.085 token</b></div>
+        <div class="r"><span>Tự vẽ · Gemini 4</span><div class="tr"><i style="--w:100%;--d:.9"></i></div><b>6.500 token</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="bigcost anim" style="--d:.5">
+    <div class="card"><b>Khoản lớn nhất là giọng nói, không phải hình.</b> Với 1.000 bé × 10 câu hỏi mỗi ngày: hình ≈ <b class="n">$435</b>/tháng, giọng nói ≈ <b class="n">$4.840</b>/tháng. Nếu để AI tự vẽ HTML, riêng hình đã tốn từ $6.500 đến $14.800/tháng.</div>
+    <div class="card"><b>Làm rẻ hơn nữa:</b> lưu sẵn “bộ hướng dẫn” của hình (cache) giảm khoảng 70% tiền hình; bỏ việc báo “bước sáng” qua một lượt gọi riêng giảm 40–60% tiền giọng nói.</div>
+  </div>
+  <p class="fine anim" style="--d:.6">Đo ngày 21/11/2026 trên một key; hình A và B chạy 24 câu, các model lớn chỉ 6 câu và bị xếp hàng nên không so sánh thời gian tổng. “Nhanh gấp 5” là so cùng model (1,1 s với 5,6 s). Chi tiết: <code>docs/benchmarks/2026-11-21-visual-benchmark.md</code>.</p>
+  <aside class="notes"><b>Nói:</b> “Nhiều người hỏi: sao không để AI tự vẽ hình luôn cho tiện? Chúng tôi đã đo thật với hai mươi bốn câu hỏi của trẻ. Cùng một model, viết công thức mất một phẩy một giây; tự vẽ cả hình mất năm phẩy sáu giây, nhanh gấp năm lần. Về tiền: một hình theo cách của chúng tôi tốn khoảng một phần nghìn đô (0,00145 đô); tự vẽ tốn gấp ba phẩy sáu lần với cùng model, gấp mười lăm lần với model mạnh hơn, và gấp ba mươi bốn lần với Gemini 4. Lý do: AI viết ít hơn rất nhiều, khoảng một trăm token so với hai nghìn đến sáu nghìn.” <b>Nói thật:</b> “Nhưng xin lưu ý: khoản tốn nhất của hệ thống không phải hình mà là giọng nói, khoảng 4.800 đô mỗi tháng cho một nghìn bé. Đó là chỗ chúng tôi tối ưu tiếp.” <b>Cẩn thận:</b> chỉ so thời gian giữa A và B (cùng model); các model lớn bị xếp hàng nên không so thời gian tổng.</aside>
+</section>
+
+<!-- ================================================================ 11 -->
+<section class="slide" data-title="Demo thật">
+  <div class="kicker anim">Chạy thật</div>
+  <h2 class="anim" style="--d:.05">Đây là sản phẩm đang chạy, <span class="hl">không phải bản vẽ</span></h2>
+  <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr);align-items:start">
+    <img class="demo anim" style="--d:.15" src="assets/studio-answer.png" alt="Màn hình Annie Studio: lời giải, hình dựng bằng OpenUI, mã công thức và các phép kiểm chứng">
+    <ul class="tips anim" style="--d:.3">
+      <li><b>Giữa:</b> lời Annie và hình dựng dần, có nút “Chạy từng bước”.</li>
+      <li><b>Phải (tối):</b> chính đoạn công thức đang chạy, từng dòng một.</li>
+      <li><b>Góc dưới phải:</b> 6 phép kiểm chứng, tự chấm trên từng câu trả lời.</li>
+      <li><b>Thử:</b> bấm đáp án trong hình, Annie nói “Đúng rồi!”</li>
+      <li><b>Tự mở:</b> <a class="site" href="https://proannie.proptit.com" target="_blank" rel="noopener"><b>proannie.proptit.com</b></a></li>
+    </ul>
+  </div>
+  <aside class="notes"><b>Demo (2–3 phút).</b> Mở <code>/studio</code>, bấm “3 cộng 4 bằng mấy?”. Chỉ cho khán giả: (1) Annie bắt đầu nói, (2) bên phải mã chạy từng dòng, (3) hình hiện dần, bước sáng theo giọng, (4) bấm đáp án. Nếu mất mạng, bật công tắc “Kịch bản mẫu”: vẫn chạy được. <b>Kể thêm:</b> “Cùng một câu hỏi lạ chưa từng có sẵn, ví dụ mặt trăng, AI thật cũng tự viết công thức mới.”</aside>
+</section>
+
+<!-- ================================================================ 12 -->
+<section class="slide" data-title="Tổng kết">
+  <div class="kicker anim">Điều cần nhớ</div>
+  <h2 class="anim" style="--d:.05">Nói ít hơn, <span class="hl">giao diện giàu hơn</span></h2>
+  <div class="nums anim" style="--d:.12">
+    <div class="card"><b>~110×</b><span>mã ngắn hơn giao diện dựng ra (202 ký tự → 21,6 KB)</span></div>
+    <div class="card"><b>15</b><span>viên gạch trong hộp, AI chỉ được dùng những viên này</span></div>
+    <div class="card"><b>12</b><span>dạng hình: đếm, tia số, phân số, vòng tuần hoàn, đồng hồ…</span></div>
+    <div class="card"><b>6</b><span>phép kiểm chứng chạy thật trên mỗi câu trả lời</span></div>
+  </div>
+  <div class="three">
+    <div class="card anim" style="--d:.3"><span class="pill p">1 · Song song</span><h3>Nói và vẽ cùng lúc</h3><p style="margin:0">Hai “nghệ sĩ” làm việc chồng lên nhau, bé không phải chờ.</p></div>
+    <div class="card anim" style="--d:.4"><span class="pill s">2 · OpenUI</span><h3>AI viết công thức, không vẽ</h3><p style="margin:0">Vài dòng chữ, hình dựng dần, chỉ dùng gạch có sẵn.</p></div>
+    <div class="card anim" style="--d:.5"><span class="pill g">3 · An toàn</span><h3>Luôn có lưới đỡ</h3><p style="margin:0">Gác cổng + hình mẫu: bé hầu như không thấy màn hình lỗi.</p></div>
+  </div>
+  <p class="fine anim" style="--d:.6">Dùng thử: <a class="site" href="https://proannie.proptit.com" target="_blank" rel="noopener"><b>proannie.proptit.com</b></a>. Số liệu đo ngày 21/11/2026, mẫu nhỏ, chỉ nhằm minh họa bậc độ lớn. Chi tiết kỹ thuật và benchmark: <code>proannie-architecture.html</code> (mục 10).</p>
+  <aside class="notes"><b>Chốt (1 phút).</b> “Ba điều xin các bạn nhớ. Một: nói và vẽ làm song song nên bé không phải chờ. Hai: AI không vẽ hình, nó viết một công thức ngắn, rồi hộp gạch dựng hình; nhờ vậy nhanh, hiện dần và an toàn. Ba: luôn có lưới đỡ, nên bé hầu như không thấy lỗi. Xin cảm ơn, mời các bạn đặt câu hỏi.” <b>Câu hỏi thường gặp:</b> ‘AI có thể vẽ sai không?’ → có thể viết sai công thức, nhưng cổng kiểm tra và hình mẫu bảo vệ; kiến thức trong hình mẫu đã được rà. ‘Dùng cho môn khác?’ → thêm viên gạch mới vào hộp là mở rộng được.</aside>
+</section>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll(".slide")];
+  const bar = document.getElementById("bar"), count = document.getElementById("count"), notes = document.getElementById("notes");
+  let cur = 0;
+
+  // ----- slide đang hiện: bật animation, cập nhật thanh tiến độ / ghi chú -----
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      const s = e.target;
+      if (e.isIntersecting && e.intersectionRatio > 0.55) {
+        s.classList.add("on");
+        cur = slides.indexOf(s);
+        bar.style.width = ((cur + 1) / slides.length) * 100 + "%";
+        count.textContent = (cur + 1) + " / " + slides.length;
+        notes.innerHTML = s.querySelector(".notes")?.innerHTML ?? "";
+        s.dispatchEvent(new CustomEvent("enter"));
+      } else if (!e.isIntersecting) {
+        s.classList.remove("on");
+        s.dispatchEvent(new CustomEvent("leave"));
+      }
+    }
+  }, { threshold: [0, 0.55] });
+  slides.forEach((s) => io.observe(s));
+  bar.style.width = (1 / slides.length) * 100 + "%";
+  notes.innerHTML = slides[0].querySelector(".notes")?.innerHTML ?? "";
+
+  const go = (i) => { cur = Math.max(0, Math.min(slides.length - 1, i)); slides[cur].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    else if (e.key === "Home") { e.preventDefault(); go(0); }
+    else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
+    else if (e.key === "n" || e.key === "N") notes.classList.toggle("show");
+    else if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+  });
+
+  // ----- slide 6: đèn sáng từng dòng đồng bộ với hình hiện dần (chu kỳ 9 s) -----
+  const s6 = document.querySelector(".slide.live");
+  const t = ["t1", "t2", "t3"].map((id) => document.getElementById(id));
+  const shot6 = s6.querySelector(".shot");
+  let timers = [];
+  const cycle6 = () => {
+    timers.forEach(clearTimeout); timers = [];
+    t.forEach((l) => l.classList.remove("on"));
+    shot6.dataset.stage = "0";
+    [0.7, 3.1, 6].forEach((sec, i) => {
+      timers.push(setTimeout(() => { t[i].classList.add("on"); shot6.dataset.stage = String(i + 1); }, sec * 1000));
+    });
+    timers.push(setTimeout(cycle6, 9000));
+  };
+  s6.addEventListener("enter", cycle6);
+  s6.addEventListener("leave", () => { timers.forEach(clearTimeout); timers = []; });
+
+  // ----- slide 5: ba dòng công thức sáng lần lượt, kèm huy hiệu 1-2-3 trên hình -----
+  const s5 = document.querySelector('[data-title="OpenUI là gì"]');
+  const rl = ["r1", "r2", "r3"].map((id) => document.getElementById(id));
+  const badges = [...s5.querySelectorAll(".badge")];
+  let t5 = null, k5 = 0;
+  const light5 = (k) => { rl.forEach((l, i) => l.classList.toggle("on", i === k)); badges.forEach((b, i) => b.classList.toggle("show", i === k)); };
+  s5.addEventListener("enter", () => { clearInterval(t5); k5 = 0; light5(0); t5 = setInterval(() => { k5 = (k5 + 1) % 3; light5(k5); }, 2300); });
+  s5.addEventListener("leave", () => { clearInterval(t5); rl.forEach((l) => l.classList.add("on")); badges.forEach((b) => b.classList.remove("show")); });
+
+  // ----- slide 10: đầu phát chạy qua 3 hàng, bật sáng ô đang diễn ra, chú thích bằng lời -----
+  const s10 = document.getElementById("par"), ph = document.getElementById("playhead"), lanes = document.getElementById("lanes"), cap = document.getElementById("cap");
+  const items = [...s10.querySelectorAll(".it")].map((el) => ({ el, s: +el.dataset.s, e: +el.dataset.e }));
+  const cues = [
+    [0, "Bé hỏi xong. <span>Annie nói ngay</span> câu mở đầu, trong lúc họa sĩ nhận bản phác."],
+    [19, "Màn hình đã có <span>cái khung</span>: tiêu đề hiện ra. Annie bắt đầu bước 1."],
+    [34, "Annie nói bước 2, <span>hình hiện và bước 2 sáng lên</span>. Họa sĩ vẫn đang viết tiếp."],
+    [53, "Câu đố xuất hiện ở cuối hình, <span>trong khi Annie đang nói bước 3</span>."],
+    [70, "Annie hỏi bé. Họa sĩ kiểm tra lần cuối. <span>Bé chạm đáp án</span>, Annie khen."],
+  ];
+  let raf = 0, t0 = 0;
+  const DUR = 16000;
+  const tick = (now) => {
+    const p = ((now - t0) % DUR) / DUR;
+    const pct = p * 100 / 0.92;
+    lanes.style.setProperty("--p", Math.min(p / 0.92, 1));
+    for (const it of items) it.el.classList.toggle("lit", pct >= it.s && pct < it.e);
+    let msg = cues[0][1];
+    for (const [at, m] of cues) if (pct >= at) msg = m;
+    if (cap.dataset.m !== msg) { cap.dataset.m = msg; cap.innerHTML = msg; }
+    raf = requestAnimationFrame(tick);
+  };
+  s10.addEventListener("enter", () => { cancelAnimationFrame(raf); t0 = performance.now(); raf = requestAnimationFrame(tick); });
+  s10.addEventListener("leave", () => cancelAnimationFrame(raf));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { items.forEach((i) => i.el.classList.add("lit")); }
+})();
+</script>
+</body>
+</html>
