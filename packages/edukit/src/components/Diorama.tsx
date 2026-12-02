@@ -1,17 +1,20 @@
+import { useContext, useState } from "react";
 import { z } from "zod";
+import { useReducedMotion } from "motion/react";
 import { defineComponent } from "@openuidev/react-lang";
 import { useFocusStep } from "../focus";
 import { PictureGlyph } from "../pictures";
 import { DIORAMA_FX, DIORAMA_PLACES, PLACE_HINTS, resolvePlace } from "../diorama/vocab";
-import type { SceneState } from "../diorama/state";
+import { sceneAt } from "../diorama/state";
+import { useDioramaStep } from "../diorama/useDioramaStep";
+import { DioramaCanvas, DioramaLoadContext } from "../diorama/DioramaCanvas";
 import { Panel, arr, cat, pictureItem, str, type PictureItem } from "./shared";
 import { ProcessStepsView } from "./ProcessSteps";
 import { CycleView } from "./Cycle";
 
 export const MAX_DIORAMA_STEPS = 6;
 
-/** Chỗ cắm canvas 3D (DioramaCanvas). `onFail` = không dùng được 3D, hãy ở lại bản 2D. */
-export type DioramaCanvasProps = { state: SceneState; still: boolean; onFail(): void; onReady(): void };
+export type { DioramaCanvasProps } from "../diorama/DioramaCanvas";
 
 const dioramaStep = pictureItem.extend({
   fx: z.array(z.string()).optional().describe("Effect keys that play during this step"),
@@ -72,10 +75,35 @@ export const Diorama = defineComponent({
       .filter((s) => !!s && typeof s === "object")
       .slice(0, MAX_DIORAMA_STEPS);
     const place = resolvePlace(props.place);
+    const loop = !!props.loop;
+    const load = useContext(DioramaLoadContext);
+    const reduce = !!useReducedMotion();
+    // "2d" cho tới khi engine báo sẵn sàng; engine hỏng thì ở lại 2D cho hết lần hiển thị này.
+    const [mode, setMode] = useState<"2d" | "3d">("2d");
+    const [failed, setFailed] = useState(false);
+    const { step, replay } = useDioramaStep({ count: steps.length, focus, loop, enabled: mode === "3d" && !reduce });
     return (
       <Panel kind="diorama" label={str(props.title)}>
-        <div className="ek-dio" data-mode="2d" data-place={place} data-loop={props.loop ? "" : undefined}>
-          {props.loop ? <CycleView steps={steps} focus={focus} /> : <ProcessStepsView steps={steps} focus={focus} />}
+        <div className="ek-dio" data-mode={mode} data-place={place} data-loop={loop ? "" : undefined}>
+          {failed ? null : (
+            <DioramaCanvas
+              state={sceneAt(place, steps, step)}
+              still={reduce}
+              load={load}
+              onReady={() => setMode("3d")}
+              onFail={() => {
+                setFailed(true);
+                setMode("2d");
+              }}
+            />
+          )}
+          {mode === "3d" ? (
+            <DioramaSteps steps={steps} step={step} onPick={replay} />
+          ) : loop ? (
+            <CycleView steps={steps} focus={focus} />
+          ) : (
+            <ProcessStepsView steps={steps} focus={focus} />
+          )}
         </div>
       </Panel>
     );

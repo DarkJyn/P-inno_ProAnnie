@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
  * Duyệt đồ thị import TĨNH bắt đầu từ src/index.ts; không file nào trong đó được import "three".
  */
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
-const STATIC_IMPORT = /^\s*(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm;
+// `import type` / `export type` bị xoá khi biên dịch nên không tính.
+const STATIC_IMPORT = /^\s*(?:import|export)\s(?!type\s)[^;]*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm;
 
 function resolveFile(from: string, spec: string): string | null {
   const base = resolve(dirname(from), spec);
