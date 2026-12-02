@@ -17,7 +17,8 @@ describe("Renderer renders every fixture", () => {
       const onError = vi.fn();
       const { container } = render(<Renderer response={edukitFixtures[kind]} library={edukitLibrary} onError={onError} />);
       expect(container.querySelector('[data-ek="scene"]')).not.toBeNull();
-      expect(container.querySelector("[data-ek='quiz']")).not.toBeNull();
+      // câu đố là thẻ Quiz, hoặc nằm ngay trong sa bàn Diorama (chạm vào vật)
+      expect(container.querySelector("[data-ek='quiz'], .ek-dio-quiz")).not.toBeNull();
       const renderErrors = onError.mock.calls.flatMap((c) => c[0]).filter((e: { code: string }) => e.code === "render-error");
       expect(renderErrors).toEqual([]);
     });

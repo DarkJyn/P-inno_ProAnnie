@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createParser } from "@openuidev/react-lang";
 import { edukitPrompt, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
 import { edukitJSONSchema } from "../src/library";
-import { DIORAMA_FX, DIORAMA_PLACES } from "../src/diorama/vocab";
+import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS } from "../src/diorama/vocab";
 import { edukitLibrary } from "../src/library";
 import { edukitFixtures } from "../src/fixtures";
 
@@ -48,5 +48,13 @@ describe("edukitPrompt", () => {
     for (const p of DIORAMA_PLACES) expect(prompt).toContain(`"${p}"`);
     for (const fx of Object.keys(DIORAMA_FX)) expect(prompt).toContain(`"${fx}"`);
     expect(prompt).toMatch(/use Diorama instead/i);
+  });
+
+  it("dạy câu đố chạm vào vật: liệt kê vật chạm được kèm tên tiếng Việt", () => {
+    for (const [key, t] of Object.entries(DIORAMA_TARGETS)) {
+      expect(prompt).toContain(`"${key}"`);
+      expect(prompt).toContain(t.label);
+    }
+    expect(prompt).toMatch(/INSIDE the Diorama/);
   });
 });

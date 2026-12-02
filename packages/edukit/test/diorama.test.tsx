@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const STEPS = `[{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}]`;
 const RAIN = `root = Scene("Vì sao trời mưa?", [rain], "rain")
-rain = Diorama("coast", ${STEPS}, [], true)`;
+rain = Diorama("coast", ${STEPS}, true)`;
 
 const renderErrors = (onError: ReturnType<typeof vi.fn>) =>
   onError.mock.calls.flatMap((c) => c[0]).filter((e: { code: string }) => e.code === "render-error");
@@ -62,6 +62,58 @@ describe("Diorama (jsdom, không WebGL)", () => {
     const eight = Array.from({ length: 8 }, (_, i) => `{label: "Bước ${i + 1}", picture: "sun"}`).join(", ");
     const { container } = render(<Renderer response={`root = Scene("X", [d])\nd = Diorama("coast", [${eight}])`} library={edukitLibrary} />);
     expect(container.querySelectorAll(".ek-tile")).toHaveLength(6);
+  });
+});
+
+describe("Diorama: câu đố chạm vào vật (bản 2D khi không có WebGL)", () => {
+  const QUIZ = `root = Scene("Vì sao trời mưa?", [rain], "rain")
+rain = Diorama("coast", ${STEPS}, true, {question: "Mây được tạo từ gì?", answer: "steam"})`;
+  const answers = (onAction: ReturnType<typeof vi.fn>) => onAction.mock.calls.map((c) => (c[0] as { params: unknown }).params);
+
+  it("hiện các thẻ hình không chữ + nút nghe câu hỏi", () => {
+    const { container } = render(<Renderer response={QUIZ} library={edukitLibrary} />);
+    const quiz = container.querySelector('[data-ek="diorama"] .ek-dio-quiz')!;
+    const labels = [...quiz.querySelectorAll("button.ek-dio-pick")].map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(["Mặt Trời", "Biển", "Hơi nước", "Đám mây"]);
+    for (const b of quiz.querySelectorAll("button.ek-dio-pick")) expect(b.textContent).toBe("");
+    expect(quiz.querySelector('button[aria-label="Nghe câu hỏi"]')).not.toBeNull();
+    expect(quiz.textContent).not.toContain("Mây được tạo từ gì?");
+  });
+
+  it("chạm sai rồi chạm đúng: báo về đúng dạng sự kiện của Quiz, xong thì khóa", () => {
+    const onAction = vi.fn();
+    const { container } = render(<Renderer response={QUIZ} library={edukitLibrary} onAction={onAction} />);
+    const pick = (name: string) => fireEvent.click(container.querySelector(`button.ek-dio-pick[aria-label="${name}"]`)!);
+    pick("Mặt Trời");
+    pick("Mặt Trời"); // chạm lại đáp án sai: không báo lặp
+    pick("Hơi nước");
+    pick("Biển"); // đã giải xong: bỏ qua
+    expect(answers(onAction)).toEqual([
+      { choice: "Mặt Trời", correct: false },
+      { choice: "Hơi nước", correct: true },
+    ]);
+    expect(container.querySelector(".ek-dio")?.getAttribute("data-quiz")).toBe("solved");
+    expect(container.querySelector('button.ek-dio-pick[aria-label="Mặt Trời"]')?.getAttribute("data-result")).toBe("wrong");
+    expect(container.querySelector('button.ek-dio-pick[aria-label="Hơi nước"]')?.getAttribute("data-result")).toBe("correct");
+  });
+
+  it("đang stream thì chưa chạm được", () => {
+    const onAction = vi.fn();
+    const { container } = render(<Renderer response={QUIZ} library={edukitLibrary} onAction={onAction} isStreaming />);
+    const b = container.querySelector('button.ek-dio-pick[aria-label="Hơi nước"]') as HTMLButtonElement | null;
+    if (b) {
+      expect(b.disabled).toBe(true);
+      fireEvent.click(b);
+    }
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("đáp án không phải vật trong cảnh → không có câu đố, không lỗi", () => {
+    const { container } = render(
+      <Renderer response={`root = Scene("X", [d])\nd = Diorama("coast", ${STEPS}, true, {question: "Gì?", answer: "dragon"})`} library={edukitLibrary} />,
+    );
+    expect(container.querySelector(".ek-dio-quiz")).toBeNull();
+    expect(container.querySelectorAll(".ek-tile")).toHaveLength(4);
   });
 });
 

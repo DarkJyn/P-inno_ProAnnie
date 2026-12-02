@@ -3,7 +3,7 @@ import type { VisualKind } from "@proannie/contracts";
 /**
  * Một chương trình OpenUI Lang mẫu cho mỗi `VisualKind` (tiếng Việt, đã rà kiến thức).
  * Dùng cho mock Illustrator, Gallery và làm ví dụ trong prompt.
- * Quy ước: dòng đầu luôn là `root = Scene(...)`; Quiz đặt cuối.
+ * Quy ước: dòng đầu luôn là `root = Scene(...)`; Quiz đặt cuối (riêng Diorama mang câu đố trong chính nó: bé chạm vào vật trong cảnh).
  */
 export const edukitFixtures: Record<VisualKind, string> = {
   counting: `root = Scene("Cùng đếm quả táo", [count, quiz], "apple")
@@ -30,9 +30,8 @@ quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "piz
 steps = ProcessSteps([{label: "Gieo hạt xuống đất", picture: "seed"}, {label: "Tưới nước", picture: "water-drop"}, {label: "Hạt nảy mầm", picture: "sprout"}, {label: "Cây lớn lên", picture: "tree"}])
 quiz = Quiz("Cây cần gì để lớn?", [{label: "Nước", picture: "water-drop"}, {label: "Kẹo", picture: "candy"}, {label: "Đồ chơi", picture: "ball"}], "Nước", "choose")`,
 
-  cycle: `root = Scene("Vì sao trời mưa?", [rain, quiz], "rain")
-rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], [], true)
-quiz = Quiz("Mây được tạo từ gì?", [{label: "Hơi nước", picture: "steam"}, {label: "Khói", picture: "fire"}, {label: "Bông", picture: "cloud"}], "Hơi nước", "choose")`,
+  cycle: `root = Scene("Vì sao trời mưa?", [rain], "rain")
+rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], true, {question: "Mây được tạo từ gì?", answer: "steam"})`,
 
   labeled_scene: `root = Scene("Các bộ phận của cây", [tree, quiz], "tree")
 tree = LabeledScene("tree", [{label: "Rễ", picture: "root", at: "bottom"}, {label: "Thân cây", picture: "wood", at: "bottom-left"}, {label: "Lá", picture: "leaf", at: "top-right"}, {label: "Hoa", picture: "flower", at: "top-left"}, {label: "Quả", picture: "apple", at: "right"}])

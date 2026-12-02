@@ -15,10 +15,19 @@ const STEPS = [
   { label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"] },
 ];
 const RAIN = `root = Scene("Vì sao trời mưa?", [rain], "rain")
-rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], [], true)`;
+rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], true)`;
 
 function fakeEngine() {
-  const engine = { setState: vi.fn(), setStill: vi.fn(), setRunning: vi.fn(), setYaw: vi.fn(), dispose: vi.fn() };
+  const engine = {
+    setState: vi.fn(),
+    setStill: vi.fn(),
+    setRunning: vi.fn(),
+    setYaw: vi.fn(),
+    setQuiz: vi.fn(),
+    feedback: vi.fn(),
+    pick: vi.fn((): string | null => null),
+    dispose: vi.fn(),
+  };
   let fail: () => void = () => {};
   const create = vi.fn((_canvas: HTMLCanvasElement, o: { onFail(): void }) => {
     fail = o.onFail;
@@ -188,5 +197,70 @@ describe("Diorama với engine 3D", () => {
     expect(container.querySelector(".ek-dio")?.getAttribute("data-mode")).toBe("2d");
     expect(container.querySelector("canvas")).toBeNull();
     expect(container.querySelector('.ek-tile[data-state="active"]')?.getAttribute("data-step")).toBe("3");
+  });
+
+  describe("câu đố chạm vào vật", () => {
+    const QUIZ = RAIN.replace(/true\)$/, 'true, {question: "Mây được tạo từ gì?", answer: "steam"})');
+    const mountQuiz = (f: ReturnType<typeof fakeEngine>, onAction: (ev: unknown) => void) =>
+      render(
+        <DioramaLoadContext.Provider value={f.load}>
+          <FocusStepProvider step={4}>
+            <Renderer response={QUIZ} library={edukitLibrary} onAction={onAction} />
+          </FocusStepProvider>
+        </DioramaLoadContext.Provider>,
+      );
+    const tap = (view: Element) => {
+      fireEvent.pointerDown(view, { clientX: 200, clientY: 150, pointerId: 1 });
+      fireEvent.pointerUp(view, { clientX: 201, clientY: 150, pointerId: 1 });
+    };
+
+    it("engine được báo các vật chạm được ở bước cuối", async () => {
+      const f = fakeEngine();
+      mountQuiz(f, vi.fn());
+      await flush();
+      expect(f.engine.setQuiz).toHaveBeenLastCalledWith(["sun", "sea", "steam", "cloud"]);
+    });
+
+    it("chạm sai rồi đúng trong cảnh 3D: báo Annie, engine phản hồi, xong thì tắt vòng sáng", async () => {
+      const f = fakeEngine();
+      const onAction = vi.fn();
+      const { container } = mountQuiz(f, onAction);
+      await flush();
+      const view = container.querySelector(".ek-dio-view")!;
+      f.engine.pick.mockReturnValue("cloud");
+      tap(view);
+      expect(f.engine.feedback).toHaveBeenLastCalledWith("cloud", false);
+      f.engine.pick.mockReturnValue("steam");
+      tap(view);
+      expect(f.engine.feedback).toHaveBeenLastCalledWith("steam", true);
+      expect(onAction.mock.calls.map((c) => (c[0] as { params: unknown }).params)).toEqual([
+        { choice: "Đám mây", correct: false },
+        { choice: "Hơi nước", correct: true },
+      ]);
+      expect(f.engine.setQuiz).toHaveBeenLastCalledWith(null);
+      expect(container.querySelector(".ek-dio")?.getAttribute("data-quiz")).toBe("solved");
+    });
+
+    it("kéo để xoay không bị tính là chạm", async () => {
+      const f = fakeEngine();
+      const onAction = vi.fn();
+      const { container } = mountQuiz(f, onAction);
+      await flush();
+      const view = container.querySelector(".ek-dio-view")!;
+      f.engine.pick.mockReturnValue("steam");
+      fireEvent.pointerDown(view, { clientX: 100, clientY: 150, pointerId: 1 });
+      fireEvent.pointerMove(view, { clientX: 180, clientY: 150, pointerId: 1 });
+      fireEvent.pointerUp(view, { clientX: 180, clientY: 150, pointerId: 1 });
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("bàn phím / trình đọc màn hình: có nút ẩn cho từng vật", async () => {
+      const f = fakeEngine();
+      const onAction = vi.fn();
+      const { container } = mountQuiz(f, onAction);
+      await flush();
+      fireEvent.click(container.querySelector('.ek-dio-frame button.ek-dio-pick[aria-label="Hơi nước"]')!);
+      expect(onAction).toHaveBeenCalledTimes(1);
+    });
   });
 });

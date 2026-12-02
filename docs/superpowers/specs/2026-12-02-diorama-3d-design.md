@@ -43,27 +43,28 @@ Các mục dưới đây là quyết định của người viết thiết kế 
 ### 4.1 Component `Diorama` (OpenUI Lang)
 
 ```
-Diorama(place, steps, things?, loop?, title?)
+Diorama(place, steps, loop?, quiz?, things?, title?)
 ```
 
 | Prop | Kiểu | Ý nghĩa |
 |---|---|---|
 | `place` | string (khóa địa hình) | Sa bàn nền. |
 | `steps` | 2–6 × `{label, picture?, fx?: string[]}` | Cùng số lượng và thứ tự với `plan.steps`. `fx` là các khóa hiệu ứng của bước đó. |
-| `things` | tối đa 4 × `{picture, label?}` | Vật thể thêm, đứng trên mặt đất. |
 | `loop` | boolean | Vòng tuần hoàn: hết bước cuối quay về bước 1. |
+| `quiz` | `{question, answer}` | Câu đố "chạm vào vật": `answer` là khóa một vật trong cảnh (xem 4.7). |
+| `things` | tối đa 4 × `{picture, label?}` | Vật thể thêm, đứng trên mặt đất. |
 | `title` | string | Như các component khác. |
 
 Ví dụ đích:
 
 ```
-root = Scene("Vì sao trời mưa?", [rain, quiz], "rain")
+root = Scene("Vì sao trời mưa?", [rain], "rain")
 rain = Diorama("coast", [
   {label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]},
   {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]},
   {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]},
   {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}
-], [], true)
+], true, {question: "Mây được tạo từ gì?", answer: "steam"})
 ```
 
 **Khoan dung với lỗi của model.** `place` và `fx` khai báo là `string` trong schema (như khóa `picture` hiện nay), danh sách khóa hợp lệ nằm trong mô tả và prompt. Khóa lạ không làm chương trình bị loại:
@@ -144,6 +145,19 @@ Chữ không vẽ trong 3D. Dưới sa bàn là một hàng thẻ bước bằng
 - Fixture của `cycle` đổi thành chương trình mưa ở 4.1. Nhờ đó mock mode và trường hợp rơi về fixture đều cho thấy sa bàn.
 - Sinh lại `illustratorAssets.generated.ts` theo lệnh trong CLAUDE.md.
 - Các bản vá hiện có (`quizAnswerFix`, `retitleRoot`) đi theo schema nên phải tiếp tục chạy đúng với `Diorama`.
+
+### 4.7 Sửa sau khi người dùng xem giai đoạn 1 (2026-12-02)
+
+Người dùng: "các bước không cần ghi text ra như vậy, rất tốn diện tích", "phần quiz nên tích hợp vào mô hình", "vì là trẻ em nên không cần text nhiều". Người dùng chọn cách "chạm vào vật thật" (so với bong bóng đáp án nổi trong cảnh, hoặc kết hợp cả hai).
+
+- **Thẻ bước** (thay 4.4): chỉ còn số + hình, nằm đè ở mép dưới sa bàn; nhãn chữ chỉ còn trong `aria-label`.
+- **Câu đố chạm vào vật.** `Diorama` nhận `quiz: {question, answer}`; `answer` là khóa một vật chạm được của địa hình (bảng `DIORAMA_TARGETS`: Mặt Trời, biển, hơi nước, đám mây, mưa, sông, núi, cây, nhà, thuyền). Câu hỏi không hiện chữ: Annie đọc, có nút loa để nghe lại.
+  - Sa bàn đánh dấu đáp án và tối đa 3 vật khác đang có mặt bằng vòng sáng nhấp nháy. Bé chạm vào vật: đúng thì vòng xanh bung ra và có pháo giấy, sai thì vòng đỏ lắc rồi tắt và bé chọn lại.
+  - Vật gắn với hiệu ứng (Mặt Trời, hơi nước, mây, mưa) chỉ chạm được khi đang có trong cảnh, nên câu đố chỉ mở khi đáp án đã xuất hiện.
+  - Kết quả báo về app bằng đúng sự kiện của component `Quiz` (`[Bé chọn: Hơi nước — đúng]`), nên Annie phản hồi như cũ.
+  - Không có WebGL: các vật hiện thành thẻ hình không chữ dưới bản 2D.
+  - Đáp án của plan không phải vật trong cảnh (hoặc model cho khóa lạ) thì Illustrator dùng thẻ `Quiz` như trước. Đây là giới hạn người dùng đã được báo khi chọn.
+- Các quyết định của người viết thiết kế: số vật được đánh dấu (tối đa 4), cách chọn vật gây nhiễu (theo thứ tự cố định của bảng), hình thức vòng sáng, và việc thêm nút ẩn cho bàn phím / trình đọc màn hình.
 
 ## 5. Thứ tự làm
 

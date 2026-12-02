@@ -57,3 +57,38 @@ export function resolveFx(raw: unknown, place: DioramaPlace): string[] {
   }
   return out;
 }
+
+/* ------------------------------ vật chạm được (câu đố trong cảnh) ------------------------------ */
+
+export interface TargetDef {
+  places: readonly DioramaPlace[];
+  /** Tên tiếng Việt: gửi cho Annie ("[Bé chọn: Đám mây — đúng]") và làm nhãn cho trình đọc màn hình. */
+  label: string;
+  /** Khóa Picture cho thẻ hình ở bản 2D. */
+  picture: string;
+  /** Hiệu ứng tạo ra vật này; vật chỉ có mặt khi hiệu ứng đó (hoặc hiệu ứng cùng nhóm) đang có trong cảnh. */
+  fx?: string;
+  /** Mô tả tiếng Anh ngắn cho prompt. */
+  hint: string;
+}
+
+/** Thứ tự ở đây cũng là thứ tự ưu tiên khi chọn vật gây nhiễu cho câu đố. */
+export const DIORAMA_TARGETS: Record<string, TargetDef> = {
+  sun: { places: ["coast"], label: "Mặt Trời", picture: "sun", fx: "sun_shine", hint: "the Sun" },
+  sea: { places: ["coast"], label: "Biển", picture: "sea", hint: "the sea" },
+  steam: { places: ["coast"], label: "Hơi nước", picture: "steam", fx: "evaporate", hint: "the water vapour rising" },
+  cloud: { places: ["coast"], label: "Đám mây", picture: "cloud", fx: "cloud_form", hint: "the cloud" },
+  rain: { places: ["coast"], label: "Mưa", picture: "rain", fx: "rain", hint: "the falling rain" },
+  river: { places: ["coast"], label: "Dòng sông", picture: "river", hint: "the river" },
+  mountain: { places: ["coast"], label: "Ngọn núi", picture: "mountain", hint: "the mountains" },
+  tree: { places: ["coast"], label: "Cái cây", picture: "tree", hint: "a tree" },
+  house: { places: ["coast"], label: "Ngôi nhà", picture: "house", hint: "the little house" },
+  boat: { places: ["coast"], label: "Con thuyền", picture: "boat", hint: "the sailboat" },
+};
+
+/** Khóa vật chạm được ở địa hình này, hoặc null nếu model cho khóa lạ. */
+export function resolveTarget(raw: unknown, place: DioramaPlace): string | null {
+  const key = norm(raw);
+  const def = Object.hasOwn(DIORAMA_TARGETS, key) ? DIORAMA_TARGETS[key] : undefined;
+  return def && def.places.includes(place) ? key : null;
+}

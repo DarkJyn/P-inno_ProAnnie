@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { clay, hash, mesh } from "./materials";
+import type { TargetSpot } from "./markers";
 
 export interface PlaceAnchors {
   /** Giữa mặt biển (hơi nước bốc lên từ đây). */
@@ -82,6 +83,8 @@ function landShape(inset: number): [number, number][] {
 export function buildCoast(): {
   root: THREE.Group;
   anchors: PlaceAnchors;
+  /** Vùng chạm của từng vật trong DIORAMA_TARGETS (vocab.ts) cho câu đố "chạm vào vật". */
+  targets: Record<string, TargetSpot>;
   /** `flow` 0..1: sông chảy nhanh và sáng hơn khi mưa. */
   update(t: number, dt: number, flow: number): void;
 } {
@@ -214,11 +217,26 @@ export function buildCoast(): {
     center: new THREE.Vector3(-0.1, GRASS_Y, 2.0),
   };
 
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const targets: Record<string, TargetSpot> = {
+    sun: { pos: anchors.sun.clone(), r: 1.0 },
+    sea: { pos: V(-3.6, SEA_Y + 0.15, -0.9), r: 1.1 },
+    steam: { pos: anchors.sea.clone().lerp(anchors.cloud, 0.42), r: 0.95 },
+    cloud: { pos: anchors.cloud.clone(), r: 1.5 },
+    rain: { pos: anchors.cloud.clone().lerp(anchors.ground, 0.62), r: 0.9 },
+    river: { pos: V(0.9, GRASS_Y + 0.1, 0.45), r: 0.6 },
+    mountain: { pos: V(3.6, GRASS_Y + 1.5, -1.9), r: 0.95 },
+    tree: { pos: V(4.1, GRASS_Y + 0.9, 0.9), r: 0.6 },
+    house: { pos: V(2.45, GRASS_Y + 0.45, 1.75), r: 0.6 },
+    boat: { pos: V(-3.5, SEA_Y + 0.4, 1.5), r: 0.6 },
+  };
+
   let travelled = 0;
   const p = new THREE.Vector3();
   return {
     root,
     anchors,
+    targets,
     update(t, dt, flow) {
       waves.forEach((w, i) => {
         w.position.y = SEA_Y + 0.012 + Math.sin(t * 1.4 + i * 1.7) * 0.012;

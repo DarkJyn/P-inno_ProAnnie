@@ -8,6 +8,7 @@ import { createFpsWatch, type QualityTier } from "../quality";
 import type { SceneState } from "../state";
 import { buildCoast } from "./coast";
 import { approach } from "./materials";
+import { createMarkers } from "./markers";
 import { createStandee } from "./standee";
 import { FX_FACTORIES, type FxInstance } from "./weather";
 
@@ -19,6 +20,12 @@ export interface DioramaEngine {
   setRunning(on: boolean): void;
   /** Xoay sa bàn quanh trục đứng (bé kéo ngón tay). */
   setYaw(rad: number): void;
+  /** Câu đố "chạm vào vật": vẽ vòng sáng lên các vật chạm được; null = tắt. */
+  setQuiz(targets: readonly string[] | null): void;
+  /** Phản hồi cho một lần chạm: đúng (vòng xanh bung ra) / sai (vòng đỏ lắc rồi tắt). */
+  feedback(target: string, ok: boolean): void;
+  /** Vật chạm được nằm dưới điểm (clientX, clientY) của màn hình, hoặc null. */
+  pick(clientX: number, clientY: number): string | null;
   dispose(): void;
 }
 
@@ -72,6 +79,10 @@ export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): vo
   }
   const standee = createStandee(place.anchors);
   world.add(standee.object);
+  const markers = createMarkers(place.targets);
+  world.add(markers.object);
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
 
   let state: SceneState | null = null;
   let first = true;
@@ -121,6 +132,8 @@ export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): vo
     else look.lerp(lookTarget, 1 - Math.exp(-2.6 * dt));
     cam.position.set(CAM.x + (look.x - LOOK.x) * 0.6, CAM.y, CAM.z).sub(LOOK).multiplyScalar(pullBack).add(LOOK);
     cam.lookAt(look);
+    cam.updateMatrixWorld();
+    markers.update(t, dt, cam, snap);
     renderer.render(scene, cam);
   }
 
@@ -219,6 +232,22 @@ export function createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): vo
       running = on;
       if (on) start();
       else stop();
+    },
+    setQuiz(targets) {
+      markers.set(targets);
+      if (still || !raf) renderStill();
+    },
+    feedback(target, ok) {
+      markers.feedback(target, ok);
+      if (still || !raf) renderStill();
+    },
+    pick(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
+      world.updateMatrixWorld();
+      raycaster.setFromCamera(ndc, cam);
+      return markers.pick(raycaster.ray, world);
     },
     setYaw(rad) {
       yawTarget = Math.max(-0.35, Math.min(0.35, Number.isFinite(rad) ? rad : 0));

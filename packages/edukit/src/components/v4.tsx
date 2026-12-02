@@ -238,6 +238,16 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
   background:${T};color:${INK};box-shadow:0 0 0 2px ${S};font-weight:800;font-size:14px;line-height:1}
 .ek-dio-chip[aria-current="step"]{background:${tint(T, 55)};--ek-ring:${ring(C.primary)};translate:0 -4px}
 .ek-dio-chip[aria-current="step"] .ek-dio-num{background:${C.secondary}}
+/* câu đố chạm vào vật: không chữ, chỉ nút loa (và thẻ hình ở bản 2D) */
+.ek-dio{position:relative}
+.ek-dio-quiz[data-picks="hidden"]{position:absolute;left:12px;bottom:12px}
+.ek-dio-say{width:56px;height:56px}
+.ek-dio[data-quiz="ask"] .ek-dio-say{animation:ek-say 2.4s ease-in-out 3}
+.ek-dio-quiz[data-picks="cards"]{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;width:100%}
+.ek-dio-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.ek-dio-pick.ek-tap{display:grid;place-items:center;width:92px;height:92px;padding:0;border-radius:26px;background:${S}}
+.ek-dio-pick[data-result="correct"]{background:${tint(LEAF, 45)};--ek-ec:${dark(LEAF)};--ek-ring:${ring(C.success)}}
+.ek-dio-pick[data-result="wrong"]{opacity:.42}
 `;
 
 export function EdukitV4Styles() {

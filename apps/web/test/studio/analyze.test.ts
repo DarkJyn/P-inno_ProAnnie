@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildProof, componentUsage, parseReply, replySteps, type ParseSummary } from "@/studio/analyze";
 import { applyEvent, type Turn } from "@/studio/useStudio";
 
-const KNOWN = new Set(["Scene", "CountingObjects", "Quiz"]);
+const KNOWN = new Set(["Scene", "CountingObjects", "Quiz", "Diorama"]);
 const OK_PARSE: ParseSummary = { errors: 0, unresolved: 0, incomplete: false, hasRoot: true, statements: 3 };
 
 const turn = (over: Partial<Turn> = {}): Turn => ({

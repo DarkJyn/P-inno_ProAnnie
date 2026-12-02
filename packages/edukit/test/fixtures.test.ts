@@ -4,6 +4,10 @@ import { VISUAL_KINDS } from "@proannie/contracts";
 import { edukitFixtures } from "../src/fixtures";
 import { edukitJSONSchema } from "../src/library";
 import { DIORAMA_KINDS, KIND_TO_COMPONENT } from "../src/prompt";
+import { DIORAMA_TARGETS } from "../src/diorama/vocab";
+
+/** Câu đố nằm trong chính Diorama (bé chạm vào vật trong cảnh) thay cho component Quiz. */
+const tapQuiz = (main: ElementNode) => (main.typeName === "Diorama" ? (main.props.quiz as { question: string; answer: string } | undefined) : undefined);
 
 const parser = createParser(edukitJSONSchema(), "Scene");
 
@@ -28,6 +32,7 @@ describe("edukitFixtures", () => {
     expect(main.props.place).toBe("coast");
     expect(main.props.steps as unknown[]).toHaveLength(4);
     expect(main.props.loop).toBe(true);
+    expect(main.props.quiz).toEqual({ question: "Mây được tạo từ gì?", answer: "steam" });
   });
 
   it("has exactly one fixture per VisualKind", () => {
@@ -47,7 +52,7 @@ describe("edukitFixtures", () => {
       const children = r.root!.props.children as ElementNode[];
       const allowed = [KIND_TO_COMPONENT[kind], ...((DIORAMA_KINDS as readonly string[]).includes(kind) ? ["Diorama"] : [])];
       expect(allowed).toContain(children[0].typeName);
-      expect(children[children.length - 1].typeName).toBe("Quiz");
+      if (!tapQuiz(children[0])) expect(children[children.length - 1].typeName).toBe("Quiz");
     });
 
     it(`${kind} keeps text short and the quiz answer among the choices`, () => {
@@ -56,7 +61,14 @@ describe("edukitFixtures", () => {
         const words = text.trim().split(/\s+/).length;
         expect(words, `${key}: "${text}"`).toBeLessThanOrEqual(key.endsWith("question") ? 10 : 6);
       }
-      const quiz = (r.root!.props.children as ElementNode[]).at(-1)!;
+      const children = r.root!.props.children as ElementNode[];
+      const tap = tapQuiz(children[0]);
+      if (tap) {
+        expect(Object.keys(DIORAMA_TARGETS)).toContain(tap.answer);
+        expect(children.some((c) => c.typeName === "Quiz")).toBe(false);
+        return;
+      }
+      const quiz = children.at(-1)!;
       const labels = (quiz.props.choices as (string | { label: string })[]).map((c) => (typeof c === "string" ? c : c.label));
       expect(labels.filter((l) => l === quiz.props.answer)).toHaveLength(1);
     });

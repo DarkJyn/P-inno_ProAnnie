@@ -3,7 +3,7 @@
  * nên test được ở Node; component và engine 3D chỉ việc vẽ theo mô tả này.
  */
 import { isKnownPicture, normalizePictureKey } from "../pictures";
-import { DIORAMA_FX, resolveFx, resolvePlace, type DioramaPlace } from "./vocab";
+import { DIORAMA_FX, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget, type DioramaPlace } from "./vocab";
 
 export interface DioramaStepInput {
   label?: unknown;
@@ -57,4 +57,30 @@ export function sceneAt(place: unknown, steps: readonly DioramaStepInput[] | und
   const picture = step >= 1 ? (list[step - 1] as DioramaStepInput | null | undefined)?.picture : undefined;
   const standee = step >= 1 && active.length === 0 && isKnownPicture(picture) ? normalizePictureKey(picture) : null;
   return { place: p, step, active, settled, standee };
+}
+
+/** Số vật tối đa được đánh dấu "chạm được" cho một câu đố (đáp án + vật gây nhiễu). */
+export const MAX_QUIZ_OPTIONS = 4;
+
+/** Vật này có đang hiện diện trong cảnh không? (vật gắn với hiệu ứng chỉ có khi hiệu ứng đó, hoặc hiệu ứng cùng nhóm, đang có) */
+function present(target: string, s: SceneState): boolean {
+  const def = DIORAMA_TARGETS[target];
+  if (!def || !def.places.includes(s.place)) return false;
+  if (!def.fx) return true;
+  const g = groupOf(def.fx);
+  return [...s.active, ...s.settled].some((fx) => fx === def.fx || (g !== null && groupOf(fx) === g));
+}
+
+/**
+ * Các vật bé có thể chạm để trả lời câu đố ở trạng thái cảnh `s`: đáp án + tối đa 3 vật khác đang có mặt,
+ * theo thứ tự cố định của DIORAMA_TARGETS. Rỗng nếu đáp án là khóa lạ hoặc chưa xuất hiện trong cảnh
+ * (chưa hỏi được: bé không thể chạm vào đám mây khi chưa có mây).
+ */
+export function quizOptions(s: SceneState, answer: unknown): string[] {
+  const key = resolveTarget(answer, s.place);
+  if (!key || !present(key, s)) return [];
+  const others = Object.keys(DIORAMA_TARGETS)
+    .filter((t) => t !== key && present(t, s))
+    .slice(0, MAX_QUIZ_OPTIONS - 1);
+  return Object.keys(DIORAMA_TARGETS).filter((t) => t === key || others.includes(t));
 }

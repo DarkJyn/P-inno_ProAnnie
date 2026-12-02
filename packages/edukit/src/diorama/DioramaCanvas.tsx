@@ -8,7 +8,18 @@ import { createContext, useEffect, useRef, type PointerEvent, type ReactElement 
 import type { DioramaEngine } from "./engine";
 import type { SceneState } from "./state";
 
-export type DioramaCanvasProps = { state: SceneState; still: boolean; onFail(): void; onReady(): void };
+export type DioramaCanvasProps = {
+  state: SceneState;
+  still: boolean;
+  onFail(): void;
+  onReady(): void;
+  /** Câu đố "chạm vào vật": các vật đang chạm được (engine vẽ vòng sáng lên chúng); null = không có câu đố lúc này. */
+  quizTargets?: readonly string[] | null;
+  /** Bé chạm (không phải kéo) trúng một vật trong `quizTargets`. */
+  onPick?(target: string): void;
+  /** Phản hồi cho lần chạm gần nhất; `n` tăng mỗi lần để chạm lại cùng một vật vẫn được diễn. */
+  feedback?: { target: string; ok: boolean; n: number } | null;
+};
 
 type EngineModule = { createDioramaEngine(canvas: HTMLCanvasElement, o: { onFail(): void }): DioramaEngine };
 export type DioramaLoader = () => Promise<EngineModule>;
@@ -19,6 +30,8 @@ const defaultLoad: DioramaLoader = () => import("./engine");
 export const DioramaLoadContext = createContext<DioramaLoader | undefined>(undefined);
 
 const MAX_YAW = 0.35;
+/** Con trỏ xê dịch quá mức này (px) thì là kéo để xoay, không phải chạm. */
+const TAP_SLOP = 6;
 
 let webglSeen = false;
 /** Trình duyệt có WebGL không? Kết quả "có" được nhớ lại để không tạo context thử cho mỗi hình. */
@@ -37,11 +50,20 @@ export function canWebGL(): boolean {
   }
 }
 
-export function DioramaCanvas({ state, still, onFail, onReady, load = defaultLoad }: DioramaCanvasProps & { load?: DioramaLoader }): ReactElement {
+export function DioramaCanvas({
+  state,
+  still,
+  onFail,
+  onReady,
+  quizTargets = null,
+  onPick,
+  feedback = null,
+  load = defaultLoad,
+}: DioramaCanvasProps & { load?: DioramaLoader }): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<DioramaEngine | null>(null);
-  const latest = useRef({ state, still, onFail, onReady });
-  latest.current = { state, still, onFail, onReady };
+  const latest = useRef({ state, still, onFail, onReady, quizTargets, onPick });
+  latest.current = { state, still, onFail, onReady, quizTargets, onPick };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -58,6 +80,7 @@ export function DioramaCanvas({ state, still, onFail, onReady, load = defaultLoa
         engineRef.current = engine;
         engine.setStill(latest.current.still);
         engine.setState(latest.current.state);
+        engine.setQuiz(latest.current.quizTargets ? [...latest.current.quizTargets] : null);
 
         let onScreen = true;
         const sync = () => engine.setRunning(onScreen && !document.hidden);
@@ -95,22 +118,39 @@ export function DioramaCanvas({ state, still, onFail, onReady, load = defaultLoa
   useEffect(() => {
     engineRef.current?.setStill(still);
   }, [still]);
+  const quizKey = quizTargets ? quizTargets.join(",") : null;
+  useEffect(() => {
+    const t = latest.current.quizTargets;
+    engineRef.current?.setQuiz(t ? [...t] : null);
+  }, [quizKey]);
+  useEffect(() => {
+    if (feedback) engineRef.current?.feedback(feedback.target, feedback.ok);
+    // chỉ diễn lại khi có lần chạm mới (n đổi)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedback?.n]);
 
-  const drag = useRef<{ id: number; x: number } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    drag.current = { id: e.pointerId, x: e.clientX };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) > TAP_SLOP) drag.current.moved = true;
+    if (!drag.current.moved) return;
     const width = e.currentTarget.clientWidth || 600;
     const yaw = ((e.clientX - drag.current.x) / width) * 1.2;
     engineRef.current?.setYaw(Math.max(-MAX_YAW, Math.min(MAX_YAW, yaw)));
   };
   const onUp = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== e.pointerId) return;
+    const tapped = !drag.current.moved && e.type === "pointerup";
     drag.current = null;
     engineRef.current?.setYaw(0); // engine tự lướt về giữa
+    if (tapped) {
+      const target = engineRef.current?.pick(e.clientX, e.clientY);
+      if (target) latest.current.onPick?.(target);
+    }
   };
 
   return (

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { sceneAt } from "../src/diorama/state";
-import { DIORAMA_FX, DIORAMA_PLACES, resolveFx, resolvePlace } from "../src/diorama/vocab";
+import { quizOptions, sceneAt } from "../src/diorama/state";
+import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget } from "../src/diorama/vocab";
 
 const RAIN = [
   { label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"] },
@@ -64,5 +64,37 @@ describe("vocab", () => {
     expect(resolvePlace(42)).toBe("coast");
     expect(resolveFx(["rain", "RAIN", "nope", 3, null], "coast")).toEqual(["rain"]);
     expect(resolveFx(undefined, "coast")).toEqual([]);
+  });
+});
+
+describe("câu đố chạm vào vật trong cảnh", () => {
+  it("resolveTarget khoan dung, khóa lạ → null", () => {
+    expect(resolveTarget(" Cloud ", "coast")).toBe("cloud");
+    expect(resolveTarget("dragon", "coast")).toBeNull();
+    expect(resolveTarget(undefined, "coast")).toBeNull();
+  });
+
+  it("mọi vật chạm được có tên tiếng Việt và hình cho bản 2D", () => {
+    for (const t of Object.values(DIORAMA_TARGETS)) {
+      expect(t.label.trim().split(/\s+/).length).toBeLessThanOrEqual(3);
+      expect(t.picture).not.toBe("");
+    }
+  });
+
+  it("ở bước cuối: đáp án + tối đa 3 vật khác, theo thứ tự cố định", () => {
+    expect(quizOptions(sceneAt("coast", RAIN, 4), "steam")).toEqual(["sun", "sea", "steam", "cloud"]);
+    expect(quizOptions(sceneAt("coast", RAIN, 4), "rain")).toEqual(["sun", "sea", "steam", "rain"]);
+  });
+
+  it("vật là đáp án chưa xuất hiện trong cảnh thì chưa hỏi được", () => {
+    expect(quizOptions(sceneAt("coast", RAIN, 1), "cloud")).toEqual([]);
+  });
+
+  it("mây xám vẫn là đám mây", () => {
+    expect(quizOptions(sceneAt("coast", RAIN, 4), "cloud")).toContain("cloud");
+  });
+
+  it("đáp án lạ → không có câu đố", () => {
+    expect(quizOptions(sceneAt("coast", RAIN, 4), "dragon")).toEqual([]);
   });
 });

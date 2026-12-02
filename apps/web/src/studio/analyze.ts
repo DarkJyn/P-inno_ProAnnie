@@ -122,7 +122,7 @@ export function buildProof(turn: Turn, parse: ParseSummary | null, known: Readon
 
   const last = turn.quiz[turn.quiz.length - 1];
   items.push(
-    noPicture || (finished && !/\bQuiz\s*\(/.test(program))
+    noPicture || (finished && !/\bQuiz\s*\(|\bDiorama\s*\(.*\{\s*question\s*:/.test(program))
       ? { id: "interactive", label: "Bấm trong hình, app nhận sự kiện", status: "pass", detail: "Hình này không có câu đố" }
       : last
         ? {
