@@ -26,7 +26,10 @@ const FX_LIST = Object.entries(DIORAMA_FX)
   .map(([k, d]) => `"${k}" (${d.hint})`)
   .join("; ");
 
-/** Hàng thẻ bước dưới sa bàn 3D: chữ và nghĩa của hình nằm ở đây (canvas thì aria-hidden). */
+/**
+ * Hàng thẻ bước nằm đè ở mép dưới sa bàn 3D. Bé 5–8 tuổi chưa đọc tốt và lời đã do Annie nói,
+ * nên thẻ chỉ có số + hình; nhãn chữ nằm trong aria-label / title (canvas thì aria-hidden).
+ */
 export function DioramaSteps({ steps, step, onPick }: { steps: PictureItem[]; step: number; onPick(step: number): void }) {
   return (
     <ol className="ek-dio-steps">
@@ -39,14 +42,15 @@ export function DioramaSteps({ steps, step, onPick }: { steps: PictureItem[]; st
               className="ek-tap ek-dio-chip"
               data-step={i + 1}
               aria-current={active ? "step" : undefined}
+              aria-label={`Bước ${i + 1}: ${str(s?.label)}`}
+              title={str(s?.label)}
               style={{ ["--ek-tile" as string]: cat(i + 1) }}
               onClick={() => onPick(i + 1)}
             >
               <span className="ek-dio-num" aria-hidden="true">
                 {i + 1}
               </span>
-              <PictureGlyph name={s?.picture} size={28} />
-              <span className="ek-dio-label">{str(s?.label)}</span>
+              <PictureGlyph name={s?.picture} size={34} />
             </button>
           </li>
         );
@@ -88,20 +92,21 @@ export const Diorama = defineComponent({
       <Panel kind="diorama" label={str(props.title)}>
         <div className="ek-dio" data-mode={mode} data-place={place} data-loop={loop ? "" : undefined}>
           {failed ? null : (
-            <DioramaCanvas
-              state={sceneAt(place, steps, step)}
-              still={reduce}
-              load={load}
-              onReady={() => setMode("3d")}
-              onFail={() => {
-                setFailed(true);
-                setMode("2d");
-              }}
-            />
+            <div className="ek-dio-frame">
+              <DioramaCanvas
+                state={sceneAt(place, steps, step)}
+                still={reduce}
+                load={load}
+                onReady={() => setMode("3d")}
+                onFail={() => {
+                  setFailed(true);
+                  setMode("2d");
+                }}
+              />
+              {mode === "3d" ? <DioramaSteps steps={steps} step={step} onPick={replay} /> : null}
+            </div>
           )}
-          {mode === "3d" ? (
-            <DioramaSteps steps={steps} step={step} onPick={replay} />
-          ) : loop ? (
+          {mode === "3d" ? null : loop ? (
             <CycleView steps={steps} focus={focus} />
           ) : (
             <ProcessStepsView steps={steps} focus={focus} />

@@ -149,6 +149,9 @@ describe("Diorama với engine 3D", () => {
     expect(container.querySelectorAll("button.ek-dio-chip")).toHaveLength(4);
     expect(container.querySelector('.ek-dio-chip[aria-current="step"]')?.getAttribute("data-step")).toBe("2");
     expect(container.querySelector(".ek-tile")).toBeNull();
+    // hàng thẻ bước nằm đè trong khung sa bàn, không chiếm thêm diện tích bên dưới
+    expect(container.querySelector(".ek-dio-frame .ek-dio-view")).not.toBeNull();
+    expect(container.querySelector(".ek-dio-frame .ek-dio-steps")).not.toBeNull();
     expect(lastState(f.engine)).toMatchObject({ step: 2, active: ["evaporate"], settled: ["sun_shine"] });
   });
 

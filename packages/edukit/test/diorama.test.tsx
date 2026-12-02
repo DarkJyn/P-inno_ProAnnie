@@ -78,7 +78,9 @@ describe("DioramaSteps (hàng thẻ bước của chế độ 3D)", () => {
     expect(chips).toHaveLength(2);
     expect(chips[0]!.getAttribute("aria-current")).toBeNull();
     expect(chips[1]!.getAttribute("aria-current")).toBe("step");
-    expect(chips[1]!.textContent).toContain("Hơi nước bay lên");
+    // bé chưa đọc được: thẻ chỉ có số + hình, chữ nằm trong nhãn cho trình đọc màn hình
+    expect(chips[1]!.getAttribute("aria-label")).toBe("Bước 2: Hơi nước bay lên");
+    expect(chips[1]!.textContent).toBe("2");
     fireEvent.click(chips[0]!);
     expect(onPick).toHaveBeenCalledWith(1);
   });

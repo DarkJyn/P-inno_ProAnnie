@@ -227,13 +227,16 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
   touch-action:pan-y;cursor:grab}
 .ek-dio-view:active{cursor:grabbing}
 .ek-dio-view>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ek-dio[data-mode="2d"]>.ek-dio-view{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;box-shadow:none}
-.ek-dio-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
-.ek-dio-chip{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;background:${tint(T, 26)};--ek-ec:${TEDGE};
-  font-weight:800;font-size:clamp(14px,1.5vw,17px);line-height:1.15;color:${INK};text-align:left;max-width:230px}
-.ek-dio-num{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:999px;background:${S};color:${INK};
-  box-shadow:0 3px 0 ${TEDGE};font-size:16px}
-.ek-dio-chip[aria-current="step"]{background:${tint(T, 62)};--ek-ring:${ring(C.primary)}}
+.ek-dio-frame{position:relative;width:100%}
+.ek-dio[data-mode="2d"]>.ek-dio-frame{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+/* thẻ bước: chỉ số + hình, nằm đè ở mép dưới sa bàn (không chiếm thêm diện tích) */
+.ek-dio-steps{list-style:none;margin:0;padding:0;position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;
+  gap:12px;pointer-events:none}
+.ek-dio-chip{pointer-events:auto;position:relative;display:grid;place-items:center;width:56px;height:56px;padding:0;border-radius:999px;
+  background:${S};--ek-ec:${TEDGE}}
+.ek-dio-num{position:absolute;top:-7px;left:-7px;display:grid;place-items:center;width:24px;height:24px;border-radius:999px;
+  background:${T};color:${INK};box-shadow:0 0 0 2px ${S};font-weight:800;font-size:14px;line-height:1}
+.ek-dio-chip[aria-current="step"]{background:${tint(T, 55)};--ek-ring:${ring(C.primary)};translate:0 -4px}
 .ek-dio-chip[aria-current="step"] .ek-dio-num{background:${C.secondary}}
 `;
 
