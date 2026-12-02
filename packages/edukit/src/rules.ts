@@ -1,0 +1,113 @@
+/**
+ * Luật THUẦN của EduKit cho phía server (`@proannie/edukit/rules`): không React, không three.js,
+ * nên route handler của Next import thẳng được. App truyền các hàm này vào Illustrator qua config.
+ */
+import type { VisualPlan } from "@proannie/contracts";
+import { canonicalPictureKey, guessPicture } from "./pictures/keys";
+import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, resolveFx, resolvePlace } from "./diorama/vocab";
+import { expandQuiz, expandSteps } from "./diorama/compact";
+import { quizOptions, sceneAt } from "./diorama/state";
+import { isDioramaKind } from "./kinds";
+
+export { DIORAMA_KINDS, KIND_COMPONENTS, KIND_TO_COMPONENT, isDioramaKind } from "./kinds";
+export { guessPicture } from "./pictures/keys";
+
+export interface DioramaVerdict {
+  /** false = hình không khớp kế hoạch (lệch số bước): phải dùng hình dự phòng. */
+  ok: boolean;
+  /** Số khóa lạ (địa hình, hiệu ứng, hiệu ứng sai địa hình, hình). Chỉ để đếm; hình vẫn vẽ được. */
+  unknown: number;
+  /**
+   * Câu đố chạm vào vật: "none" không có; "ok" hỏi được; {answer} = đáp án sai nhưng sửa được thành khóa này;
+   * "drop" = không hỏi được trong cảnh (component tự ẩn câu đố, Annie vẫn hỏi bằng lời).
+   */
+  quiz: "none" | "ok" | "drop" | { answer: string };
+}
+
+const norm = (v: unknown): string =>
+  String(v ?? "")
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[.!?。]+$/u, "");
+
+const fxKnown = (t: unknown): boolean =>
+  typeof t === "string" &&
+  Object.hasOwn(
+    DIORAMA_FX,
+    t
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_"),
+  );
+
+/** Số khóa trong `steps` (dạng thô) mà từ vựng không biết. */
+function unknownTokens(raw: unknown): number {
+  if (!Array.isArray(raw)) return 0;
+  let n = 0;
+  for (const item of raw) {
+    if (typeof item === "string" || Array.isArray(item)) {
+      for (const t of Array.isArray(item) ? item : [item]) if (!fxKnown(t) && canonicalPictureKey(t) === null) n++;
+    } else if (item && typeof item === "object") {
+      const fx = (item as { fx?: unknown }).fx;
+      for (const t of Array.isArray(fx) ? fx : fx === undefined ? [] : [fx]) if (!fxKnown(t)) n++;
+    }
+  }
+  return n;
+}
+
+/** Kiểm một Diorama (các tham số đã parse) với kế hoạch. Không ném lỗi với dữ liệu méo. */
+export function checkDiorama(
+  props: { place?: unknown; steps?: unknown; quiz?: unknown },
+  plan: { steps?: readonly string[] | null; quiz?: { answer?: string | null } | null },
+): DioramaVerdict {
+  const place = resolvePlace(props.place);
+  const steps = expandSteps(props.steps, plan.steps ?? undefined);
+  const want = plan.steps?.length ?? 0;
+  const ok = steps.length >= 1 && (want < 2 || steps.length === want);
+
+  let unknown = unknownTokens(props.steps);
+  if (typeof props.place !== "string" || !(DIORAMA_PLACES as readonly string[]).includes(props.place.trim().toLowerCase())) unknown++;
+  for (const s of steps) unknown += s.fx.length - resolveFx(s.fx, place).length;
+
+  const q = expandQuiz(props.quiz);
+  let quiz: DioramaVerdict["quiz"] = "none";
+  if (q) {
+    const last = sceneAt(place, steps, steps.length);
+    if (quizOptions(last, q.answer).length) quiz = "ok";
+    else {
+      const wanted = norm(plan.quiz?.answer);
+      const hit = wanted
+        ? Object.entries(DIORAMA_TARGETS).find(([key, t]) => (norm(t.label) === wanted || key === wanted) && quizOptions(last, key).length > 0)
+        : undefined;
+      quiz = hit ? { answer: hit[0] } : "drop";
+    }
+  }
+  return { ok, unknown, quiz };
+}
+
+const oneLine = (v: string, max: number): string => {
+  const cps = [...v.replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim()];
+  return cps.length <= max ? cps.join("") : cps.slice(0, max - 1).join("").trimEnd() + "…";
+};
+
+/** Chuỗi OpenUI Lang: nháy kép, thoát `\` và `"` (đã bỏ ký tự điều khiển). */
+const lit = (v: string): string => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/**
+ * Hình dự phòng dựng từ chính kế hoạch, cho `cycle` / `process_steps` có từ 2 bước: bản 2D (Cycle / ProcessSteps)
+ * với đúng các bước Annie nói, hình của mỗi bước đoán từ chữ. Kind khác trả null (dùng fixture của kind).
+ * Nhờ vậy khi AI vẽ hỏng câu "vòng đời của bướm", bé không thấy sa bàn mưa.
+ */
+export function planFallbackProgram(plan: VisualPlan): string | null {
+  const steps = plan.steps ?? [];
+  if (!isDioramaKind(plan.kind) || steps.length < 2) return null;
+  const items = steps.map((s) => {
+    const picture = guessPicture(s);
+    return `{label: ${lit(oneLine(s, 60))}${picture ? `, picture: "${picture}"` : ""}}`;
+  });
+  const icon = guessPicture(plan.topic) ?? steps.map(guessPicture).find((p) => p !== null) ?? "sparkle";
+  const main = plan.kind === "cycle" ? "Cycle" : "ProcessSteps";
+  return `root = Scene(${lit(oneLine(plan.topic, 40))}, [main], "${icon}")\nmain = ${main}([${items.join(", ")}])`;
+}

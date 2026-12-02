@@ -82,6 +82,8 @@ const ALIASES: Record<string, string> = {
   "mèo": "cat", "chó": "dog", "gà": "chicken", "cá": "fish", "ếch": "frog", "bướm": "butterfly",
   "cây": "tree", "hoa": "flower", "lá": "leaf", "hạt": "seed", "mây": "cloud", "mưa": "rain",
   "nắng": "sun", "mặt-trời": "sun", "mặt-trăng": "moon", "trăng": "moon", "sao": "star",
+  "nước": "water-drop", "bốc-hơi": "steam", "nảy-mầm": "sprout", "trái-đất": "earth", "cầu-vồng": "rainbow", "tuyết": "snow",
+  "gió": "wind", "biển": "sea", "sâu": "caterpillar", "nhộng": "chrysalis", "gà-con": "chick", "rễ": "root", "núi": "mountain",
   "kẹo": "candy", "bóng": "ball", "bút": "pencil", "sách": "book", "xe": "car", "trứng": "egg",
 };
 
@@ -112,7 +114,7 @@ export function isKnownPicture(raw: unknown): boolean {
 }
 
 /**
- * Đoán một khóa hình từ câu chữ tiếng Việt (nhãn của một bước): thử cặp từ rồi từng từ, theo thứ tự trong câu.
+ * Đoán một khóa hình từ câu chữ tiếng Việt (nhãn của một bước): thử các cặp từ trước, rồi từng từ, theo thứ tự trong câu.
  * Dùng cho hình dự phòng dựng từ kế hoạch, khi không có AI chọn hình.
  */
 export function guessPicture(text: unknown): string | null {
@@ -121,9 +123,13 @@ export function guessPicture(text: unknown): string | null {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
-  for (let i = 0; i < words.length; i++) {
-    const pair = i + 1 < words.length ? canonicalPictureKey(`${words[i]}-${words[i + 1]}`) : null;
-    const hit = pair ?? canonicalPictureKey(words[i]);
+  // cặp từ trước (cụ thể hơn: "hơi nước", "bốc hơi"), rồi mới tới từng từ
+  for (let i = 0; i + 1 < words.length; i++) {
+    const hit = canonicalPictureKey(`${words[i]}-${words[i + 1]}`);
+    if (hit) return hit;
+  }
+  for (const w of words) {
+    const hit = canonicalPictureKey(w);
     if (hit) return hit;
   }
   return null;
