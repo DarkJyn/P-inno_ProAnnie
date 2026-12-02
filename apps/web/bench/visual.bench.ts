@@ -11,6 +11,7 @@ import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from "@google/
 import { buildUserMessage, validateProgram } from "@proannie/illustrator";
 import type { VisualPlan } from "@proannie/contracts";
 import { ILLUSTRATOR_BY_KIND } from "../src/server/illustratorByKind.generated";
+import { ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "../src/stage/illustratorAssets.generated";
 import { BENCH_PLANS } from "./plans";
 
 const env = Object.fromEntries(
@@ -37,9 +38,12 @@ interface Variant {
   thinking?: GenerateContentConfig["thinkingConfig"];
   /** Chỉ chạy một phần câu hỏi (model lớn đang xếp hàng lâu với key hiện tại). */
   subset?: boolean;
+  /** Dùng prompt + schema CHUNG cho mọi kind (cách cũ) để so với prompt theo kind. */
+  fullPrompt?: boolean;
 }
 
 const VARIANTS: Variant[] = [
+  { id: "A0", label: "Cách cũ: 3.5 Flash-Lite + EduKit, prompt chung cho mọi kind", model: "gemini-3.5-flash-lite", format: "openui", thinking: { thinkingLevel: ThinkingLevel.MINIMAL }, fullPrompt: true },
   { id: "A", label: "Hiện tại: 3.5 Flash-Lite + EduKit (OpenUI Lang)", model: "gemini-3.5-flash-lite", format: "openui", thinking: { thinkingLevel: ThinkingLevel.MINIMAL } },
   { id: "B", label: "3.5 Flash-Lite tự vẽ HTML/SVG", model: "gemini-3.5-flash-lite", format: "html", thinking: { thinkingLevel: ThinkingLevel.MINIMAL } },
   { id: "C", label: "LLM mạnh hơn (3.7 Flash) tự vẽ HTML/SVG, cấu hình mặc định", model: "gemini-3.7-flash", format: "html", subset: true },
@@ -87,7 +91,8 @@ function validHtml(text: string): { ok: boolean; errors: string[] } {
 
 async function runOne(ai: GoogleGenAI, v: Variant, plan: VisualPlan): Promise<Row> {
   // Như app thật: mỗi kind một prompt + schema riêng.
-  const systemPrompt = v.format === "openui" ? ILLUSTRATOR_BY_KIND[plan.kind].systemPrompt : HTML_SYSTEM_PROMPT;
+  const own = v.fullPrompt ? { systemPrompt: ILLUSTRATOR_SYSTEM_PROMPT, schema: ILLUSTRATOR_SCHEMA } : ILLUSTRATOR_BY_KIND[plan.kind];
+  const systemPrompt = v.format === "openui" ? own.systemPrompt : HTML_SYSTEM_PROMPT;
   const user = v.format === "openui" ? buildUserMessage(plan, { tapQuiz: plan.kind === "cycle" || plan.kind === "process_steps" }) : `Lesson plan:\n${JSON.stringify(plan, null, 2)}`;
   const t0 = performance.now();
   let ttfb: number | null = null;
@@ -114,7 +119,7 @@ async function runOne(ai: GoogleGenAI, v: Variant, plan: VisualPlan): Promise<Ro
     return { variant: v.id, model: v.model, format: v.format, kind: plan.kind, topic: plan.topic, ttfbMs: ttfb, firstPaintMs: paint, totalMs: performance.now() - t0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, outChars: text.length, valid: false, errors: [], error: String((e as Error).message ?? e).slice(0, 200) };
   }
   const totalMs = performance.now() - t0;
-  const check = v.format === "openui" ? validateProgram(text.replace(/^```\w*\s*|```\s*$/g, ""), ILLUSTRATOR_BY_KIND[plan.kind].schema) : validHtml(text);
+  const check = v.format === "openui" ? validateProgram(text.replace(/^```\w*\s*|```\s*$/g, ""), own.schema) : validHtml(text);
   return {
     variant: v.id,
     model: v.model,
@@ -162,6 +167,6 @@ test("visual benchmark", async () => {
   for (const plan of BENCH_PLANS) for (const v of VARIANTS.filter((x) => !x.subset && pick(x))) log(v, plan, await runOne(ai, v, plan));
   await slowDone;
   const file = path.join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-  fs.writeFileSync(file, JSON.stringify({ date: new Date().toISOString(), variants: VARIANTS, rows: rows.map(({ ...r }) => { delete (r as { text?: string }).text; return r; }) }, null, 2));
+  fs.writeFileSync(file, JSON.stringify({ date: new Date().toISOString(), variants: VARIANTS, rows: rows.map(({ ...r }) => { if (r.format !== "openui") delete (r as { text?: string }).text; return r; }) }, null, 2));
   console.log("saved", file);
 }, 60 * 60 * 1000);
