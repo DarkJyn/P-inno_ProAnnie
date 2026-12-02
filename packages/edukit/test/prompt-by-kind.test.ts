@@ -40,7 +40,7 @@ describe.each(VISUAL_KINDS)("prompt và schema của kind %s", (kind) => {
   it("ví dụ của kind nằm trong prompt và hợp lệ với schema của kind", () => {
     const parser = createParser(schema as never, "Scene");
     const examples = examplesFor(kind);
-    expect(examples[0]).toBe(edukitFixtures[kind]);
+    if (!isDio(kind)) expect(examples[0]).toBe(edukitFixtures[kind]);
     for (const ex of examples) {
       expect(prompt).toContain(ex);
       const r = parser.parse(ex);
@@ -78,7 +78,7 @@ describe("schema theo kind bắt component dùng nhầm", () => {
   it("fixture counting không hợp lệ với schema cycle; Diorama không hợp lệ với schema counting", () => {
     const a = parse("cycle", edukitFixtures.counting);
     expect(a.meta.errors.length + a.meta.unresolved.length).toBeGreaterThan(0);
-    const b = parse("counting", edukitFixtures.cycle);
+    const b = parse("counting", examplesFor("cycle")[0]!);
     expect(b.meta.errors.length + b.meta.unresolved.length).toBeGreaterThan(0);
   });
 });
@@ -91,6 +91,6 @@ describe("ví dụ Diorama trong prompt ở dạng rút gọn", () => {
       for (const ex of dio) expect(ex.split("\n").find((l) => l.includes("Diorama("))).not.toMatch(/label:|picture:|question:/);
     }
     expect(examplesFor("cycle").join("\n")).toContain('"swim"');
-    expect(edukitFixtures.cycle.length).toBeLessThan(170);
+    expect(examplesFor("cycle")[0]!.length).toBeLessThan(170);
   });
 });

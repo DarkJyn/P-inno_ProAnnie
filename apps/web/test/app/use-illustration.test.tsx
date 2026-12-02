@@ -166,3 +166,39 @@ describe("useIllustration — seq & incomplete (#1, #11)", () => {
     expect(JSON.parse(String(fn.mock.calls[1]![1].body)).plan).toEqual(planB);
   });
 });
+
+describe("useIllustration: kế hoạch đi kèm đúng hình đang hiện", () => {
+  it("plan mới tới nhưng hình cũ còn hiện → `plan` vẫn là kế hoạch của hình cũ cho tới delta đầu", async () => {
+    let releaseB: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { plan } = JSON.parse(String(init.body)) as { plan: VisualPlan };
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            const go = () => {
+              c.enqueue(sse({ delta: plan.topic.toLowerCase() }));
+              c.enqueue(sse({ done: true }));
+              c.close();
+            };
+            if (plan.topic === "A") go();
+            else releaseB = go;
+          },
+        });
+        return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+      }),
+    );
+    const out: IllustrationState[] = [];
+    const { rerender } = render(<Probe plan={planA} out={out} />);
+    await waitFor(() => expect(out.at(-1)!.text).toBe("a"));
+    expect(out.at(-1)!.plan).toBe(planA);
+    rerender(<Probe plan={planB} out={out} />);
+    await waitFor(() => expect(releaseB).not.toBeNull());
+    expect(out.at(-1)!.text).toBe("a");
+    expect(out.at(-1)!.plan).toBe(planA);
+    act(() => releaseB!());
+    await waitFor(() => expect(out.at(-1)!.text).toBe("b"));
+    expect(out.at(-1)!.plan).toBe(planB);
+    for (const s of out) if (s.text === "a") expect(s.plan).toBe(planA);
+  });
+});

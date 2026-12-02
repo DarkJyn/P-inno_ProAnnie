@@ -104,3 +104,18 @@ describe("Diorama dạng rút gọn (jsdom, bản 2D)", () => {
     expect(container.querySelector('button[aria-label="Nghe câu hỏi"]')).toBeNull();
   });
 });
+
+describe("fixture của kind (hình mẫu khi không có AI) tự nhất quán", () => {
+  it("kế hoạch khác chủ đề không đổi được nhãn và câu hỏi của fixture", async () => {
+    const { edukitFixtures } = await import("../src/fixtures");
+    const frogPlan = { steps: ["Trứng ếch", "Nòng nọc", "Ếch con", "Ếch lớn"], quiz: { question: "Ếch con lúc nhỏ gọi là gì?" } };
+    const { container } = render(
+      <PlanProvider plan={frogPlan}>
+        <Renderer response={edukitFixtures.cycle} library={edukitLibrary} />
+      </PlanProvider>,
+    );
+    expect(container.textContent).toContain("Hơi nước bay lên");
+    expect(container.textContent).not.toContain("Nòng nọc");
+    expect(container.querySelector('.ek-dio-quiz[role="group"]')?.getAttribute("aria-label")).toBe("Mây được tạo từ gì?");
+  });
+});

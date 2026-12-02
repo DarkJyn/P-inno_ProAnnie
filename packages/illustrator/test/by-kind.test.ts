@@ -144,3 +144,9 @@ test("schema mẫu cũ vẫn dùng được (không cấu hình gì thêm)", asy
   const out = (await collect(createIllustrator({ systemPrompt: "SYS", schema: stubSchema, fixtures: stubFixtures, apiKey: "k", _generate: () => fromArray([good]) }).stream(plan))).join("");
   expect(out).toBe(good);
 });
+
+test("dioramaFix: quiz = remove → định nghĩa lại Diorama không còn câu đố", () => {
+  const r = dioramaFix(DIO3, full, { ...cyclePlan, quiz: undefined }, () => ({ ok: true, unknown: 0, quiz: "remove" }));
+  expect(r.fix).toBe('d = Diorama("coast", [["sun_shine"], ["evaporate"], ["rain"]], true)');
+  expect(validateProgram(DIO3 + "\n" + r.fix, full).ok).toBe(true);
+});

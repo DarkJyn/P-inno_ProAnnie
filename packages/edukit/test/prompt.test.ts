@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createParser } from "@openuidev/react-lang";
-import { edukitPrompt, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
+import { edukitPrompt, examplesFor, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
 import { edukitJSONSchema } from "../src/library";
 import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS } from "../src/diorama/vocab";
 import { edukitLibrary } from "../src/library";
@@ -27,7 +27,7 @@ describe("edukitPrompt", () => {
 
   it("includes examples for at least 4 kinds and the picture keys", () => {
     expect(PROMPT_EXAMPLE_KINDS.length).toBeGreaterThanOrEqual(4);
-    for (const k of PROMPT_EXAMPLE_KINDS) expect(prompt).toContain(edukitFixtures[k]);
+    for (const k of PROMPT_EXAMPLE_KINDS) expect(prompt).toContain(examplesFor(k)[0]);
     expect(prompt).toContain("water-drop");
     expect(prompt).toMatch(/6 words/);
   });

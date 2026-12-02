@@ -3,7 +3,8 @@ import { createIllustrator, type Illustrator, type IllustratorConfig } from "@pr
 import { DIORAMA_KINDS, checkDiorama, planFallbackProgram } from "@proannie/edukit/rules";
 // = edukitPrompt() / edukitJSONSchema() / edukitFixtures, sinh sẵn vì route chạy ở lớp react-server
 // (không import được component React của EduKit). Test illustrator-assets giữ cho khớp.
-import { ILLUSTRATOR_BY_KIND, ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_BY_KIND } from "./illustratorByKind.generated";
 
 let real: Illustrator | null = null;
 let mock: Illustrator | null = null;

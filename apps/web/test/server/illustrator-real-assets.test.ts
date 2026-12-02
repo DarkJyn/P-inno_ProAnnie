@@ -6,7 +6,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { VISUAL_KINDS, type VisualPlan } from "@proannie/contracts";
 import { createIllustrator, quizAnswerFix, retitleRoot, validateProgram } from "@proannie/illustrator";
-import { ILLUSTRATOR_BY_KIND, ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_FIXTURES, ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "@/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_BY_KIND } from "@/server/illustratorByKind.generated";
 import { illustratorConfig } from "@/server/illustrator";
 
 const base = { systemPrompt: ILLUSTRATOR_SYSTEM_PROMPT, schema: ILLUSTRATOR_SCHEMA, fixtures: ILLUSTRATOR_FIXTURES };
@@ -85,7 +86,9 @@ describe("cấu hình thật của Illustrator (prompt theo kind + luật Dioram
     expect(own.systemPrompt.length).toBeLessThan(ILLUSTRATOR_SYSTEM_PROMPT.length * 0.65);
     expect(validateProgram(ILLUSTRATOR_FIXTURES[kind], own.schema)).toEqual({ ok: true, errors: [] });
     seen.length = 0;
-    const out = await run(gen(ILLUSTRATOR_FIXTURES[kind]).stream({ ...planFor(kind), quiz: undefined }));
+    // kind hiện tượng: fixture là sa bàn có câu đố trong cảnh, nên kế hoạch cũng phải có câu đố (không thì câu đố bị gỡ)
+    const withQuiz = kind === "cycle" || kind === "process_steps";
+    const out = await run(gen(ILLUSTRATOR_FIXTURES[kind]).stream(withQuiz ? planFor(kind) : { ...planFor(kind), quiz: undefined }));
     expect(out).toBe(ILLUSTRATOR_FIXTURES[kind]);
     expect(seen[0]!.systemPrompt).toBe(own.systemPrompt);
   });
@@ -121,5 +124,15 @@ describe("cấu hình thật của Illustrator (prompt theo kind + luật Dioram
     const out = await run(gen('root = Scene("Đếm", [d])\nd = Diorama("meadow", [["day"], ["night"]])').stream(planFor("counting")));
     warn.mockRestore();
     expect(out).toContain("// fallback\n" + ILLUSTRATOR_FIXTURES.counting);
+  });
+});
+
+describe("kế hoạch không có câu đố", () => {
+  it("AI vẫn ghi câu đố vào sa bàn → câu đố bị gỡ bằng một câu lệnh nối thêm", async () => {
+    const cfg = illustratorConfig();
+    const src = 'root = Scene("Mưa", [rain], "rain")\nrain = Diorama("coast", [["evaporate"], ["cloud_form"]], true, "steam")';
+    const ill = createIllustrator({ ...cfg, apiKey: "k", _generate: async function* () { yield src; } });
+    const out = await run(ill.stream({ topic: "Mưa", ageBand: "5-6", kind: "cycle", keyIdea: "x", steps: ["Nước bốc hơi", "Mây hiện ra"] }));
+    expect(out).toBe(src + '\nrain = Diorama("coast", [["evaporate"], ["cloud_form"]], true)');
   });
 });

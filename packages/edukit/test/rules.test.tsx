@@ -67,7 +67,6 @@ describe("checkDiorama", () => {
     // Mặt Trăng không có mặt ở cảnh mưa, và đáp án của kế hoạch không phải vật chạm được
     expect(checkDiorama({ ...RAIN, quiz: "moon" }, { steps: STEPS4, quiz: { answer: "Vì trời lạnh" } }).quiz).toBe("drop");
     expect(checkDiorama({ ...RAIN, quiz: "moon" }, { steps: STEPS4, quiz: { answer: "Mặt Trăng" } }).quiz).toBe("drop");
-    expect(checkDiorama({ ...RAIN, quiz: "moon" }, { steps: STEPS4 }).quiz).toBe("drop");
   });
 });
 
@@ -108,5 +107,27 @@ describe("planFallbackProgram", () => {
     expect(planFallbackProgram(plan({ kind: "counting" }))).toBeNull();
     expect(planFallbackProgram(plan({ steps: ["Một"] }))).toBeNull();
     expect(planFallbackProgram(plan({ steps: undefined }))).toBeNull();
+  });
+});
+
+describe("checkDiorama đối chiếu đáp án với kế hoạch", () => {
+  it("khóa hợp lệ nhưng khác đáp án của kế hoạch → sửa theo kế hoạch", () => {
+    const rain4 = { ...RAIN, quiz: "cloud" };
+    expect(checkDiorama(rain4, { steps: STEPS4, quiz: { answer: "Mưa" } }).quiz).toEqual({ answer: "rain" });
+    expect(checkDiorama(rain4, { steps: STEPS4, quiz: { answer: "Đám mây" } }).quiz).toBe("ok");
+  });
+
+  it("đáp án của kế hoạch viết gọn vẫn khớp được vật trong cảnh", () => {
+    expect(checkDiorama({ ...RAIN, quiz: "sun" }, { steps: STEPS4, quiz: { answer: "Mây" } }).quiz).toEqual({ answer: "cloud" });
+    expect(checkDiorama({ ...RAIN, quiz: "cloud" }, { steps: STEPS4, quiz: { answer: "mặt trời" } }).quiz).toEqual({ answer: "sun" });
+  });
+
+  it("đáp án của kế hoạch không phải vật chạm được: giữ khóa hợp lệ của AI", () => {
+    expect(checkDiorama({ ...RAIN, quiz: "cloud" }, { steps: STEPS4, quiz: { answer: "Vì trời lạnh" } }).quiz).toBe("ok");
+  });
+
+  it("kế hoạch không có câu đố mà AI vẫn ghi → gỡ câu đố khỏi sa bàn", () => {
+    expect(checkDiorama({ ...RAIN, quiz: "steam" }, { steps: STEPS4 }).quiz).toBe("remove");
+    expect(checkDiorama({ ...RAIN, quiz: "steam" }, { steps: STEPS4, quiz: null }).quiz).toBe("remove");
   });
 });

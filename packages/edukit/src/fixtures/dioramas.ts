@@ -55,3 +55,15 @@ sink = Diorama("pond", [{label: "Chiếc lá nổi", picture: "leaf", fx: ["floa
 space = Diorama("space", [["earth_spin"], ["earth_orbit"], ["moon_orbit"]], true, "sun")`,
   },
 ];
+
+/**
+ * Hình mẫu của kind `cycle` / `process_steps` (mock mode, và hình dự phòng khi kế hoạch có dưới 2 bước).
+ * Ở dạng ĐẦY ĐỦ có chủ ý: hình này hiện ra cho những kế hoạch KHÁC chủ đề, nên nó phải tự mang nhãn và câu hỏi
+ * của mình. Nếu rút gọn, nó sẽ mượn câu hỏi của kế hoạch nhưng giữ đáp án của mình (hỏi về ếch, đáp án là hơi nước).
+ */
+export const DIORAMA_FIXTURES = {
+  cycle: `root = Scene("Vì sao trời mưa?", [rain], "rain")
+rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], true, {question: "Mây được tạo từ gì?", answer: "steam"})`,
+  process_steps: `root = Scene("Hạt lớn thành cây", [grow], "sprout")
+grow = Diorama("garden", [{label: "Gieo hạt xuống đất", picture: "seed", fx: ["seed"]}, {label: "Mưa tưới cho hạt", picture: "water-drop", fx: ["rain"]}, {label: "Hạt nảy mầm", picture: "sprout", fx: ["sprout"]}, {label: "Cây lớn lên", picture: "tree", fx: ["sun_shine", "grow"]}], false, {question: "Bộ phận nào hút nước?", answer: "root"})`,
+} as const;

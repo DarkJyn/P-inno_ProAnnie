@@ -33,7 +33,8 @@ describe("edukitFixtures", () => {
     expect(main.props.place).toBe("coast");
     expect(main.props.steps as unknown[]).toHaveLength(4);
     expect(main.props.loop).toBe(true);
-    expect(main.props.quiz).toBe("steam");
+    expect(main.props.quiz).toEqual({ question: "Mây được tạo từ gì?", answer: "steam" });
+    for (const s of main.props.steps as { label?: string }[]) expect(s.label).toBeTruthy();
   });
 
   it("has exactly one fixture per VisualKind", () => {
@@ -45,7 +46,8 @@ describe("edukitFixtures", () => {
     expect(main.typeName).toBe("Diorama");
     expect(main.props.place).toBe("garden");
     expect(main.props.steps as unknown[]).toHaveLength(4);
-    expect(main.props.quiz).toBe("root");
+    expect(main.props.quiz).toEqual({ question: "Bộ phận nào hút nước?", answer: "root" });
+    for (const s of main.props.steps as { label?: string }[]) expect(s.label).toBeTruthy();
   });
 
   for (const kind of VISUAL_KINDS) {

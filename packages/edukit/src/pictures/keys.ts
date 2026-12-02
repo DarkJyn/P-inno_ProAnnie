@@ -83,7 +83,7 @@ const ALIASES: Record<string, string> = {
   "cây": "tree", "hoa": "flower", "lá": "leaf", "hạt": "seed", "mây": "cloud", "mưa": "rain",
   "nắng": "sun", "mặt-trời": "sun", "mặt-trăng": "moon", "trăng": "moon", "sao": "star",
   "nước": "water-drop", "bốc-hơi": "steam", "nảy-mầm": "sprout", "trái-đất": "earth", "cầu-vồng": "rainbow", "tuyết": "snow",
-  "gió": "wind", "biển": "sea", "sâu": "caterpillar", "nhộng": "chrysalis", "gà-con": "chick", "rễ": "root", "núi": "mountain",
+  "gió": "wind", "biển": "sea", "sâu-bướm": "caterpillar", "hạt-giống": "seed", "ngôi-sao": "star", "quả-bóng": "ball", "nhộng": "chrysalis", "gà-con": "chick", "rễ": "root", "núi": "mountain",
   "kẹo": "candy", "bóng": "ball", "bút": "pencil", "sách": "book", "xe": "car", "trứng": "egg",
 };
 
@@ -114,6 +114,12 @@ export function isKnownPicture(raw: unknown): boolean {
 }
 
 /**
+ * Từ một chữ có bí danh nhưng trong câu thường mang nghĩa khác ("vì sao", "hạt mưa", "bóng đèn", "bánh xe"...).
+ * Bộ đoán bỏ qua chúng khi đứng một mình: với bé chưa biết đọc, hình sai còn tệ hơn không có hình.
+ */
+const GUESS_SKIP: ReadonlySet<string> = new Set(["sao", "hạt", "bóng", "bánh", "cam", "tim", "xe", "tao", "bút", "sách", "lá", "cây", "hoa", "cá", "gà", "chó", "kén", "thước", "răng", "phổi"]);
+
+/**
  * Đoán một khóa hình từ câu chữ tiếng Việt (nhãn của một bước): thử các cặp từ trước, rồi từng từ, theo thứ tự trong câu.
  * Dùng cho hình dự phòng dựng từ kế hoạch, khi không có AI chọn hình.
  */
@@ -129,6 +135,7 @@ export function guessPicture(text: unknown): string | null {
     if (hit) return hit;
   }
   for (const w of words) {
+    if (GUESS_SKIP.has(w)) continue;
     const hit = canonicalPictureKey(w);
     if (hit) return hit;
   }

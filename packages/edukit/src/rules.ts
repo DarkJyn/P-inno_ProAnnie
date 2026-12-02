@@ -4,7 +4,7 @@
  */
 import type { VisualPlan } from "@proannie/contracts";
 import { canonicalPictureKey, guessPicture } from "./pictures/keys";
-import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, resolveFx, resolvePlace } from "./diorama/vocab";
+import { DIORAMA_FX, DIORAMA_PLACES, DIORAMA_TARGETS, resolveFx, resolvePlace, resolveTarget } from "./diorama/vocab";
 import { expandQuiz, expandSteps } from "./diorama/compact";
 import { quizOptions, sceneAt } from "./diorama/state";
 import { isDioramaKind } from "./kinds";
@@ -18,10 +18,11 @@ export interface DioramaVerdict {
   /** Số khóa lạ (địa hình, hiệu ứng, hiệu ứng sai địa hình, hình). Chỉ để đếm; hình vẫn vẽ được. */
   unknown: number;
   /**
-   * Câu đố chạm vào vật: "none" không có; "ok" hỏi được; {answer} = đáp án sai nhưng sửa được thành khóa này;
-   * "drop" = không hỏi được trong cảnh (component tự ẩn câu đố, Annie vẫn hỏi bằng lời).
+   * Câu đố chạm vào vật: "none" không có; "ok" hỏi được; {answer} = khóa sai (hoặc khác đáp án của kế hoạch)
+   * nhưng sửa được thành khóa này; "drop" = không hỏi được trong cảnh (component tự ẩn câu đố, Annie vẫn hỏi
+   * bằng lời); "remove" = kế hoạch không có câu đố nên phải gỡ câu đố AI tự thêm.
    */
-  quiz: "none" | "ok" | "drop" | { answer: string };
+  quiz: "none" | "ok" | "drop" | "remove" | { answer: string };
 }
 
 const norm = (v: unknown): string =>
@@ -75,14 +76,17 @@ export function checkDiorama(
   let quiz: DioramaVerdict["quiz"] = "none";
   if (q) {
     const last = sceneAt(place, steps, steps.length);
-    if (quizOptions(last, q.answer).length) quiz = "ok";
-    else {
-      const wanted = norm(plan.quiz?.answer);
-      const hit = wanted
-        ? Object.entries(DIORAMA_TARGETS).find(([key, t]) => (norm(t.label) === wanted || key === wanted) && quizOptions(last, key).length > 0)
-        : undefined;
-      quiz = hit ? { answer: hit[0] } : "drop";
-    }
+    const present = (key: string) => quizOptions(last, key).length > 0;
+    const own = present(q.answer) ? resolveTarget(q.answer, place) : null;
+    // Vật mà đáp án của kế hoạch gọi tên: khớp tên tiếng Việt / khóa, hoặc chữ viết gọn ("Mây" → đám mây).
+    const said = norm(plan.quiz?.answer);
+    const guess = said ? guessPicture(said) : null;
+    const wanted = said
+      ? Object.entries(DIORAMA_TARGETS).find(([key, t]) => (norm(t.label) === said || key === said || (guess === key && t.picture === key)) && present(key))?.[0]
+      : undefined;
+    if (!plan.quiz) quiz = "remove";
+    else if (wanted && wanted !== own) quiz = { answer: wanted };
+    else quiz = own ? "ok" : "drop";
   }
   return { ok, unknown, quiz };
 }

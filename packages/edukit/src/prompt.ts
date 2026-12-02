@@ -30,15 +30,24 @@ const EXTRA_EXAMPLES: Partial<Record<VisualKind, readonly string[]>> = {
   process_steps: [STEPS_EXAMPLE, demo("Đồng cỏ: cầu vồng sau mưa")],
 };
 
+/**
+ * Ví dụ đầu của kind hiện tượng là sa bàn dạng RÚT GỌN (đúng cách AI phải viết). Fixture của hai kind này
+ * là dạng đầy đủ (xem DIORAMA_FIXTURES) nên không dùng làm ví dụ.
+ */
+const FIRST_EXAMPLE: Partial<Record<VisualKind, string>> = {
+  cycle: demo("Bờ biển: vì sao trời mưa"),
+  process_steps: demo("Vườn: hạt lớn thành cây"),
+};
+
 /** Ví dụ thêm của prompt chung (không theo kind). */
 export const PROMPT_EXTRA_EXAMPLES: readonly string[] = [CYCLE_EXAMPLE, STEPS_EXAMPLE, demo("Đồng cỏ: ngày và đêm"), POND_EXAMPLE];
 
 /** Các kind có ví dụ trong prompt chung (≥ 4 kind). */
 export const PROMPT_EXAMPLE_KINDS = ["cycle", "process_steps", "counting", "number_line", "labeled_scene", "clock", "equal_groups"] as const;
 
-/** Ví dụ trong prompt của một kind: fixture của kind trước, rồi ví dụ thêm. */
+/** Ví dụ trong prompt của một kind: ví dụ chính (thường là fixture của kind) trước, rồi ví dụ thêm. */
 export function examplesFor(kind: VisualKind): string[] {
-  return [edukitFixtures[kind], ...(EXTRA_EXAMPLES[kind] ?? [])];
+  return [FIRST_EXAMPLE[kind] ?? edukitFixtures[kind], ...(EXTRA_EXAMPLES[kind] ?? [])];
 }
 
 const MATH_KINDS: readonly VisualKind[] = ["counting", "number_line", "part_whole", "equal_groups", "fraction", "clock", "shapes", "measure", "pictograph"];
@@ -145,6 +154,6 @@ export function edukitPrompt(kind?: VisualKind): string {
   return (kind ? edukitLibraryFor(kind) : edukitLibrary).prompt({
     preamble: PREAMBLE + "\n\n" + pictureSection(),
     additionalRules: rulesFor(kind),
-    examples: kind ? examplesFor(kind) : [...PROMPT_EXAMPLE_KINDS.map((k) => edukitFixtures[k]), ...PROMPT_EXTRA_EXAMPLES],
+    examples: kind ? examplesFor(kind) : [...PROMPT_EXAMPLE_KINDS.map((k) => examplesFor(k)[0]!), ...PROMPT_EXTRA_EXAMPLES],
   });
 }

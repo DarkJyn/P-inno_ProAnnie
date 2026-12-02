@@ -173,8 +173,8 @@ export interface DioramaVerdict {
   ok: boolean;
   /** Number of unknown keys (counted only; the picture still draws). */
   unknown: number;
-  /** In-scene quiz: none / fine / cannot be asked in the scene / wrong key that should become `answer`. */
-  quiz: "none" | "ok" | "drop" | { answer: string };
+  /** In-scene quiz: none / fine / cannot be asked in the scene / must be removed (the plan has no quiz) / key that should become `answer`. */
+  quiz: "none" | "ok" | "drop" | "remove" | { answer: string };
 }
 export type DioramaCheck = (props: { place?: unknown; steps?: unknown; quiz?: unknown }, plan: VisualPlan) => DioramaVerdict;
 
@@ -206,6 +206,7 @@ export function dioramaFix(text: string, schema: object, plan: VisualPlan, check
       res.unknown += v.unknown;
       if (!v.ok) res.ok = false;
       if (v.quiz === "drop") res.dropped++;
+      if (v.quiz === "remove") return { ...props, quiz: undefined };
       return typeof v.quiz === "object" ? { ...props, quiz: v.quiz.answer } : null;
     });
   } catch {

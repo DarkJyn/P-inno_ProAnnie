@@ -10,7 +10,7 @@ import path from "node:path";
 import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from "@google/genai";
 import { buildUserMessage, validateProgram } from "@proannie/illustrator";
 import type { VisualPlan } from "@proannie/contracts";
-import { ILLUSTRATOR_BY_KIND } from "../src/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_BY_KIND } from "../src/server/illustratorByKind.generated";
 import { BENCH_PLANS } from "./plans";
 
 const env = Object.fromEntries(

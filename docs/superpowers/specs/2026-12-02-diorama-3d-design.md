@@ -202,6 +202,7 @@ Người dùng: "các bước không cần ghi text ra như vậy, rất tốn d
 - Đáp án câu đố trong sa bàn sai khóa: KHÔNG thêm `Quiz` thường, vì kế hoạch chỉ có đáp án đúng, không có lựa chọn gây nhiễu (server tự bịa lựa chọn thì dễ sai kiến thức). Thay vào đó server thử khớp `plan.quiz.answer` với tên tiếng Việt của một vật đang có trong cảnh rồi sửa khóa; không khớp được thì sa bàn không hiện câu đố (Annie vẫn hỏi bằng lời) và server ghi một dòng đếm.
 - Sa bàn lệch số bước so với `plan.steps` bị thay bằng hình 2D dựng từ `plan.steps` (hình của từng bước đoán từ chữ tiếng Việt), thay vì chỉ ghi nhận.
 - Hình của thẻ bước lấy từ hiệu ứng đầu của bước; nếu trùng hình thẻ ngay trước thì lấy hiệu ứng kế tiếp.
+- Sau lượt rà soát độc lập: (1) hình mẫu của `cycle` / `process_steps` (mock mode, dự phòng khi kế hoạch dưới 2 bước) giữ dạng đầy đủ, vì nó hiện cho kế hoạch khác chủ đề nên phải tự mang nhãn và câu hỏi; chỉ ví dụ trong prompt là dạng rút gọn. (2) Kế hoạch đi kèm đúng hình đang hiện (không phải kế hoạch mới nhất), để hình cũ không mượn nhãn của câu hỏi mới. (3) Khóa đáp án hợp lệ nhưng khác đáp án của kế hoạch cũng được sửa; kế hoạch không có câu đố thì gỡ câu đố AI tự thêm. (4) Bộ đoán hình bỏ qua các chữ đơn dễ nhầm nghĩa ("sao", "hạt", "bóng"...). (5) Prompt theo kind nằm ở file sinh sẵn riêng chỉ server import (`src/server/illustratorByKind.generated.ts`).
 - Luật kiểm nằm ở `@proannie/edukit/rules` (module thuần, không React) và được app truyền vào Illustrator, nên gói Illustrator vẫn không phụ thuộc EduKit.
 
 ## 5. Thứ tự làm

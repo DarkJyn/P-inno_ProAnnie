@@ -37,6 +37,19 @@ describe("pictures/keys (thuần, không React)", () => {
     expect(guessPicture("Nòng nọc bơi")).toBe("tadpole");
     expect(guessPicture("Chuyện gì đó rất lạ")).toBeNull();
   });
+
+  it("từ một chữ dễ nhầm nghĩa không được đoán thành hình", () => {
+    expect(guessPicture("Vì sao trời mưa?")).toBe("rain");
+    expect(guessPicture("Hạt mưa rơi xuống")).toBe("rain");
+    expect(guessPicture("Hít thở sâu")).toBeNull();
+    expect(guessPicture("Bóng đèn sáng lên")).toBeNull();
+    expect(guessPicture("Bánh xe lăn")).toBeNull();
+    expect(guessPicture("Làm sao để ngủ ngon")).toBeNull();
+    // cụm hai chữ rõ nghĩa thì vẫn đoán
+    expect(guessPicture("Gieo hạt giống")).toBe("seed");
+    expect(guessPicture("Sâu bướm ăn lá")).toBe("caterpillar");
+    expect(guessPicture("Ngôi sao sáng")).toBe("star");
+  });
 });
 
 describe("mỗi hiệu ứng Diorama có hình và nhãn mặc định", () => {

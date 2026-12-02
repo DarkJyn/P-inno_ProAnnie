@@ -1,11 +1,5 @@
 import type { VisualKind } from "@proannie/contracts";
-import { DIORAMA_DEMOS } from "./dioramas";
-
-const demo = (title: string): string => {
-  const found = DIORAMA_DEMOS.find((d) => d.title === title);
-  if (!found) throw new Error(`Không có cảnh mẫu Diorama "${title}"`);
-  return found.program;
-};
+import { DIORAMA_FIXTURES } from "./dioramas";
 
 /**
  * Một chương trình OpenUI Lang mẫu cho mỗi `VisualKind` (tiếng Việt, đã rà kiến thức).
@@ -33,9 +27,9 @@ quiz = Quiz("2 × 3 bằng mấy?", ["5", "6", "8"], "6", "count", "orange")`,
 half = FractionBar(2, 1, "circle", "Chia đôi bằng nhau", "pizza")
 quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "pizza")`,
 
-  process_steps: demo("Vườn: hạt lớn thành cây"),
+  process_steps: DIORAMA_FIXTURES.process_steps,
 
-  cycle: demo("Bờ biển: vì sao trời mưa"),
+  cycle: DIORAMA_FIXTURES.cycle,
 
   labeled_scene: `root = Scene("Các bộ phận của cây", [tree, quiz], "tree")
 tree = LabeledScene("tree", [{label: "Rễ", picture: "root", at: "bottom"}, {label: "Thân cây", picture: "wood", at: "bottom-left"}, {label: "Lá", picture: "leaf", at: "top-right"}, {label: "Hoa", picture: "flower", at: "top-left"}, {label: "Quả", picture: "apple", at: "right"}])

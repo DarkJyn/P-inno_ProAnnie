@@ -10,7 +10,6 @@
  */
 import type { ReactNode } from "react";
 import { Renderer } from "@openuidev/react-lang";
-import type { VisualPlan } from "@proannie/contracts";
 import { EduThemeProvider, FocusStepProvider, PlanProvider, edukitLibrary } from "@proannie/edukit";
 import { Icon } from "./icons";
 import { ILLUSTRATION_INCOMPLETE, type IllustrationState } from "./useIllustration";
@@ -18,14 +17,13 @@ import { ILLUSTRATION_INCOMPLETE, type IllustrationState } from "./useIllustrati
 export interface VisualStageProps {
   illustration: IllustrationState;
   focusStep: number | null;
-  /** Kế hoạch của hình đang hiện: hình chỉ ghi khóa (Diorama) lấy nhãn bước và câu hỏi từ đây. */
-  plan?: VisualPlan | null;
   onAction?: (ev: unknown) => void;
   empty?: ReactNode;
 }
 
-export function VisualStage({ illustration, focusStep, plan, onAction, empty }: VisualStageProps) {
-  const { text, isStreaming, seq, error, retry } = illustration;
+export function VisualStage({ illustration, focusStep, onAction, empty }: VisualStageProps) {
+  // `plan` = kế hoạch của chính hình đang hiện (đi kèm trong illustration), không phải kế hoạch mới nhất
+  const { text, isStreaming, seq, error, retry, plan } = illustration;
   const incomplete = !isStreaming && error === ILLUSTRATION_INCOMPLETE;
   const hasPicture = text.trim().length > 0;
   return (

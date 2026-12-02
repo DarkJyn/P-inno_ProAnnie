@@ -21,6 +21,11 @@ export interface IllustrationState {
   error: string | null;
   /** Mã của hình đang hiện; đổi khi hình mới bắt đầu tới. 0 = chưa có hình. */
   seq: number;
+  /**
+   * Kế hoạch đã sinh ra hình ĐANG HIỆN (không phải kế hoạch mới nhất): hình chỉ ghi khóa lấy nhãn và câu hỏi từ đây.
+   * Kế hoạch mới tới mà hình cũ còn trên màn thì đây vẫn là kế hoạch cũ.
+   */
+  plan?: VisualPlan | null;
   /** Yêu cầu vẽ lại plan hiện tại (vd. sau khi stream bị cắt). */
   retry: () => void;
 }
@@ -99,14 +104,14 @@ export function useIllustration(plan: VisualPlan | null): IllustrationState {
     const finish = (error: string | null = null) => {
       if (ac.signal.aborted || ended) return;
       ended = true;
-      setState((s) => (first ? { ...s, isStreaming: false, error } : { text: acc, isStreaming: false, error, seq: mySeq }));
+      setState((s) => (first ? { ...s, isStreaming: false, error } : { text: acc, isStreaming: false, error, seq: mySeq, plan }));
     };
     streamIllustration(plan, ac.signal, (ev) => {
       if (ac.signal.aborted) return;
       if ("delta" in ev) {
         acc += ev.delta;
         first = false;
-        setState({ text: acc, isStreaming: true, error: null, seq: mySeq });
+        setState({ text: acc, isStreaming: true, error: null, seq: mySeq, plan });
       } else if ("error" in ev) {
         finish(ev.error);
       } else if ("done" in ev) {
