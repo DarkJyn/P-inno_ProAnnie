@@ -3,7 +3,7 @@ import { createParser, type ElementNode } from "@openuidev/react-lang";
 import { VISUAL_KINDS } from "@proannie/contracts";
 import { edukitFixtures } from "../src/fixtures";
 import { edukitJSONSchema } from "../src/library";
-import { KIND_TO_COMPONENT } from "../src/prompt";
+import { DIORAMA_KINDS, KIND_TO_COMPONENT } from "../src/prompt";
 
 const parser = createParser(edukitJSONSchema(), "Scene");
 
@@ -22,6 +22,14 @@ function collectTexts(node: unknown, out: { key: string; text: string }[] = [], 
 }
 
 describe("edukitFixtures", () => {
+  it("fixture cycle là sa bàn mưa", () => {
+    const main = (parser.parse(edukitFixtures.cycle).root!.props.children as ElementNode[])[0];
+    expect(main.typeName).toBe("Diorama");
+    expect(main.props.place).toBe("coast");
+    expect(main.props.steps as unknown[]).toHaveLength(4);
+    expect(main.props.loop).toBe(true);
+  });
+
   it("has exactly one fixture per VisualKind", () => {
     expect(Object.keys(edukitFixtures).sort()).toEqual([...VISUAL_KINDS].sort());
   });
@@ -37,7 +45,8 @@ describe("edukitFixtures", () => {
       expect(r.root).not.toBeNull();
       expect(r.root!.typeName).toBe("Scene");
       const children = r.root!.props.children as ElementNode[];
-      expect(children[0].typeName).toBe(KIND_TO_COMPONENT[kind]);
+      const allowed = [KIND_TO_COMPONENT[kind], ...((DIORAMA_KINDS as readonly string[]).includes(kind) ? ["Diorama"] : [])];
+      expect(allowed).toContain(children[0].typeName);
       expect(children[children.length - 1].typeName).toBe("Quiz");
     });
 

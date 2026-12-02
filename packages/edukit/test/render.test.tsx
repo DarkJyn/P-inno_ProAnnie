@@ -5,6 +5,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { VISUAL_KINDS, quizResultMessage } from "@proannie/contracts";
 import { edukitLibrary } from "../src/library";
 import { edukitFixtures } from "../src/fixtures";
+import { PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
 import { FocusStepProvider } from "../src/focus";
 import { isQuizAnswerEvent } from "../src/components/Quiz";
 
@@ -90,7 +91,7 @@ describe("focus step", () => {
   it("Cycle and Timeline react to focus", () => {
     const { container } = render(
       <FocusStepProvider step={3}>
-        <Renderer response={edukitFixtures.cycle} library={edukitLibrary} />
+        <Renderer response={PROMPT_EXTRA_EXAMPLES[0]!} library={edukitLibrary} />
         <Renderer response={edukitFixtures.timeline} library={edukitLibrary} />
       </FocusStepProvider>,
     );

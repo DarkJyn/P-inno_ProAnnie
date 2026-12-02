@@ -30,8 +30,8 @@ quiz = Quiz("Bánh chia làm mấy phần?", ["2", "3", "4"], "2", "count", "piz
 steps = ProcessSteps([{label: "Gieo hạt xuống đất", picture: "seed"}, {label: "Tưới nước", picture: "water-drop"}, {label: "Hạt nảy mầm", picture: "sprout"}, {label: "Cây lớn lên", picture: "tree"}])
 quiz = Quiz("Cây cần gì để lớn?", [{label: "Nước", picture: "water-drop"}, {label: "Kẹo", picture: "candy"}, {label: "Đồ chơi", picture: "ball"}], "Nước", "choose")`,
 
-  cycle: `root = Scene("Vì sao trời mưa?", [cycle, quiz], "rain")
-cycle = Cycle([{label: "Mặt Trời sưởi ấm nước", picture: "sun"}, {label: "Hơi nước bay lên", picture: "steam"}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud"}, {label: "Mây nặng, mưa rơi", picture: "rain"}], "sea")
+  cycle: `root = Scene("Vì sao trời mưa?", [rain, quiz], "rain")
+rain = Diorama("coast", [{label: "Mặt Trời sưởi ấm nước", picture: "sun", fx: ["sun_shine"]}, {label: "Hơi nước bay lên", picture: "steam", fx: ["evaporate"]}, {label: "Hơi nước gặp lạnh thành mây", picture: "cloud", fx: ["cloud_form"]}, {label: "Mây nặng, mưa rơi", picture: "rain", fx: ["cloud_dark", "rain"]}], [], true)
 quiz = Quiz("Mây được tạo từ gì?", [{label: "Hơi nước", picture: "steam"}, {label: "Khói", picture: "fire"}, {label: "Bông", picture: "cloud"}], "Hơi nước", "choose")`,
 
   labeled_scene: `root = Scene("Các bộ phận của cây", [tree, quiz], "tree")

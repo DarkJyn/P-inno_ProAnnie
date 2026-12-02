@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Renderer } from "@openuidev/react-lang";
 import { edukitLibrary } from "../src/library";
+import { PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
 import { edukitFixtures } from "../src/fixtures";
 import { FocusStepProvider } from "../src/focus";
 import { PICTURE_KEYS, PictureGlyph, resolvePicture } from "../src/pictures";
@@ -87,7 +88,7 @@ describe("v2 component upgrades keep behaviour", () => {
   it("Cycle: active step tile + flowing arrow into it", () => {
     const { container } = render(
       <FocusStepProvider step={2}>
-        <Renderer response={edukitFixtures.cycle} library={edukitLibrary} />
+        <Renderer response={PROMPT_EXTRA_EXAMPLES[0]!} library={edukitLibrary} />
       </FocusStepProvider>,
     );
     const active = container.querySelector('[data-ek="cycle"] .ek-tile[data-state="active"]');

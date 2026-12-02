@@ -1,6 +1,7 @@
 // EduKit — thư viện hình minh họa giáo dục cho trẻ (OpenUI Lang + React).
 export { edukitLibrary, edukitJSONSchema, type EdukitLibrary } from "./library";
-export { edukitPrompt, KIND_TO_COMPONENT, PROMPT_EXAMPLE_KINDS } from "./prompt";
+export { edukitPrompt, KIND_TO_COMPONENT, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES, DIORAMA_KINDS } from "./prompt";
+export { DIORAMA_PLACES, DIORAMA_FX, type DioramaPlace } from "./diorama/vocab";
 export { edukitFixtures } from "./fixtures";
 export { FocusStepProvider, useFocusStep } from "./focus";
 export {

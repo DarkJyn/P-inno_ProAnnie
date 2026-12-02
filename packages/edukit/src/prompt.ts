@@ -2,6 +2,7 @@ import { VISUAL_KINDS } from "@proannie/contracts";
 import { edukitLibrary } from "./library";
 import { edukitFixtures } from "./fixtures";
 import { PICTURE_CATEGORIES } from "./pictures";
+import { DIORAMA_FX, DIORAMA_PLACES, PLACE_HINTS } from "./diorama/vocab";
 
 /** Gợi ý component chính cho từng `plan.kind`. */
 export const KIND_TO_COMPONENT: Record<(typeof VISUAL_KINDS)[number], string> = {
@@ -24,6 +25,26 @@ export const KIND_TO_COMPONENT: Record<(typeof VISUAL_KINDS)[number], string> = 
   food_chain: "FoodChain",
 };
 
+/** Kind được phép dùng Diorama (sa bàn 3D) thay cho component chính khi chủ đề là hiện tượng tự nhiên. */
+export const DIORAMA_KINDS = ["process_steps", "cycle"] as const;
+
+/** Ví dụ thêm trong prompt, ngoài fixture theo kind: fixture `cycle` nay là Diorama nên cần một ví dụ Cycle riêng. */
+export const PROMPT_EXTRA_EXAMPLES: readonly string[] = [
+  `root = Scene("Vòng đời của ếch", [cycle], "frog")
+cycle = Cycle([{label: "Trứng ếch", picture: "egg"}, {label: "Nòng nọc", picture: "tadpole"}, {label: "Ếch con", picture: "frog"}, {label: "Ếch lớn đẻ trứng", picture: "frog"}])`,
+];
+
+const DIORAMA_RULE =
+  `For kinds ${DIORAMA_KINDS.join(" and ")} with at least 2 steps: if the topic is a NATURAL PHENOMENON that one Diorama place and the listed effects can act out (for example why it rains, the water cycle), use Diorama instead of the usual component. ` +
+  "Give each step the `fx` that plays while Annie talks about it, keep the same steps in the same order as plan.steps, and set loop to true for kind cycle. " +
+  "Use ONLY these keys. Places: " +
+  DIORAMA_PLACES.map((p) => `"${p}" = ${PLACE_HINTS[p]}`).join("; ") +
+  ". Effects: " +
+  Object.entries(DIORAMA_FX)
+    .map(([k, d]) => `"${k}" = ${d.hint}`)
+    .join("; ") +
+  ". If no place or effect fits (animals, life cycles, how-to steps, things people do), or you are unsure, use the usual component.";
+
 /** Các ví dụ trong prompt (≥ 4 kind). */
 export const PROMPT_EXAMPLE_KINDS = ["cycle", "counting", "number_line", "labeled_scene", "clock", "equal_groups"] as const;
 
@@ -40,7 +61,8 @@ const RULES = [
       .map(([k, c]) => `${k} → ${c}`)
       .join(", ") +
     ". A Picture may be added only if it really helps.",
-  "If the plan has steps, the visual has the SAME number of steps in the SAME order (step 1 = plan.steps[0]) because Annie highlights step n with focus_step(n). Applies to ProcessSteps, Cycle, Timeline and FoodChain (one link per step), SortGroups (one group per step), MeasureBars and PictureGraph (one item/column per step). For NumberLine each hop of the frog is one step. For SyllableBuilder each part is one step, then the tone (if any), then the whole word.",
+  "If the plan has steps, the visual has the SAME number of steps in the SAME order (step 1 = plan.steps[0]) because Annie highlights step n with focus_step(n). Applies to ProcessSteps, Cycle, Diorama, Timeline and FoodChain (one link per step), SortGroups (one group per step), MeasureBars and PictureGraph (one item/column per step). For NumberLine each hop of the frog is one step. For SyllableBuilder each part is one step, then the tone (if any), then the whole word.",
+  DIORAMA_RULE,
   "If the plan has a quiz, put a Quiz LAST in Scene children. Use plan.quiz.question (shortened if needed) and plan.quiz.kind; plan.quiz.answer must be one of the choices and `answer` must be copied EXACTLY from that choice label; give 2-4 choices with exactly one correct. The child may NOT read yet: every choice that is not a plain number MUST be {label, picture} with a fitting picture key (numbers like \"5\" are drawn as a digit plus counting dots; for count quizzes also set the Quiz picture to the thing being counted). Only phonics quizzes may use bare syllables like \"bà\". Do not show the answer in the main visual (use showTotal=false where available).",
   "Use numbers from plan.data when present (e.g. {a:3,b:2,op:\"+\"} → CountingObjects(\"apple\", [3, 2], \"+\")). Keep math inside the age range: counting up to 20, number line up to 100, multiplication tables of 2 and 5 only for grade 2. Multiplication follows the Vietnamese convention: 2 × 3 means 2 taken 3 times (3 groups of 2).",
   "Every picture/icon/item argument is a key from the picture library listed above. Prefer the most concrete object. Never invent image URLs.",
@@ -64,7 +86,7 @@ export function edukitPrompt(): string {
   const base = edukitLibrary.prompt({
     preamble: PREAMBLE + "\n\n" + pictureSection(),
     additionalRules: RULES,
-    examples: PROMPT_EXAMPLE_KINDS.map((k) => edukitFixtures[k]),
+    examples: [...PROMPT_EXAMPLE_KINDS.map((k) => edukitFixtures[k]), ...PROMPT_EXTRA_EXAMPLES],
   });
   return base;
 }

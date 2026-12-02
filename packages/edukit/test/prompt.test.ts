@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { edukitPrompt, PROMPT_EXAMPLE_KINDS } from "../src/prompt";
+import { createParser } from "@openuidev/react-lang";
+import { edukitPrompt, PROMPT_EXAMPLE_KINDS, PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
+import { edukitJSONSchema } from "../src/library";
+import { DIORAMA_FX, DIORAMA_PLACES } from "../src/diorama/vocab";
 import { edukitLibrary } from "../src/library";
 import { edukitFixtures } from "../src/fixtures";
 
@@ -27,5 +30,23 @@ describe("edukitPrompt", () => {
     for (const k of PROMPT_EXAMPLE_KINDS) expect(prompt).toContain(edukitFixtures[k]);
     expect(prompt).toContain("water-drop");
     expect(prompt).toMatch(/6 words/);
+  });
+
+  it("vẫn dạy cú pháp Cycle bằng một ví dụ riêng, và ví dụ đó hợp lệ", () => {
+    expect(PROMPT_EXTRA_EXAMPLES.length).toBeGreaterThanOrEqual(1);
+    const parser = createParser(edukitJSONSchema(), "Scene");
+    for (const ex of PROMPT_EXTRA_EXAMPLES) {
+      expect(prompt).toContain(ex);
+      const r = parser.parse(ex);
+      expect(r.meta.errors).toEqual([]);
+      expect(r.meta.unresolved).toEqual([]);
+    }
+    expect(prompt).toContain("Cycle([");
+  });
+
+  it("liệt kê mọi địa hình và hiệu ứng của Diorama, và luật khi nào dùng", () => {
+    for (const p of DIORAMA_PLACES) expect(prompt).toContain(`"${p}"`);
+    for (const fx of Object.keys(DIORAMA_FX)) expect(prompt).toContain(`"${fx}"`);
+    expect(prompt).toMatch(/use Diorama instead/i);
   });
 });
