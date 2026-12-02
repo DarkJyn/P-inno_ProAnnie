@@ -6,7 +6,7 @@ import { closeOpenConstructs, stripFences } from "./fence";
 import { validateProgram } from "./validate";
 import { gateOpenUI, schemaComponents } from "./gate";
 import { withDeadlines } from "./deadline";
-import { quizAnswerFix, retitleRoot } from "./patch";
+import { dioramaFix, quizAnswerFix, retitleRoot, type DioramaCheck } from "./patch";
 
 /**
  * Default Illustrator model: stable, lowest-latency Gemini text model
@@ -33,6 +33,18 @@ export interface IllustratorConfig {
   systemPrompt: string;
   schema: object;
   fixtures: Record<VisualKind, string>;
+  /**
+   * Per-kind system prompt + schema. The server knows plan.kind before calling the model, so each call
+   * only pays for the components of that kind, and the kind's schema rejects components of other kinds.
+   * Kinds missing here use `systemPrompt` / `schema`.
+   */
+  byKind?: Partial<Record<VisualKind, { systemPrompt: string; schema: object }>>;
+  /** Kinds that may be drawn as a Diorama with a tap-in-the-scene quiz (changes the quiz line of the user message). */
+  tapQuizKinds?: readonly VisualKind[];
+  /** Fallback program built from the plan itself; null (or an invalid program) → the fixture for the kind. */
+  planFallback?: (plan: VisualPlan) => string | null;
+  /** Domain check for Diorama components (EduKit's pure rules, injected so this package stays EduKit-free). */
+  checkDiorama?: DioramaCheck;
   /** Overall deadline in ms (default 15 s): on expiry the model call is aborted and the fallback emitted. */
   timeoutMs?: number;
   /** First-token deadline in ms (default 6 s). */
@@ -89,10 +101,22 @@ export function createIllustrator(cfg: IllustratorConfig): Illustrator {
   const model = cfg.model || DEFAULT_ILLUSTRATOR_MODEL;
   const totalMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const firstTokenMs = cfg.firstTokenTimeoutMs ?? DEFAULT_FIRST_TOKEN_TIMEOUT_MS;
-  const components = schemaComponents(cfg.schema);
+  /** Prompt + schema for this plan's kind (falls back to the shared ones). */
+  const forKind = (plan: VisualPlan) => cfg.byKind?.[plan.kind] ?? { systemPrompt: cfg.systemPrompt, schema: cfg.schema };
 
-  /** Fixture for the plan's kind, with its root Scene retitled to the child's topic (last definition wins). */
+  /**
+   * Fallback picture: the plan-built program when there is one (it already carries the topic and the
+   * plan's own steps), else the fixture for the kind with its root Scene retitled to the child's topic.
+   * Checked against the full schema: the page renders with the full library.
+   */
   function fallback(plan: VisualPlan): string | null {
+    let own: string | null = null;
+    try {
+      own = cfg.planFallback?.(plan) ?? null;
+    } catch {
+      own = null;
+    }
+    if (own && validateProgram(own, cfg.schema).ok) return "// fallback\n" + own;
     const fixture = cfg.fixtures[plan.kind];
     if (!fixture) return null;
     const title = retitleRoot(fixture, cfg.schema, plan.topic);
@@ -106,15 +130,17 @@ export function createIllustrator(cfg: IllustratorConfig): Illustrator {
 
       return (async function* () {
         // Own controller so a timeout can abort the model call; follows the caller's signal.
+        const sel = forKind(plan);
         const ctrl = new AbortController();
         const forward = () => ctrl.abort();
         signal?.addEventListener("abort", forward, { once: true });
         let text = "";
         let failed = false;
         try {
-          const raw = generate({ model, systemPrompt: cfg.systemPrompt, userMessage: buildUserMessage(plan), signal: ctrl.signal });
+          const userMessage = buildUserMessage(plan, { tapQuiz: !!cfg.tapQuizKinds?.includes(plan.kind) });
+          const raw = generate({ model, systemPrompt: sel.systemPrompt, userMessage, signal: ctrl.signal });
           const timed = withDeadlines(raw, { firstTokenMs, totalMs, signal, onTimeout: () => ctrl.abort() });
-          for await (const chunk of gateOpenUI(stripFences(timed), components)) {
+          for await (const chunk of gateOpenUI(stripFences(timed), schemaComponents(sel.schema))) {
             if (signal?.aborted) return;
             text += chunk;
             yield chunk;
@@ -128,11 +154,19 @@ export function createIllustrator(cfg: IllustratorConfig): Illustrator {
           ctrl.abort(); // release the model request in every case (no-op if already finished)
         }
         if (signal?.aborted) return;
-        if (!failed && validateProgram(text, cfg.schema).ok) {
+        if (!failed && validateProgram(text, sel.schema).ok) {
           // Unsolvable quiz (answer not among choices) → append a corrective redefinition.
-          const fix = quizAnswerFix(text, cfg.schema, plan);
-          if (fix) yield (text.endsWith("\n") ? "" : "\n") + fix;
-          return;
+          const fixes = [quizAnswerFix(text, sel.schema, plan)].filter(Boolean);
+          // Diorama: must match the plan's steps; a wrong tap-quiz key is corrected the same way.
+          const dio = cfg.checkDiorama ? dioramaFix([text, ...fixes].join("\n"), sel.schema, plan, cfg.checkDiorama) : null;
+          if (dio?.fix) fixes.push(dio.fix);
+          // Counts only: plan content is never logged.
+          if (dio && (dio.unknown || dio.dropped)) console.warn("[illustrator] diorama keys:", { unknown: dio.unknown, quizDropped: dio.dropped });
+          if (!dio || dio.ok) {
+            if (fixes.length) yield (text.endsWith("\n") ? "" : "\n") + fixes.join("\n");
+            return;
+          }
+          console.warn("[illustrator] diorama does not match the plan steps, using fallback");
         }
         const fb = fallback(plan);
         if (!fb) return;

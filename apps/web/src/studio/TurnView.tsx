@@ -2,10 +2,10 @@
 /** Một lượt hỏi–đáp: bong bóng câu hỏi, lời Annie (stream), tiến trình pipeline, hình OpenUI sống và phản hồi câu đố. */
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Renderer } from "@openuidev/react-lang";
-import { AnnieAvatar, FocusStepProvider, KIND_TO_COMPONENT, PictureGlyph, edukitLibrary, isQuizAnswerEvent, type AnnieState } from "@proannie/edukit";
+import { AnnieAvatar, FocusStepProvider, KIND_TO_COMPONENT, PictureGlyph, PlanProvider, edukitLibrary, isQuizAnswerEvent, type AnnieState } from "@proannie/edukit";
 import { quizReply } from "@/voice/mockScript";
 import { SIcon } from "./StudioIcons";
-import { parseReply, type ParseSummary } from "./analyze";
+import { mainComponent, parseReply, type ParseSummary } from "./analyze";
 import { speakLine, stopSpeaking } from "./speech";
 import type { QuizTap, Turn } from "./useStudio";
 
@@ -287,7 +287,7 @@ export const TurnView = memo(function TurnView({ turn, selected, latest, voice, 
                 <div>
                   <h3>{plan.topic}</h3>
                   <p>
-                    <code>{plan.kind}</code> → <code>{KIND_TO_COMPONENT[plan.kind]}</code>
+                    <code>{plan.kind}</code> → <code>{mainComponent(turn.program) ?? KIND_TO_COMPONENT[plan.kind]}</code>
                   </p>
                 </div>
                 <button type="button" className="st-chip-btn" onClick={() => onInspect(id)} aria-pressed={selected}>
@@ -298,9 +298,11 @@ export const TurnView = memo(function TurnView({ turn, selected, latest, voice, 
 
               <div className="st-visual-stage" ref={stageRef} aria-busy={drawing} data-streaming={stage === "drawing" || undefined}>
                 {turn.program ? (
-                  <FocusStepProvider step={focus}>
-                    <Renderer key={id} response={turn.program} library={edukitLibrary} isStreaming={stage === "drawing"} onAction={onAction} onParseResult={parseCb} />
-                  </FocusStepProvider>
+                  <PlanProvider plan={plan}>
+                    <FocusStepProvider step={focus}>
+                      <Renderer key={id} response={turn.program} library={edukitLibrary} isStreaming={stage === "drawing"} onAction={onAction} onParseResult={parseCb} />
+                    </FocusStepProvider>
+                  </PlanProvider>
                 ) : (
                   <div className="st-skeleton" aria-hidden="true">
                     <i />

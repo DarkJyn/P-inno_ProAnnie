@@ -96,7 +96,7 @@ const choiceSchema = z.union([z.string(), z.object({ label: z.string(), picture:
 type Choice = z.infer<typeof choiceSchema>;
 type Result = "correct" | "wrong" | "picked" | null;
 
-function SpeakerIcon() {
+export function SpeakerIcon() {
   return (
     <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
       <path d="M5 12h5l7-6v20l-7-6H5z" fill={C.surface} stroke={C.ink} strokeWidth="2.5" strokeLinejoin="round" />

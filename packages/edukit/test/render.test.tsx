@@ -5,6 +5,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { VISUAL_KINDS, quizResultMessage } from "@proannie/contracts";
 import { edukitLibrary } from "../src/library";
 import { edukitFixtures } from "../src/fixtures";
+import { PROMPT_EXTRA_EXAMPLES } from "../src/prompt";
 import { FocusStepProvider } from "../src/focus";
 import { isQuizAnswerEvent } from "../src/components/Quiz";
 
@@ -16,7 +17,8 @@ describe("Renderer renders every fixture", () => {
       const onError = vi.fn();
       const { container } = render(<Renderer response={edukitFixtures[kind]} library={edukitLibrary} onError={onError} />);
       expect(container.querySelector('[data-ek="scene"]')).not.toBeNull();
-      expect(container.querySelector("[data-ek='quiz']")).not.toBeNull();
+      // câu đố là thẻ Quiz, hoặc nằm ngay trong sa bàn Diorama (chạm vào vật)
+      expect(container.querySelector("[data-ek='quiz'], .ek-dio-quiz")).not.toBeNull();
       const renderErrors = onError.mock.calls.flatMap((c) => c[0]).filter((e: { code: string }) => e.code === "render-error");
       expect(renderErrors).toEqual([]);
     });
@@ -74,7 +76,7 @@ describe("focus step", () => {
   it("highlights the focused step in ProcessSteps and updates on change", () => {
     const ui = (step: number | null) => (
       <FocusStepProvider step={step}>
-        <Renderer response={edukitFixtures.process_steps} library={edukitLibrary} />
+        <Renderer response={PROMPT_EXTRA_EXAMPLES[1]!} library={edukitLibrary} />
       </FocusStepProvider>
     );
     const { container, rerender } = render(ui(2));
@@ -90,7 +92,7 @@ describe("focus step", () => {
   it("Cycle and Timeline react to focus", () => {
     const { container } = render(
       <FocusStepProvider step={3}>
-        <Renderer response={edukitFixtures.cycle} library={edukitLibrary} />
+        <Renderer response={PROMPT_EXTRA_EXAMPLES[0]!} library={edukitLibrary} />
         <Renderer response={edukitFixtures.timeline} library={edukitLibrary} />
       </FocusStepProvider>,
     );

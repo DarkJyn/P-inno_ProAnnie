@@ -218,6 +218,41 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `.ek-tl-node:nth-child(8n+${k}) .ek-tl-dot
 /* vòng tròn: thẻ bước nhô ra ngoài khung vòng → chừa chỗ để không đè lên tiêu đề / hình bên dưới */
 .ek-panel[data-ek="cycle"]{padding:0 0 40px}
 .ek-panel[data-ek="cycle"] .ek-panel-title{margin-bottom:40px}
+
+/* ---------- Diorama: sa bàn 3D + hàng thẻ bước ---------- */
+.ek-dio{width:100%;display:flex;flex-direction:column;align-items:center;gap:var(--ek-space-3,12px)}
+.ek-dio[data-mode="2d"][data-loop]{padding:40px 0}
+.ek-dio-view{position:relative;width:100%;aspect-ratio:16/10;max-height:min(58vh,560px);border-radius:26px;overflow:hidden;
+  background:linear-gradient(180deg,#bfe6ff 0%,#e6f6ff 58%,#fff6dc 100%);box-shadow:0 8px 0 ${EDGE},${DROP},${HI};
+  touch-action:pan-y;cursor:grab}
+.ek-dio-view:active{cursor:grabbing}
+.ek-dio-view>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+/* nền trời: engine đặt data-sky; hai lớp phủ mờ dần vào / ra để chuyển ngày → hoàng hôn → đêm */
+.ek-dio-view::before,.ek-dio-view::after{content:"";position:absolute;inset:0;z-index:0;opacity:0;pointer-events:none;transition:opacity 1.4s ease}
+.ek-dio-view::before{background:linear-gradient(180deg,#6f8fd8 0%,#ffb08a 56%,#ffe2a8 100%)}
+.ek-dio-view::after{background:linear-gradient(180deg,#10173a 0%,#232e66 58%,#3a4a8a 100%)}
+.ek-dio-view[data-sky="sunset"]::before,.ek-dio-view[data-sky="night"]::after{opacity:1}
+.ek-dio-frame{position:relative;width:100%}
+.ek-dio[data-mode="2d"]>.ek-dio-frame{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+/* thẻ bước: chỉ số + hình, nằm đè ở mép dưới sa bàn (không chiếm thêm diện tích) */
+.ek-dio-steps{list-style:none;margin:0;padding:0;position:absolute;left:0;right:0;bottom:12px;z-index:2;display:flex;justify-content:center;
+  gap:12px;pointer-events:none}
+.ek-dio-chip{pointer-events:auto;position:relative;display:grid;place-items:center;width:56px;height:56px;padding:0;border-radius:999px;
+  background:${S};--ek-ec:${TEDGE}}
+.ek-dio-num{position:absolute;top:-7px;left:-7px;display:grid;place-items:center;width:24px;height:24px;border-radius:999px;
+  background:${T};color:${INK};box-shadow:0 0 0 2px ${S};font-weight:800;font-size:14px;line-height:1}
+.ek-dio-chip[aria-current="step"]{background:${tint(T, 55)};--ek-ring:${ring(C.primary)};translate:0 -4px}
+.ek-dio-chip[aria-current="step"] .ek-dio-num{background:${C.secondary}}
+/* câu đố chạm vào vật: không chữ, chỉ nút loa (và thẻ hình ở bản 2D) */
+.ek-dio{position:relative}
+.ek-dio-quiz[data-picks="hidden"]{position:absolute;left:12px;bottom:12px;z-index:2}
+.ek-dio-say{width:56px;height:56px}
+.ek-dio[data-quiz="ask"] .ek-dio-say{animation:ek-say 2.4s ease-in-out 3}
+.ek-dio-quiz[data-picks="cards"]{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;width:100%}
+.ek-dio-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.ek-dio-pick.ek-tap{display:grid;place-items:center;width:92px;height:92px;padding:0;border-radius:26px;background:${S}}
+.ek-dio-pick[data-result="correct"]{background:${tint(LEAF, 45)};--ek-ec:${dark(LEAF)};--ek-ring:${ring(C.success)}}
+.ek-dio-pick[data-result="wrong"]{opacity:.42}
 `;
 
 export function EdukitV4Styles() {

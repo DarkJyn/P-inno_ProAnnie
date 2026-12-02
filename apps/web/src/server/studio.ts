@@ -72,7 +72,7 @@ VisualPlan = {"topic": string ≤ 100 ký tự, "ageBand": "5-6" | "lop1" | "lop
 Các dạng "kind":
 ${VISUAL_KINDS.map((k) => `- ${k}: ${KIND_HELP[k]}`).join("\n")}
 Số học trong phạm vi: đếm tới 20, cộng trừ tới 20, bảng nhân 2 và 5 chỉ cho lớp 2. Nhân theo cách Việt Nam: 2 × 3 là 2 lấy 3 lần.
-Quiz kiểm tra đúng điều vừa giải thích; đáp án ngắn, một giá trị duy nhất.
+Quiz kiểm tra đúng điều vừa giải thích; đáp án ngắn, một giá trị duy nhất. Với hiện tượng tự nhiên (mưa, ngày và đêm, cầu vồng, cây lớn lên, Trái Đất và Mặt Trăng), hãy hỏi về MỘT VẬT bé nhìn thấy trong hình và lấy đúng tên vật đó làm đáp án, để bé trả lời bằng cách chạm vào vật đó: Mặt Trời, biển, hơi nước, đám mây, mưa, tuyết, cầu vồng, Mặt Trăng, Trái Đất, hạt giống, rễ cây, cây con, bông hoa, quả. Ví dụ: "Mây được làm từ gì?" đáp án "hơi nước"; "Cái gì hút nước cho cây?" đáp án "rễ cây".
 
 VÍ DỤ (câu hỏi "Vì sao trời mưa?", bé lớp 1). Chú ý: cả lời lẫn JSON đều có dấu tiếng Việt.
 Mình cùng xem nước đi du lịch nhé!

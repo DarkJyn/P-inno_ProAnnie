@@ -10,7 +10,7 @@
  */
 import type { ReactNode } from "react";
 import { Renderer } from "@openuidev/react-lang";
-import { EduThemeProvider, FocusStepProvider, edukitLibrary } from "@proannie/edukit";
+import { EduThemeProvider, FocusStepProvider, PlanProvider, edukitLibrary } from "@proannie/edukit";
 import { Icon } from "./icons";
 import { ILLUSTRATION_INCOMPLETE, type IllustrationState } from "./useIllustration";
 
@@ -22,22 +22,25 @@ export interface VisualStageProps {
 }
 
 export function VisualStage({ illustration, focusStep, onAction, empty }: VisualStageProps) {
-  const { text, isStreaming, seq, error, retry } = illustration;
+  // `plan` = kế hoạch của chính hình đang hiện (đi kèm trong illustration), không phải kế hoạch mới nhất
+  const { text, isStreaming, seq, error, retry, plan } = illustration;
   const incomplete = !isStreaming && error === ILLUSTRATION_INCOMPLETE;
   const hasPicture = text.trim().length > 0;
   return (
     <EduThemeProvider>
       <div className="pa-stage-inner" aria-busy={isStreaming} aria-live="off" data-streaming={isStreaming || undefined}>
         {hasPicture ? (
-          <FocusStepProvider step={focusStep}>
-            <Renderer
-              key={seq}
-              response={text}
-              library={edukitLibrary}
-              isStreaming={isStreaming}
-              onAction={(ev) => onAction?.(ev)}
-            />
-          </FocusStepProvider>
+          <PlanProvider plan={plan}>
+            <FocusStepProvider step={focusStep}>
+              <Renderer
+                key={seq}
+                response={text}
+                library={edukitLibrary}
+                isStreaming={isStreaming}
+                onAction={(ev) => onAction?.(ev)}
+              />
+            </FocusStepProvider>
+          </PlanProvider>
         ) : (
           (empty ?? null)
         )}

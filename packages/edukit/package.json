@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./rules": "./src/rules.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -19,7 +20,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7",
-    "@proannie/contracts": "*"
+    "@proannie/contracts": "*",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
@@ -29,6 +31,7 @@
     "@types/react-dom": "^19.3.0",
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "@types/three": "^0.170.0"
   }
 }

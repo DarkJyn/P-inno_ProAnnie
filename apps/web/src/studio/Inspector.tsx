@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { KIND_TO_COMPONENT, edukitJSONSchema } from "@proannie/edukit";
 import { CodeView } from "./CodeView";
 import { SIcon } from "./StudioIcons";
-import { buildProof, componentUsage, type ParseSummary, type ProofStatus } from "./analyze";
+import { buildProof, componentUsage, mainComponent, type ParseSummary, type ProofStatus } from "./analyze";
 import type { Turn } from "./useStudio";
 
 type Tab = "code" | "plan" | "metrics";
@@ -99,7 +99,7 @@ export function Inspector({ turn, parse, open, onClose }: InspectorProps) {
             {tab === "plan" ? (
               <>
                 <div className="st-code-bar">
-                  <span>{turn.plan ? `kind = ${turn.plan.kind} → ${KIND_TO_COMPONENT[turn.plan.kind]}` : turn.plan === null ? "plan = null" : "Đang chờ kế hoạch…"}</span>
+                  <span>{turn.plan ? `kind = ${turn.plan.kind} → ${mainComponent(turn.program) ?? KIND_TO_COMPONENT[turn.plan.kind]}` : turn.plan === null ? "plan = null" : "Đang chờ kế hoạch…"}</span>
                 </div>
                 <CodeView text={planJSON} label="Kế hoạch hình dạng JSON" />
               </>

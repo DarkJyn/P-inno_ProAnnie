@@ -34,9 +34,9 @@ describe("/talk (mock) — một lượt đầy đủ", () => {
     fireEvent.click(card);
     expect(sendText).toHaveBeenCalledWith("Vì sao trời mưa?");
 
-    // Hình stream về và render Scene (Cycle) — empty state biến mất
+    // Hình stream về và render Scene (sa bàn Diorama; jsdom không có WebGL nên là bản 2D) — empty state biến mất
     await waitFor(() => expect(container.querySelector('[data-ek="scene"]')).not.toBeNull(), { timeout: 4000 });
-    await waitFor(() => expect(container.querySelector('[data-ek="cycle"]')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(container.querySelector('[data-ek="diorama"] .ek-tile')).not.toBeNull(), { timeout: 4000 });
     expect(container.querySelector(".pa-empty")).toBeNull();
 
     // Stream xong → Quiz bấm được

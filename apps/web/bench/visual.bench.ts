@@ -10,7 +10,7 @@ import path from "node:path";
 import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from "@google/genai";
 import { buildUserMessage, validateProgram } from "@proannie/illustrator";
 import type { VisualPlan } from "@proannie/contracts";
-import { ILLUSTRATOR_SCHEMA, ILLUSTRATOR_SYSTEM_PROMPT } from "../src/stage/illustratorAssets.generated";
+import { ILLUSTRATOR_BY_KIND } from "../src/server/illustratorByKind.generated";
 import { BENCH_PLANS } from "./plans";
 
 const env = Object.fromEntries(
@@ -86,8 +86,9 @@ function validHtml(text: string): { ok: boolean; errors: string[] } {
 }
 
 async function runOne(ai: GoogleGenAI, v: Variant, plan: VisualPlan): Promise<Row> {
-  const systemPrompt = v.format === "openui" ? ILLUSTRATOR_SYSTEM_PROMPT : HTML_SYSTEM_PROMPT;
-  const user = v.format === "openui" ? buildUserMessage(plan) : `Lesson plan:\n${JSON.stringify(plan, null, 2)}`;
+  // Như app thật: mỗi kind một prompt + schema riêng.
+  const systemPrompt = v.format === "openui" ? ILLUSTRATOR_BY_KIND[plan.kind].systemPrompt : HTML_SYSTEM_PROMPT;
+  const user = v.format === "openui" ? buildUserMessage(plan, { tapQuiz: plan.kind === "cycle" || plan.kind === "process_steps" }) : `Lesson plan:\n${JSON.stringify(plan, null, 2)}`;
   const t0 = performance.now();
   let ttfb: number | null = null;
   let paint: number | null = null;
@@ -113,7 +114,7 @@ async function runOne(ai: GoogleGenAI, v: Variant, plan: VisualPlan): Promise<Ro
     return { variant: v.id, model: v.model, format: v.format, kind: plan.kind, topic: plan.topic, ttfbMs: ttfb, firstPaintMs: paint, totalMs: performance.now() - t0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, outChars: text.length, valid: false, errors: [], error: String((e as Error).message ?? e).slice(0, 200) };
   }
   const totalMs = performance.now() - t0;
-  const check = v.format === "openui" ? validateProgram(text.replace(/^```\w*\s*|```\s*$/g, ""), ILLUSTRATOR_SCHEMA) : validHtml(text);
+  const check = v.format === "openui" ? validateProgram(text.replace(/^```\w*\s*|```\s*$/g, ""), ILLUSTRATOR_BY_KIND[plan.kind].schema) : validHtml(text);
   return {
     variant: v.id,
     model: v.model,

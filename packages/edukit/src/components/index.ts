@@ -17,5 +17,8 @@ export { SortGroups } from "./SortGroups";
 export { MeasureBars } from "./MeasureBars";
 export { PictureGraph } from "./PictureGraph";
 export { FoodChain } from "./FoodChain";
+export { Diorama, DioramaSteps, MAX_DIORAMA_STEPS, type DioramaCanvasProps } from "./Diorama";
+export { ProcessStepsView } from "./ProcessSteps";
+export { CycleView } from "./Cycle";
 export { Quiz, QUIZ_ACTION_TYPE, MAX_QUIZ_CHOICES, isQuizAnswerEvent, normalizeAnswer, quizOpenMessage, type QuizAnswerEvent } from "./Quiz";
 export { EDUKIT_CSS, EdukitStyles, setTapToHearSuppressed, setSpeaker, speak, type Speaker, type SpeakKind } from "./shared";
