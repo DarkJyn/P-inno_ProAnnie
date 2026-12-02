@@ -14,6 +14,6 @@ export {
   type GenerateFn,
   type GenerateArgs,
 } from "./illustrator";
-export { quizAnswerFix, retitleRoot, normalizeAnswer } from "./patch";
+export { quizAnswerFix, retitleRoot, normalizeAnswer, dioramaFix, type DioramaCheck, type DioramaVerdict, type DioramaFix } from "./patch";
 export { gateOpenUI, NotOpenUIError } from "./gate";
 export { withDeadlines, GenerationTimeoutError } from "./deadline";

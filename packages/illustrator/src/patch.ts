@@ -109,19 +109,11 @@ function fixQuizProps(props: Record<string, unknown>, planAnswer: string): Recor
 }
 
 /**
- * Find Quiz components whose `answer` matches none of their choices (unsolvable for the child)
- * and return corrective statements (newline-joined, "" if nothing to fix):
- * - plan.quiz.answer is among the choices → answer := that choice's label;
- * - otherwise → the last choice is replaced by plan.quiz.answer, which becomes the answer.
- * A Quiz with its own statement is redefined directly; an inline Quiz redefines its nearest
- * ancestor statement. Without plan.quiz nothing is patched (EduKit's Quiz then treats it as ungraded).
+ * Walk the tree from `root`, let `patch` replace the props of any node (null = leave it), and return the
+ * corrective statements (newline-joined, "" if nothing changed). A node with its own statement is
+ * redefined directly; an inline node redefines its nearest ancestor statement.
  */
-export function quizAnswerFix(text: string, schema: object, plan: VisualPlan): string {
-  const planAnswer = plan.quiz?.answer?.trim();
-  if (!planAnswer) return "";
-  const root = parse(text, schema);
-  if (!root) return "";
-
+function redefine(root: Node, schema: object, patch: (node: Node, props: Record<string, unknown>) => Record<string, unknown> | null): string {
   const out = new Map<string, string>(); // statementId → corrected statement (deduped)
   const visit = (v: unknown, owner: Node): unknown => {
     if (Array.isArray(v)) {
@@ -140,7 +132,7 @@ export function quizAnswerFix(text: string, schema: object, plan: VisualPlan): s
       const q = visit(p, nextOwner);
       if (q !== p) props = { ...props, [k]: q };
     }
-    if (v.typeName === "Quiz") props = fixQuizProps(props, planAnswer) ?? props;
+    props = patch(v, props) ?? props;
     if (props === v.props) return v;
     const patched: Node = { ...v, props };
     if (v.statementId) {
@@ -157,6 +149,69 @@ export function quizAnswerFix(text: string, schema: object, plan: VisualPlan): s
     if (s) out.set(patchedRoot.statementId!, s);
   }
   return [...out.values()].join("\n");
+}
+
+/**
+ * Find Quiz components whose `answer` matches none of their choices (unsolvable for the child)
+ * and return corrective statements (newline-joined, "" if nothing to fix):
+ * - plan.quiz.answer is among the choices → answer := that choice's label;
+ * - otherwise → the last choice is replaced by plan.quiz.answer, which becomes the answer.
+ * A Quiz with its own statement is redefined directly; an inline Quiz redefines its nearest
+ * ancestor statement. Without plan.quiz nothing is patched (EduKit's Quiz then treats it as ungraded).
+ */
+export function quizAnswerFix(text: string, schema: object, plan: VisualPlan): string {
+  const planAnswer = plan.quiz?.answer?.trim();
+  if (!planAnswer) return "";
+  const root = parse(text, schema);
+  if (!root) return "";
+  return redefine(root, schema, (node, props) => (node.typeName === "Quiz" ? fixQuizProps(props, planAnswer) : null));
+}
+
+/** Verdict of the domain check for one Diorama (see `@proannie/edukit/rules` → checkDiorama). */
+export interface DioramaVerdict {
+  /** false = the picture does not match the plan (wrong number of steps): use the fallback. */
+  ok: boolean;
+  /** Number of unknown keys (counted only; the picture still draws). */
+  unknown: number;
+  /** In-scene quiz: none / fine / cannot be asked in the scene / wrong key that should become `answer`. */
+  quiz: "none" | "ok" | "drop" | { answer: string };
+}
+export type DioramaCheck = (props: { place?: unknown; steps?: unknown; quiz?: unknown }, plan: VisualPlan) => DioramaVerdict;
+
+export interface DioramaFix {
+  ok: boolean;
+  /** Corrective statements to append ("" if none). */
+  fix: string;
+  unknown: number;
+  /** Dioramas whose in-scene quiz cannot be asked. */
+  dropped: number;
+  /** Dioramas in the program. */
+  found: number;
+}
+
+/**
+ * Run the injected domain check on every Diorama of a valid program. A wrong quiz key that the check
+ * could map to a real one is corrected by appending a redefinition (last definition wins).
+ * A throwing check is treated as "fine": a helper bug must never cost the child a good picture.
+ */
+export function dioramaFix(text: string, schema: object, plan: VisualPlan, check: DioramaCheck): DioramaFix {
+  const res: DioramaFix = { ok: true, fix: "", unknown: 0, dropped: 0, found: 0 };
+  const root = parse(text, schema);
+  if (!root) return res;
+  try {
+    res.fix = redefine(root, schema, (node, props) => {
+      if (node.typeName !== "Diorama") return null;
+      const v = check(props, plan);
+      res.found++;
+      res.unknown += v.unknown;
+      if (!v.ok) res.ok = false;
+      if (v.quiz === "drop") res.dropped++;
+      return typeof v.quiz === "object" ? { ...props, quiz: v.quiz.answer } : null;
+    });
+  } catch {
+    return { ok: true, fix: "", unknown: 0, dropped: 0, found: res.found };
+  }
+  return res;
 }
 
 /** Clean a plan topic into a Scene title: one line, ≤ max code points. */
