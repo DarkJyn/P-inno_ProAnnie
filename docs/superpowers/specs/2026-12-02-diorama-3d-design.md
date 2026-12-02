@@ -169,6 +169,30 @@ Người dùng: "các bước không cần ghi text ra như vậy, rất tốn d
 - Lời dặn của Annie (`persona.ts`) và prompt của Studio: với hiện tượng tự nhiên, câu đố hỏi về một vật bé thấy trong hình để bé trả lời bằng cách chạm. Đây là thay đổi so với mục 2 ("không đổi persona"), người dùng đồng ý ngày 2026-12-02.
 - Chưa làm: huy hiệu số bước trong cảnh 3D; benchmark với Gemini thật; cập nhật `docs/design/design-system.md`.
 
+### 4.9 Tối ưu chi phí và thời gian (đề xuất 2026-12-02, chờ duyệt)
+
+**Ý định.** Người dùng: "làm sao mà vẫn hiệu quả ở chi phí và thời gian", "ý tưởng ở đây là có thể tái sử dụng các component nhanh chóng". Tức là AI chỉ nên viết một chương trình thật ngắn để gọi các component dựng sẵn, và mỗi lần vẽ chỉ trả tiền cho phần nó cần.
+
+**Số đo hiện tại** (đếm ký tự, chưa đo với Gemini thật):
+- Prompt của Illustrator: 21.286 ký tự cho MỌI lần vẽ (trên `main` là 15.659). Trong đó mô tả 21 component chiếm 9.603, luật và ví dụ khoảng 10.000 (riêng luật Diorama 3.700).
+- Chương trình AI phải viết: phép đếm 207 ký tự, sa bàn mưa 420 ký tự.
+
+**Các hướng đã cân nhắc**
+1. **Prompt theo `kind` + chương trình Diorama rút gọn (chọn).** Rẻ và nhanh hơn cho mọi lần vẽ, không đổi cách hệ thống chạy.
+2. **Mỗi hiệu ứng là một component OpenUI** (`Evaporate()`, `Rain()`…). Đúng kiểu OpenUI nhất và parser kiểm được tên, nhưng thêm khoảng 25 component: prompt và chương trình đều dài hơn, ngược với mục tiêu chi phí.
+3. **Thư viện cảnh dựng sẵn + bộ nhớ đệm theo câu hỏi**, không gọi AI để vẽ. Rẻ nhất khi trúng, nhưng hình dễ lệch với các bước Annie tự diễn đạt (điều phải tránh ở mục 2). Để sau, khi đã có số đo thật; hướng 1 là bước đệm cho nó vì chương trình rút gọn không còn chứa lời.
+
+**Thiết kế (hướng 1)**
+- **Prompt theo `kind`.** Server đã biết `plan.kind` trước khi gọi AI, nên mỗi kind có prompt riêng: chỉ gồm `Scene`, component của kind đó, `Quiz`, `Picture`, các luật liên quan và 1–2 ví dụ. Luật và từ vựng Diorama chỉ xuất hiện ở `process_steps` và `cycle`. Ước tính: phép toán còn khoảng 8.000 ký tự (giảm khoảng 60%, thấp hơn cả `main`), hiện tượng còn khoảng 12.500 (giảm khoảng 40%). Schema kiểm tra hợp lệ cũng theo kind, nên AI dùng nhầm component của kind khác sẽ bị bắt.
+- **Chương trình Diorama rút gọn.** Mỗi bước chỉ còn danh sách hiệu ứng; nhãn lấy từ `plan.steps` (app truyền xuống qua context), hình của thẻ bước lấy từ bảng từ vựng (mỗi hiệu ứng có sẵn một hình và một nhãn tiếng Việt mặc định). Câu đố chỉ còn khóa đáp án; câu hỏi lấy từ `plan.quiz.question`. Ví dụ mưa:
+  `rain = Diorama("coast", [["sun_shine"], ["evaporate"], ["cloud_form"], ["cloud_dark", "rain"]], true, "steam")`
+  khoảng 150 ký tự cả chương trình thay vì 420. Bước cần tấm đứng viết là khóa hình: `"frog"` hoặc `["tadpole", "swim"]`. Dạng đầy đủ `{label, picture, fx}` vẫn được chấp nhận.
+- **Kiểm và sửa ở server thay vì lặng lẽ bỏ qua.** Thêm vào chuỗi `validate` / `patch` sẵn có: số bước của Diorama phải bằng `plan.steps`; khóa địa hình, hiệu ứng, đáp án lạ được ghi nhận (đếm, không ghi nội dung); đáp án câu đố không hợp lệ thì thêm một `Quiz` thường từ `plan.quiz` để bé vẫn có câu đố.
+- **Bỏ giả định "một kind một component".** Studio Inspector hiển thị component thật của hình; hình dự phòng khi AI vẽ hỏng một chủ đề `cycle` / `process_steps` là bản 2D dựng từ chính `plan.steps` (đúng chủ đề), không phải sa bàn mưa hay vườn.
+- **Đo.** Chạy benchmark sẵn có (`apps/web/bench`) trước và sau: thời gian tới token đầu, thời gian xong hình, số token vào / ra, tỉ lệ rơi về hình dự phòng, tỉ lệ chọn Diorama cho câu hỏi hiện tượng.
+
+**Ngoài phạm vi:** bộ nhớ đệm theo câu hỏi (hướng 3); đổi model; đổi contract `VisualPlan`.
+
 ## 5. Thứ tự làm
 
 1. Engine + địa hình `coast` + các hiệu ứng của ví dụ mưa, chạy trọn trên `/talk` ở mock mode, có dự phòng 2D và nối `focus_step`. Bước này đã phải đổi fixture `cycle` (mock mode lấy hình từ fixture) và giữ một ví dụ `Cycle` riêng trong prompt; làm trên nhánh riêng, chưa triển khai. Dừng ở đây để người dùng xem và góp ý về "độ wow" trước khi nhân rộng.
