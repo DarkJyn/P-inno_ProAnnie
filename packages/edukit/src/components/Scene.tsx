@@ -24,6 +24,7 @@ import { PictureGraph } from "./PictureGraph";
 import { FoodChain } from "./FoodChain";
 import { BACKDROPS, EdukitV2Styles, SceneBackdrop, pickBackdrop } from "./v2";
 import { EdukitV3Styles } from "./v3";
+import { EdukitV4Styles } from "./v4";
 
 /** Mọi component con được phép đặt trong Scene. */
 export const SCENE_CHILDREN = [
@@ -92,6 +93,7 @@ export const Scene = defineComponent({
         <EdukitStyles />
         <EdukitV2Styles />
         <EdukitV3Styles />
+        <EdukitV4Styles />
         <div className="ek-scene" data-ek="scene" data-backdrop={theme}>
           <SceneBackdrop theme={theme} />
           {title || props.icon ? (

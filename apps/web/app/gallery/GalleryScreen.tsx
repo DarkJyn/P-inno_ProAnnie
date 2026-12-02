@@ -107,7 +107,7 @@ export function GalleryScreen() {
     <EduThemeProvider>
       <main className="pa-gallery">
         <header className="pa-gallery-head">
-          <Link href="/talk" className="pa-btn pa-btn--icon" aria-label="Quay lại trò chuyện">
+          <Link href="/parents" className="pa-btn pa-btn--icon" aria-label="Về góc ba mẹ">
             <Icon name="back" />
           </Link>
           <h1>

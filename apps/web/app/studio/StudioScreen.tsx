@@ -194,6 +194,7 @@ export function StudioScreen() {
                 </span>
               </label>
               <div className="st-links">
+                <Link href="/parents">Về góc ba mẹ</Link>
                 <Link href="/talk">Trò chuyện bằng giọng</Link>
                 <Link href="/gallery">Thư viện hình</Link>
               </div>

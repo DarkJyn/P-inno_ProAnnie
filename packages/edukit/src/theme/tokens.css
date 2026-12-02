@@ -128,6 +128,13 @@
   --ek-shadow-hard-sm: 0 3px 0 var(--ek-color-ink);
   --ek-shadow-hard: 0 5px 0 var(--ek-color-ink);
   --ek-shadow-hard-lg: 0 8px 0 var(--ek-color-ink);
+  /* v4 "đất sét mềm": vệt sáng trong ở mép trên + bóng mềm lan toả + "cạnh dày" phía dưới (không viền mực).
+     Tên token dùng chung với vỏ app, đừng đổi. */
+  --ek-clay-hi: inset 0 6px 10px rgb(255 255 255 / 0.85);
+  --ek-clay-drop: 0 18px 28px rgb(31 42 68 / 0.22);
+  --ek-clay-drop-sm: 0 8px 14px rgb(31 42 68 / 0.16);
+  --ek-clay-edge: #c9d6ea; /* cạnh dưới của bề mặt trắng */
+  --ek-clay-edge-paper: #e2d2b0; /* cạnh dưới của giấy kem */
   --ek-focus-ring: 0 0 0 4px var(--ek-color-surface), 0 0 0 8px var(--ek-color-focus);
 
   /* ---------- Motion ---------- */

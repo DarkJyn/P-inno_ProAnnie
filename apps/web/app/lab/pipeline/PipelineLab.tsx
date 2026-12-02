@@ -289,6 +289,7 @@ export function PipelineLab() {
     <EduThemeProvider>
       <div ref={rootRef} className="lab" data-fx={fx ? "on" : "off"} data-rm={rm ? "on" : "off"} data-hf={hf} data-voice={voice} data-phase={phase} data-quiz={quiz ? "on" : "off"}>
         <header className="lab-bar">
+          <a href="/parents" aria-label="Về góc ba mẹ">← Góc ba mẹ</a>
           <strong>Lab hiệu ứng luồng</strong>
           <div className="lab-seg" role="group" aria-label="So sánh">
             <button type="button" aria-pressed={!fx} onClick={() => setFx(false)}>Trước</button>

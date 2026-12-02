@@ -1,9 +1,10 @@
 "use client";
 /** Màn hình đồng ý của phụ huynh (design-system §7.4, §8.1). Đã đồng ý trước đó → sang /talk. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnnieAvatar, EduThemeProvider } from "@proannie/edukit";
 import { hasConsent, saveConsent } from "@/session/consent";
 import { Icon, type IconName } from "@/stage/icons";
+import { AnnieWorld } from "@/world/AnnieWorld";
 
 const POINTS: { icon: IconName; no?: boolean; text: string }[] = [
   { icon: "mic", text: "Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý." },
@@ -15,6 +16,8 @@ const POINTS: { icon: IconName; no?: boolean; text: string }[] = [
 export function ConsentScreen() {
   const [checked, setChecked] = useState(false);
   const [show, setShow] = useState(false);
+  const [world, setWorld] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (hasConsent()) window.location.replace("/talk");
@@ -33,10 +36,13 @@ export function ConsentScreen() {
 
   return (
     <EduThemeProvider>
-      <main className="pa-consent" aria-busy={!show}>
+      <main className="pa-consent" aria-busy={!show} data-world={world ? "on" : "off"}>
+        {show ? <AnnieWorld state="idle" anchorRef={anchorRef} onReady={setWorld} /> : null}
         {show ? (
           <>
-            <AnnieAvatar state="idle" size={112} />
+            <div className="pa-consent-annie" ref={anchorRef}>
+              <AnnieAvatar state="idle" size={112} />
+            </div>
             <h1 className="pa-consent-hello">Chào ba mẹ! Mình là Annie</h1>
             <section className="pa-card" aria-labelledby="pa-consent-lead">
               <p id="pa-consent-lead">Trước khi bé trò chuyện, ba mẹ đọc giúp nhé:</p>
@@ -63,8 +69,8 @@ export function ConsentScreen() {
                   Đồng ý và bắt đầu
                 </button>
                 <button type="button" className="pa-btn pa-btn--ghost" disabled={!checked} onClick={() => go(true)}>
-                  <Icon name="keyboard" size={24} />
-                  Dùng chế độ gõ chữ (không mic)
+                  <Icon name="gallery" size={24} />
+                  Không dùng mic (bé chạm thẻ hình)
                 </button>
               </div>
             </section>

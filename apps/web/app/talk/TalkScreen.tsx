@@ -1,15 +1,18 @@
 "use client";
 /**
- * Màn hình trò chuyện (design-system §7.1–7.3): cột Annie + sân khấu hình + dock mic.
- * Chế độ mock: ô gõ chữ + thẻ câu hỏi mẫu. Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
+ * Màn hình trò chuyện (design-system §12, v4 "thế giới Annie"): Annie 3D làm chủ sân khấu lúc chờ (data-scene="hero"),
+ * nép sang trái khi có hình và tấm bảng trượt vào (data-scene="lesson"). Không có WebGL → Annie SVG như cũ.
+ * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ: bé hỏi bằng giọng hoặc chạm thẻ hình. Mic lỗi → vẫn dùng thẻ hình.
+ * Nút nhà đưa bé từ bảng hình về màn chào. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm). Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
  */
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnnieAvatar, EduThemeProvider, PictureGlyph, type AnnieState } from "@proannie/edukit";
 import { MOCK_SAMPLE_QUESTIONS, type VoiceSession } from "@/voice";
 import { useTalk, type Talk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven } from "@/session/consent";
 import { VisualStage } from "@/stage/VisualStage";
+import { AnnieWorld } from "@/world/AnnieWorld";
 import { Icon, type IconName } from "@/stage/icons";
 import { VoiceDebugPanel } from "./VoiceDebugPanel";
 
@@ -75,7 +78,7 @@ const MIC: Record<MicVisual, { icon: IconName | null; label: string }> = {
 function errorCopy(e: TalkError): { text: string; icon: IconName } {
   switch (e.code) {
     case "mic_denied":
-      return { text: "Micro chưa bật. Mình gõ chữ nhé!", icon: "mic-off" };
+      return { text: "Micro chưa bật. Bé chọn thẻ hình nhé!", icon: "mic-off" };
     case "network":
     case "token":
       return { text: "Mất kết nối rồi. Thử lại nhé!", icon: "refresh" };
@@ -104,9 +107,11 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   const t = useTalk({ forceMock, createSession });
   const [captions, setCaptions] = useState(true);
   const [info, setInfo] = useState(false);
-  const [draft, setDraft] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  /** Hình (theo seq) mà bé đã bấm nút nhà để cất đi. */
+  const [putAway, setPutAway] = useState<number | null>(null);
   const stageRef = useRef<HTMLElement>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [world, setWorld] = useState(false);
   const prevVoice = useRef(t.voiceState);
 
   // Annie nói xong lượt giải thích → đưa câu đố vào tầm nhìn (phone: câu đố nằm dưới hình).
@@ -125,6 +130,38 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
     setCaptions(readCaptionsPref());
   }, []);
 
+  // Bảng hình luôn được dàn trên một "khổ giấy" cố định (1040×700 ngang, rộng 520 dọc) rồi phóng/thu cho vừa bảng thật.
+  // Nhờ vậy bố cục giống nhau ở mọi cỡ màn hình và mọi mức zoom của trình duyệt, không còn chỗ chật chỗ thưa.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const wide = window.matchMedia?.("(min-width: 900px) and (orientation: landscape)");
+    const fit = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w < 2 || h < 2) return;
+      const k = wide?.matches ? Math.min(w / 1040, h / 700) : w / 520;
+      el.style.setProperty("--pa-fit", String(Math.round(Math.max(0.55, Math.min(2.2, k)) * 1000) / 1000));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    wide?.addEventListener?.("change", fit);
+    return () => {
+      ro.disconnect();
+      wide?.removeEventListener?.("change", fit);
+    };
+  }, []);
+
+  // QA/chụp màn hình: /talk?mock=1&q=… tự hỏi một câu (chỉ ở chế độ thử nghiệm, không tốn lượt Gemini).
+  const autoAsked = useRef(false);
+  useEffect(() => {
+    if (!t.ready || t.mode !== "mock" || autoAsked.current) return;
+    autoAsked.current = true;
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) t.ask(q);
+  }, [t.ready, t.mode, t]);
+
   const toggleCaptions = () => {
     setCaptions((c) => {
       try {
@@ -136,8 +173,6 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
     });
   };
 
-  // Ô gõ: chế độ mock, hoặc live khi mic lỗi (vẫn là giọng Annie qua Gemini).
-  const typing = t.mode === "mock" || t.textOnly;
   const mic = micVisual(t);
   const micLabel = t.handsFree && t.hfState === "off"
     ? "Bật Annie (sau đó gọi “Annie ơi”)"
@@ -147,15 +182,6 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   const speaking = t.voiceState === "speaking";
 
   const onMic = () => {
-    if (t.textOnly && !speaking) {
-      inputRef.current?.focus();
-      return;
-    }
-    if (typing && !speaking) {
-      t.pressMic();
-      inputRef.current?.focus();
-      return;
-    }
     if (mic === "error") {
       t.typingFallback();
       return;
@@ -163,16 +189,14 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
     t.pressMic();
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    t.ask(draft);
-    setDraft("");
-  };
-
   const annieTap = () => {
     if (speaking) t.interrupt();
   };
+
+  // Có hình (hoặc đang vẽ) → Annie nép sang bên, tấm bảng trượt vào.
+  const hasPicture = t.illustration.isStreaming || t.illustration.text.trim().length > 0;
+  const lesson = hasPicture && (t.illustration.isStreaming || putAway !== t.illustration.seq);
+  const shown = lesson ? t.illustration : { ...t.illustration, text: "" };
 
   const bubble =
     t.cue === "redirect" && !speaking
@@ -181,7 +205,9 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
         ? { text: t.caption, child: false }
         : t.childText && (t.voiceState === "thinking" || t.voiceState === "listening")
           ? { text: t.childText, child: true }
-          : null;
+          : !lesson && t.ready && !t.error
+            ? { text: "Chào bé! Bé muốn hỏi Annie gì nào?", child: false }
+            : null;
 
   const annieLabel = speaking ? "Annie đang nói. Chạm để ngắt lời" : "Annie";
   const status = statusText(t);
@@ -189,7 +215,6 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
 
   const empty = (
     <div className="pa-empty">
-      <AnnieAvatar state={t.annieState} size={120} />
       <p className="pa-empty-title">Bé hỏi Annie nhé!</p>
       <div className="pa-suggests" role="group" aria-label="Câu hỏi gợi ý">
         {SUGGESTIONS.map((s) => (
@@ -201,23 +226,39 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
             disabled={!t.ready}
             aria-label={`Hỏi: ${s.q}`}
           >
-            <PictureGlyph name={s.pic} size={52} />
+            <span className="pa-suggest-pic" aria-hidden="true">
+              <PictureGlyph name={s.pic} size={44} />
+            </span>
             <span>{s.q}</span>
           </button>
         ))}
+        <Link href="/howto" className="pa-suggest pa-suggest--make" aria-label="Làm theo Annie: xem hướng dẫn từng bước">
+          <span className="pa-suggest-pic" aria-hidden="true">
+            <PictureGlyph name="star" size={44} />
+          </span>
+          <span>Làm theo Annie</span>
+        </Link>
       </div>
     </div>
   );
 
   return (
     <EduThemeProvider>
-      <div className="pa-talk" data-mode={t.mode ?? "loading"} data-voice={t.voiceState} data-hf={t.handsFree ? t.hfState : undefined}>
+      <div
+        className="pa-talk"
+        data-mode={t.mode ?? "loading"}
+        data-voice={t.voiceState}
+        data-hf={t.handsFree ? t.hfState : undefined}
+        data-scene={lesson ? "lesson" : "hero"}
+        data-world={world ? "on" : "off"}
+      >
+        <AnnieWorld state={t.annieState} anchorRef={anchorRef} onReady={setWorld} />
         <header className="pa-top">
-          <nav className="pa-top-nav" aria-label="Điều hướng">
-            <Link href="/gallery" className="pa-btn pa-btn--icon" aria-label="Thư viện hình">
-              <Icon name="gallery" />
-            </Link>
-          </nav>
+          {lesson ? (
+            <button type="button" className="pa-btn pa-btn--icon pa-home" aria-label="Về với Annie" onClick={() => setPutAway(t.illustration.seq)}>
+              <Icon name="home" />
+            </button>
+          ) : null}
           <div className="pa-top-annie">
             <button type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking}>
               <AnnieAvatar state={t.annieState} size={60} />
@@ -229,26 +270,24 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
           </div>
           <div className="pa-top-right">
             {t.mode === "mock" ? <span className="pa-chip pa-chip--mock">Thử nghiệm</span> : null}
-            <Link href="/gallery" className="pa-btn pa-btn--icon pa-btn--ghost pa-only-phone" aria-label="Thư viện hình">
-              <Icon name="gallery" />
-            </Link>
             <button
               type="button"
-              className="pa-btn pa-btn--icon pa-btn--ghost pa-only-wide"
+              className="pa-btn pa-btn--icon pa-only-wide"
               aria-label="Phụ đề"
               aria-pressed={captions}
               onClick={toggleCaptions}
             >
               <Icon name="captions" />
             </button>
-            <button type="button" className="pa-btn pa-btn--icon pa-btn--ghost" aria-label="Thông tin cho ba mẹ" onClick={() => setInfo(true)}>
-              <Icon name="info" />
+            <button type="button" className="pa-btn pa-parents" aria-label="Thông tin cho ba mẹ" onClick={() => setInfo(true)}>
+              <Icon name="info" size={24} />
+              Ba mẹ
             </button>
           </div>
         </header>
 
         <aside className="pa-annie" aria-label="Annie">
-          <button type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking}>
+          <button ref={anchorRef} type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking}>
             <AnnieAvatar state={t.annieState} size={200} />
           </button>
           <span className="pa-status" data-state={statusState}>
@@ -264,27 +303,10 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
 
         <main className="pa-stage" aria-label="Hình minh họa" ref={stageRef}>
           {t.error ? <ErrorCard error={t.error} talk={t} /> : null}
-          <VisualStage illustration={t.illustration} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
+          <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
         </main>
 
         <footer className="pa-dock">
-          {typing ? (
-            <form className="pa-type" onSubmit={submit}>
-              <input
-                ref={inputRef}
-                className="pa-input"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Bé hỏi Annie gì nào?"
-                aria-label="Câu hỏi cho Annie"
-                enterKeyHint="send"
-                autoComplete="off"
-              />
-              <button type="submit" className="pa-btn pa-btn--icon pa-btn--primary" aria-label="Gửi câu hỏi" disabled={!draft.trim() || !t.ready}>
-                <Icon name="send" />
-              </button>
-            </form>
-          ) : null}
           <button
             type="button"
             className="pa-mic"
@@ -332,8 +354,8 @@ function ErrorCard({ error, talk }: { error: TalkError; talk: Talk }) {
         ) : null}
         {error.code !== "illustrate" && talk.mode === "live" ? (
           <button type="button" className="pa-btn pa-btn--primary" onClick={talk.typingFallback}>
-            <Icon name="keyboard" size={24} />
-            Gõ chữ
+            <Icon name="gallery" size={24} />
+            Dùng thẻ hình
           </button>
         ) : null}
         <button type="button" className="pa-btn pa-btn--icon pa-btn--ghost" aria-label="Đóng" onClick={talk.dismissError}>
@@ -359,11 +381,14 @@ function InfoModal({ onClose, mode }: { onClose: () => void; mode: VoiceSessionM
         <h2 id="pa-info-title">Thông tin cho ba mẹ</h2>
         <p>
           {mode === "mock"
-            ? "Đang ở chế độ thử nghiệm: bé gõ câu hỏi, Annie trả lời bằng kịch bản mẫu ngay trên máy."
+            ? "Đang ở chế độ thử nghiệm: bé chạm thẻ câu hỏi, Annie trả lời bằng kịch bản mẫu ngay trên máy."
             : "Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé."}
         </p>
         <p>Bé có thể chạm vào Annie hoặc nút tay để ngắt lời. Nút phụ đề bật/tắt chữ cạnh Annie.</p>
         <p className="pa-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Bản v1 — cần luật sư rà soát.</p>
+        <Link href="/parents" className="pa-btn pa-btn--primary">
+          Vào góc ba mẹ
+        </Link>
         <button
           type="button"
           className="pa-btn"

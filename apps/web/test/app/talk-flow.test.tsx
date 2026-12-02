@@ -27,10 +27,11 @@ describe("/talk (mock) — một lượt đầy đủ", () => {
     const sendText = vi.spyOn(session, "sendText");
     const { container } = render(<TalkScreen forceMock createSession={async () => session} />);
 
-    const input = await screen.findByLabelText("Câu hỏi cho Annie");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Gửi câu hỏi" })).toBeDefined());
-    fireEvent.change(input, { target: { value: "Vì sao trời mưa?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Gửi câu hỏi" }));
+    // Bé mầm non không gõ chữ: hỏi bằng cách chạm thẻ hình (không còn ô nhập).
+    const card = (await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" })) as HTMLButtonElement;
+    await waitFor(() => expect(card.disabled).toBe(false));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(card);
     expect(sendText).toHaveBeenCalledWith("Vì sao trời mưa?");
 
     // Hình stream về và render Scene (Cycle) — empty state biến mất

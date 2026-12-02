@@ -1,15 +1,19 @@
 "use client";
 /**
- * /howto — thử nghiệm domain mới: hướng dẫn thực tế từng bước có hình động, cho mọi lứa tuổi.
+ * /howto — "Làm theo Annie": hướng dẫn thực tế từng bước có hình động. Cùng thế giới 3D với /talk (design-system §12):
+ * Annie đứng ở thanh đầu trang, nghĩ khi đang soạn bài và nói khi bài đang phát.
  * Chạy như một đoạn video tua được: vị trí `pos` ∈ [0, n) — phần nguyên = bước, đầu mỗi bước là chuyển cảnh
  * (bộ phận trượt vào / giấy biến hình), phần còn lại giữ hình trong lúc đọc lời. Kéo thanh tua để xem giữa chừng.
- * `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
+ * Không có ô gõ (bé chưa biết chữ): bé chạm thẻ gợi ý. `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { HowtoStage } from "@/howto/HowtoStage";
 import { MAX_HOWTO_QUESTION, type HowtoResponse } from "@/howto/schema";
 import { speakLine, stopSpeaking } from "@/studio/speech";
+import { AnnieAvatar, EduThemeProvider, type AnnieState } from "@proannie/edukit";
+import { Icon } from "@/stage/icons";
+import { AnnieWorld } from "@/world/AnnieWorld";
 
 const SUGGESTIONS = ["Lắp một chiếc xe đạp", "Gấp ngôi sao may mắn bằng giấy", "Làm bánh mì kẹp trứng", "Trồng cây vào chậu", "Thay bóng đèn"];
 /** Phần đầu mỗi bước (theo đơn vị bước) dành cho chuyển cảnh. */
@@ -27,7 +31,6 @@ function prefersReducedMotion(): boolean {
 }
 
 export function HowtoScreen() {
-  const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [mock, setMock] = useState(false);
   /** null = pha thành phẩm. */
@@ -43,6 +46,8 @@ export function HowtoScreen() {
   const speaking$ = useRef(false);
   const spokenStep$ = useRef(-1);
   const initial$ = useRef<number | null>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [world, setWorld] = useState(false);
 
   const guide = status.kind === "ready" ? status.data.guide : null;
   const total = guide?.steps.length ?? 0;
@@ -92,7 +97,7 @@ export function HowtoScreen() {
           body: JSON.stringify({ question: q }),
           signal: ctl.signal,
         });
-        if (res.status === 429) throw new Error("Bạn hỏi hơi nhanh, đợi một chút rồi thử lại nhé.");
+        if (res.status === 429) throw new Error("Bé hỏi hơi nhanh, đợi một chút rồi thử lại nhé.");
         if (!res.ok) throw new Error("Không tạo được hướng dẫn. Thử câu khác nhé.");
         const data = (await res.json()) as HowtoResponse;
         if (ctl.signal.aborted) return;
@@ -117,7 +122,6 @@ export function HowtoScreen() {
     setMock(m);
     const q = p.get("q");
     if (q) {
-      setDraft(q);
       void ask(q, m);
     }
     return () => {
@@ -190,11 +194,6 @@ export function HowtoScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, [guide, step, go]);
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    void ask(draft);
-  };
-
   const togglePlay = () => {
     if (playing) return setPlaying(false);
     const start = step === null || (step === total - 1 && t >= 1) ? 0 : (pos ?? 0);
@@ -205,40 +204,36 @@ export function HowtoScreen() {
   const shown = hoverStep !== null ? { step: hoverStep, t: 1 } : { step, t };
   const partStep = guide && hoverPart ? guide.steps.findIndex((s) => s.show.includes(hoverPart)) : -1;
 
+  const finished = !playing && step !== null && step === total - 1 && t >= 1;
+  const annieState: AnnieState = status.kind === "loading" ? "thinking" : playing ? "speaking" : finished ? "happy" : "idle";
+
   return (
-    <main className="ht-app">
+    <EduThemeProvider>
+    <main className="ht-app" data-world={world ? "on" : "off"}>
+      <AnnieWorld state={annieState} anchorRef={anchorRef} onReady={setWorld} />
       <header className="ht-top">
-        <Link href="/" className="ht-back" aria-label="Về trang chính">
-          ←
-        </Link>
-        <div>
-          <h1>Hướng dẫn từng bước</h1>
-          <p>Hỏi cách làm bất cứ việc gì, xem nó được dựng lên từng bước.</p>
+        <div className="ht-annie" ref={anchorRef}>
+          <AnnieAvatar state={annieState} size={72} />
         </div>
-        <span className="ht-badge">Thử nghiệm</span>
+        <div className="ht-bar">
+          <Link href="/talk" className="ht-back" aria-label="Về với Annie">
+            <Icon name="home" />
+          </Link>
+          <div className="ht-title">
+            <h1>Làm theo Annie</h1>
+            <p>Bé muốn làm gì? Annie chỉ từng bước nhé!</p>
+          </div>
+          <span className="ht-badge">Thử nghiệm</span>
+        </div>
       </header>
 
-      <form className="ht-ask" onSubmit={onSubmit}>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_HOWTO_QUESTION}
-          placeholder="Ví dụ: Lắp một chiếc xe đạp như thế nào?"
-          aria-label="Bạn muốn làm gì?"
-        />
-        <button type="submit" disabled={status.kind === "loading" || !draft.trim()}>
-          {status.kind === "loading" ? "Đang vẽ…" : "Hướng dẫn"}
-        </button>
-      </form>
       <div className="ht-chips">
         {SUGGESTIONS.map((s) => (
           <button
             key={s}
             type="button"
-            onClick={() => {
-              setDraft(s);
-              void ask(s);
-            }}
+            disabled={status.kind === "loading"}
+            onClick={() => void ask(s)}
           >
             {s}
           </button>
@@ -247,13 +242,13 @@ export function HowtoScreen() {
 
       {status.kind === "idle" && (
         <section className="ht-empty">
-          <p>Chọn một gợi ý hoặc gõ câu hỏi. Bạn sẽ thấy thành phẩm trước, rồi xem từng động tác như một đoạn video có thể tua.</p>
+          <p>Bé chạm một thẻ ở trên nhé. Annie cho xem thành phẩm trước, rồi chỉ từng động tác như một đoạn phim tua được.</p>
         </section>
       )}
       {status.kind === "loading" && (
         <section className="ht-empty is-loading" aria-live="polite">
           <span className="ht-spinner" aria-hidden="true" />
-          <p>Đang soạn từng động tác và vẽ hình cho “{status.question}”…</p>
+          <p>Annie đang soạn từng động tác và vẽ hình cho “{status.question}”…</p>
         </section>
       )}
       {status.kind === "error" && (
@@ -357,5 +352,6 @@ export function HowtoScreen() {
         </section>
       )}
     </main>
+    </EduThemeProvider>
   );
 }

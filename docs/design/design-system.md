@@ -342,3 +342,40 @@ Mọi khoá trong `PICTURE_CATEGORIES` đều là SVG vẽ tay (test `v3: every 
 - Bước active dùng chung "đèn sân khấu": vòng vàng + viền mực + nhô lên 4px; bước dim nhạt màu nền nhưng chữ vẫn `ink`.
 - Tranh mới cho các dạng này: `grass`, `worm`, `mouse`, `snake`, `eagle`, `fox`, `ruler` (`pictures/art-extra.tsx`).
 - Đã cập nhật: `VISUAL_KINDS` + tool `show_visual`, prompt Illustrator, fixture, persona Live, prompt Studio, kịch bản mock (5 câu mẫu), Gallery (nhóm mới "Tiếng Việt").
+
+## 12. v4 — "thế giới Annie · đất sét mềm" (2026-11-30)
+
+Lý do: v3 vẫn bị chê "2D đơn giản", các màn mỗi nơi một kiểu và màn cho bé lẫn với công cụ cho người lớn. Skill `ui-ux-pro-max` vẫn chọn claymorphism ("soft 3D, toy-like"); v4 làm đúng nghĩa 3D: Annie và khung cảnh là mô hình 3D thật, giao diện quanh đó dùng chất đất sét mềm. Chữ, phông, bảng màu, vùng chạm và quy tắc reduced-motion của các mục trên giữ nguyên.
+
+### 12.1 Chất liệu (thay §11.1)
+Bỏ viền mực + bóng cứng ở khung, thẻ, nút. Khối nổi nhờ ba lớp: **cạnh dày** cùng tông màu ở đáy (`0 Npx 0 <màu nền đậm hơn>`; nền trắng dùng `--ek-clay-edge`, giấy kem dùng `--ek-clay-edge-paper`), **bóng mềm** (`--ek-clay-drop`, `-sm`) và **vệt sáng trong** phía trên (`--ek-clay-hi`). Bo góc 24–34px. Nhấn: lún đúng bằng độ dày cạnh. Nét mực chỉ còn ở nét vẽ thật (trục số, vạch thước, tranh SVG).
+
+### 12.2 Annie 3D và thế giới
+- `apps/web/src/world/annieScene.ts` dựng Annie chibi bằng khối cơ bản của three.js (không dùng file mô hình): tóc bob hai búi, kẹp sao, áo xanh, váy vàng, giày đỏ; cùng đồi cỏ, cầu vồng, cây, hoa, mây, sao. Năm trạng thái như §5; thêm vẫy tay lúc mở trang, mắt và đầu nhìn theo chuột, nhảy lò cò khi đổi chỗ.
+- `AnnieWorld.tsx` là lớp nền toàn màn hình (`.pa-world`), nạp three.js động. Không có WebGL (máy yếu, mất context, jsdom) → `onReady(false)` và màn hình hiện lại Annie SVG.
+- **Vị trí Annie do CSS quyết định**: cảnh 3D đọc khung "neo" trong DOM (nút Annie ở `/talk`, `.pa-consent-annie`, `.ht-annie`) và đặt Annie đứng vừa khung đó. Sửa bố cục chỉ cần sửa CSS.
+- Reduced motion: tắt mọi vòng lặp (mây, thở, chớp mắt, nhảy), giữ tư thế tĩnh theo trạng thái.
+- Miệng khi nói hiện là chuyển động giả lập, chưa theo âm lượng thật.
+
+### 12.3 Màn trò chuyện: hai cảnh (thay §7.1–7.2)
+`.pa-talk[data-scene]`:
+- `hero` (chưa có hình): Annie ở giữa, bong bóng lời bên phải, thẻ gợi ý dạng khối đồ chơi nằm trên đồi cỏ (kèm thẻ "Làm theo Annie"), mic ở dưới.
+- `lesson` (có hình hoặc đang vẽ): Annie nép sang trái và quay nhìn bảng, tấm bảng giấy (`.pa-stage`) trượt vào. Điện thoại: Annie nhỏ ở hàng trên cùng với bong bóng lời.
+
+Thanh trên chỉ còn chip "Thử nghiệm", nút phụ đề và nút "Ba mẹ". `/talk?mock=1&q=…` tự hỏi một câu để QA/chụp màn hình.
+
+### 12.4 Sơ đồ app
+- Cho bé: `/talk` và `/howto` ("Làm theo Annie", cùng thế giới 3D, Annie đứng cạnh thanh đầu trang).
+- Cho người lớn: `/parents` (góc ba mẹ) là nơi duy nhất dẫn tới `/studio`, `/gallery`, `/lab/pipeline`, phần quyền riêng tư, bật/tắt phụ đề và xem lại màn đồng ý. Chưa có khoá chống bé bấm vào.
+- `/` (đồng ý): Annie 3D bên trái, thẻ nội dung bên phải.
+
+### 12.5 Mã nguồn
+- EduKit: `components/v4.tsx` (`EDUKIT_V4_CSS`, tiêm sau v3 trong `Scene.tsx`), token `--ek-clay-*` trong `theme/tokens.css`.
+- App: `apps/web/app/app-v4.css` (nạp sau v3; đổi nghĩa `--pa-line`, `--pa-hard*` nên các quy tắc v3 tự đổi chất liệu), khối v4 cuối `howto.css`, `studio.css`, `lab.css`.
+- Bản phác đã duyệt: `.superpowers/brainstorm/*/content/annie-world-v4.html` (không commit).
+
+### 12.6 Chỉnh sau khi xem thử (2026-12-02)
+- **Không có ô gõ ở màn của bé.** Bé mầm non chưa biết chữ: `/talk` và `/howto` chỉ còn mic và thẻ hình. Mic bị chặn → thẻ lỗi có nút "Dùng thẻ hình" (phiên không mic, vẫn giọng Annie). Người lớn muốn gõ câu hỏi thì dùng Studio trong góc ba mẹ.
+- **Nút nhà** (góc trên trái, chỉ hiện khi có bảng hình): cất bảng, đưa bé về màn chào để chọn thẻ khác.
+- **Bảng hình một mặt phẳng.** Trước: giấy kem → phông cảnh của Scene → tấm trắng → hình. Nay giấy kem là nền duy nhất: `EDUKIT_V4_CSS` ẩn `.ek-backdrop` và làm `.ek-panel` trong suốt; chỉ **câu đố** còn là một thẻ riêng (vùng bé bấm). Thứ bậc: tiêu đề → hình chính → thẻ câu đố. Prop `backdrop` của Scene vẫn nhận nhưng không còn vẽ.
+- Tablet thấp (cao ≤ 900px, ngang): ẩn dòng phụ đề của vòng tròn và thu lề bảng để vòng đủ chỗ.
