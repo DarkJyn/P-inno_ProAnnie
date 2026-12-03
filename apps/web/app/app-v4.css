@@ -856,3 +856,44 @@ body {
   margin: 36px 0 14px;
   font-size: clamp(22px, 2.6vw, 30px);
 }
+
+/* ------------------------------------------------------------------ 2026-12-03: sa bàn 3D lấp đầy bảng
+ * Khung sa bàn mặc định của EduKit giới hạn chiều cao theo màn hình (58vh). Trong bảng (đã dàn trên khổ giấy rồi
+ * zoom) giới hạn đó làm khung thành một dải ngang thấp: sa bàn nhỏ xíu, nửa dưới bảng để trống.
+ * Ở đây khung cao hết phần còn lại của bảng, nên sa bàn lớn theo. */
+.pa-talk[data-scene="lesson"] .pa-stage .ek-dio-view {
+  max-height: none;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .pa-talk[data-scene="lesson"] .pa-stage .ek-scene-body > [data-ek="diorama"] {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"],
+  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"] > .ek-dio-frame {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"] .ek-dio-view {
+    flex: 1;
+    aspect-ratio: auto;
+    min-height: 320px;
+  }
+}
+/* Chuỗi truyền chiều cao từ bảng xuống hình: bảng → .ek-root → khổ giấy → hai lớp bọc của Renderer → .ek-scene.
+ * Thiếu một mắt là hình dồn lên trên và để trống nửa dưới bảng. */
+.pa-talk[data-scene="lesson"] .pa-stage {
+  display: flex;
+  flex-direction: column;
+}
+.pa-talk[data-scene="lesson"] .pa-stage-inner,
+.pa-talk[data-scene="lesson"] .pa-stage-inner > div:not(.pa-drawing),
+.pa-talk[data-scene="lesson"] .pa-stage-inner > div:not(.pa-drawing) > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
