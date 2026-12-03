@@ -27,12 +27,21 @@ export function illustratorConfig(): IllustratorConfig {
   };
 }
 
-/** Illustrator dùng chung cho mọi route: `forceMock` → stream fixture; ngược lại dùng GEMINI_API_KEY nếu có. */
+/**
+ * Illustrator dùng chung cho mọi route: `forceMock` → stream fixture; ngược lại dùng GEMINI_API_KEY nếu có.
+ * Có ANTHROPIC_API_KEY thì Claude làm model dự phòng: Gemini chưa ra chữ sau ILLUSTRATOR_BACKUP_AFTER_MS
+ * (mặc định 2,5 giây) hoặc lỗi thì gọi Claude song song và vẽ bên nào trả lời trước.
+ */
 export function getIllustrator(forceMock: boolean): Illustrator {
   if (forceMock) return (mock ??= createIllustrator(illustratorConfig()));
   return (real ??= createIllustrator({
     ...illustratorConfig(),
     apiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
     model: process.env.GEMINI_ILLUSTRATOR_MODEL?.trim() || undefined,
+    backup: {
+      apiKey: process.env.ANTHROPIC_API_KEY?.trim() || undefined,
+      model: process.env.ILLUSTRATOR_BACKUP_MODEL?.trim() || undefined,
+      afterMs: Number(process.env.ILLUSTRATOR_BACKUP_AFTER_MS) > 0 ? Number(process.env.ILLUSTRATOR_BACKUP_AFTER_MS) : undefined,
+    },
   }));
 }

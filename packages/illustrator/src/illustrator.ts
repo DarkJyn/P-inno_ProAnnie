@@ -7,6 +7,8 @@ import { validateProgram } from "./validate";
 import { gateOpenUI, schemaComponents } from "./gate";
 import { withDeadlines } from "./deadline";
 import { dioramaFix, quizAnswerFix, retitleRoot, type DioramaCheck } from "./patch";
+import { hedge } from "./hedge";
+import { DEFAULT_BACKUP_MODEL, anthropicGenerate } from "./anthropic";
 
 /**
  * Default Illustrator model: stable, lowest-latency Gemini text model
@@ -17,6 +19,8 @@ export const DEFAULT_ILLUSTRATOR_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_TIMEOUT_MS = 15_000;
 /** Max wait (ms) for the model's first non-empty chunk. */
 export const DEFAULT_FIRST_TOKEN_TIMEOUT_MS = 6_000;
+/** How long (ms) the primary model may stay silent before the backup model is called alongside it. */
+export const DEFAULT_BACKUP_AFTER_MS = 2_500;
 
 export interface GenerateArgs {
   model: string;
@@ -45,6 +49,18 @@ export interface IllustratorConfig {
   planFallback?: (plan: VisualPlan) => string | null;
   /** Domain check for Diorama components (EduKit's pure rules, injected so this package stays EduKit-free). */
   checkDiorama?: DioramaCheck;
+  /**
+   * Backup model (Claude) for when the primary is slow or failing: if the primary has produced no text
+   * after `afterMs`, or fails before its first text, the backup is called with the same prompt and
+   * whichever answers first is drawn. With no primary key the backup is used on its own.
+   */
+  backup?: {
+    apiKey?: string;
+    model?: string;
+    afterMs?: number;
+    /** Test hook: replaces the Anthropic call. */
+    _generate?: GenerateFn;
+  };
   /** Overall deadline in ms (default 15 s): on expiry the model call is aborted and the fallback emitted. */
   timeoutMs?: number;
   /** First-token deadline in ms (default 6 s). */
@@ -97,8 +113,13 @@ function isAbort(signal?: AbortSignal): boolean {
 }
 
 export function createIllustrator(cfg: IllustratorConfig): Illustrator {
-  const generate = cfg._generate ?? (cfg.apiKey ? geminiGenerate(cfg.apiKey) : undefined);
-  const model = cfg.model || DEFAULT_ILLUSTRATOR_MODEL;
+  const main = cfg._generate ?? (cfg.apiKey ? geminiGenerate(cfg.apiKey) : undefined);
+  const spare = cfg.backup?._generate ?? (cfg.backup?.apiKey ? anthropicGenerate(cfg.backup.apiKey) : undefined);
+  const spareModel = cfg.backup?.model || DEFAULT_BACKUP_MODEL;
+  const backupAfterMs = cfg.backup?.afterMs ?? DEFAULT_BACKUP_AFTER_MS;
+  // No primary key but a backup key: the backup is the only model.
+  const generate = main ?? spare;
+  const model = main ? cfg.model || DEFAULT_ILLUSTRATOR_MODEL : spareModel;
   const totalMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const firstTokenMs = cfg.firstTokenTimeoutMs ?? DEFAULT_FIRST_TOKEN_TIMEOUT_MS;
   /** Prompt + schema for this plan's kind (falls back to the shared ones). */
@@ -138,7 +159,16 @@ export function createIllustrator(cfg: IllustratorConfig): Illustrator {
         let failed = false;
         try {
           const userMessage = buildUserMessage(plan, { tapQuiz: !!cfg.tapQuizKinds?.includes(plan.kind) });
-          const raw = generate({ model, systemPrompt: sel.systemPrompt, userMessage, signal: ctrl.signal });
+          const call = (fn: GenerateFn, m: string) => (s: AbortSignal) => fn({ model: m, systemPrompt: sel.systemPrompt, userMessage, signal: s });
+          const raw =
+            main && spare
+              ? hedge(call(main, model), call(spare, spareModel), {
+                  afterMs: backupAfterMs,
+                  signal: ctrl.signal,
+                  // Reason only: plan content is never logged.
+                  onBackup: (reason) => console.warn("[illustrator] backup model called:", reason),
+                })
+              : generate({ model, systemPrompt: sel.systemPrompt, userMessage, signal: ctrl.signal });
           const timed = withDeadlines(raw, { firstTokenMs, totalMs, signal, onTimeout: () => ctrl.abort() });
           for await (const chunk of gateOpenUI(stripFences(timed), schemaComponents(sel.schema))) {
             if (signal?.aborted) return;
