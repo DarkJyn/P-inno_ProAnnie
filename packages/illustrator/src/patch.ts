@@ -175,6 +175,8 @@ export interface DioramaVerdict {
   unknown: number;
   /** In-scene quiz: none / fine / cannot be asked in the scene / must be removed (the plan has no quiz) / key that should become `answer`. */
   quiz: "none" | "ok" | "drop" | "remove" | { answer: string };
+  /** Present when the step count was off by one: the repaired step list to draw instead. */
+  steps?: unknown[];
 }
 export type DioramaCheck = (props: { place?: unknown; steps?: unknown; quiz?: unknown }, plan: VisualPlan) => DioramaVerdict;
 
@@ -187,6 +189,8 @@ export interface DioramaFix {
   dropped: number;
   /** Dioramas in the program. */
   found: number;
+  /** Dioramas whose step list was repaired to match the plan. */
+  repaired: number;
 }
 
 /**
@@ -195,7 +199,7 @@ export interface DioramaFix {
  * A throwing check is treated as "fine": a helper bug must never cost the child a good picture.
  */
 export function dioramaFix(text: string, schema: object, plan: VisualPlan, check: DioramaCheck): DioramaFix {
-  const res: DioramaFix = { ok: true, fix: "", unknown: 0, dropped: 0, found: 0 };
+  const res: DioramaFix = { ok: true, fix: "", unknown: 0, dropped: 0, found: 0, repaired: 0 };
   const root = parse(text, schema);
   if (!root) return res;
   try {
@@ -206,11 +210,17 @@ export function dioramaFix(text: string, schema: object, plan: VisualPlan, check
       res.unknown += v.unknown;
       if (!v.ok) res.ok = false;
       if (v.quiz === "drop") res.dropped++;
-      if (v.quiz === "remove") return { ...props, quiz: undefined };
-      return typeof v.quiz === "object" ? { ...props, quiz: v.quiz.answer } : null;
+      let next: Record<string, unknown> | null = null;
+      if (Array.isArray(v.steps)) {
+        res.repaired++;
+        next = { ...props, steps: v.steps };
+      }
+      if (v.quiz === "remove") next = { ...(next ?? props), quiz: undefined };
+      else if (typeof v.quiz === "object") next = { ...(next ?? props), quiz: v.quiz.answer };
+      return next;
     });
   } catch {
-    return { ok: true, fix: "", unknown: 0, dropped: 0, found: res.found };
+    return { ok: true, fix: "", unknown: 0, dropped: 0, found: res.found, repaired: 0 };
   }
   return res;
 }

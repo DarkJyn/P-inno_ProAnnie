@@ -161,7 +161,8 @@ export function createIllustrator(cfg: IllustratorConfig): Illustrator {
           const dio = cfg.checkDiorama ? dioramaFix([text, ...fixes].join("\n"), sel.schema, plan, cfg.checkDiorama) : null;
           if (dio?.fix) fixes.push(dio.fix);
           // Counts only: plan content is never logged.
-          if (dio && (dio.unknown || dio.dropped)) console.warn("[illustrator] diorama keys:", { unknown: dio.unknown, quizDropped: dio.dropped });
+          if (dio && (dio.unknown || dio.dropped || dio.repaired))
+            console.warn("[illustrator] diorama keys:", { unknown: dio.unknown, quizDropped: dio.dropped, stepsRepaired: dio.repaired });
           if (!dio || dio.ok) {
             if (fixes.length) yield (text.endsWith("\n") ? "" : "\n") + fixes.join("\n");
             return;

@@ -85,6 +85,22 @@ test("checkDiorama sửa đáp án: nối một câu lệnh định nghĩa lại
   expect(validateProgram(out, full).ok).toBe(true);
 });
 
+test("checkDiorama chỉnh số bước: nối câu lệnh định nghĩa lại Diorama, không dùng hình dự phòng; log chỉ có số đếm", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const steps = [["sun_shine"], ["evaporate", "rain"]];
+  const out = await run({ ...base, _generate: () => fromArray([DIO3]), checkDiorama: () => ({ ok: true, unknown: 0, quiz: "ok", steps }), planFallback: () => "root = Scene(\"X\", [])" });
+  expect(out).toBe(DIO3 + '\nd = Diorama("coast", [["sun_shine"], ["evaporate", "rain"]], true, "steam")');
+  expect(out).not.toContain("// fallback");
+  const logged = JSON.stringify(warn.mock.calls);
+  expect(logged).toMatch(/stepsRepaired/);
+  for (const secret of [cyclePlan.topic, ...cyclePlan.steps!]) expect(logged).not.toContain(secret);
+});
+
+test("chỉnh số bước và sửa đáp án cùng lúc: một câu lệnh duy nhất", async () => {
+  const out = await run({ ...base, _generate: () => fromArray([DIO3]), checkDiorama: () => ({ ok: true, unknown: 0, quiz: { answer: "cloud" }, steps: [["rain"]] }) });
+  expect(out).toBe(DIO3 + '\nd = Diorama("coast", [["rain"]], true, "cloud")');
+});
+
 test("chương trình đạt: không nối gì thêm, không cảnh báo", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   expect(await run({ ...base, _generate: () => fromArray([DIO3]), checkDiorama: okCheck })).toBe(DIO3);

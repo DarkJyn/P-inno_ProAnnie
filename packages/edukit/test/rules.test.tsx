@@ -38,9 +38,34 @@ describe("checkDiorama", () => {
     expect(checkDiorama({ ...RAIN, quiz: "steam" }, { steps: STEPS4, quiz: { answer: "Hơi nước" } })).toEqual({ ok: true, unknown: 0, quiz: "ok" });
   });
 
-  it("lệch số bước so với kế hoạch thì không đạt", () => {
-    expect(checkDiorama(RAIN, { steps: STEPS4.slice(0, 3) }).ok).toBe(false);
+  it("lệch từ 2 bước trở lên (hoặc không có bước) thì không đạt", () => {
+    expect(checkDiorama(RAIN, { steps: STEPS4.slice(0, 2) }).ok).toBe(false);
+    expect(checkDiorama(RAIN, { steps: [...STEPS4, "Năm", "Sáu"] }).ok).toBe(false);
     expect(checkDiorama({ place: "coast", steps: [] }, {}).ok).toBe(false);
+    expect(checkDiorama({ place: "coast", steps: [] }, { steps: ["Một", "Hai"] }).ok).toBe(false);
+  });
+
+  it("thừa đúng 1 bước: gộp hai bước cuối thành một, giữ sa bàn", () => {
+    const v = checkDiorama(RAIN, { steps: STEPS4.slice(0, 3) });
+    expect(v.ok).toBe(true);
+    expect(v.steps).toEqual([["sun_shine"], ["evaporate"], ["cloud_form", "cloud_dark", "rain"]]);
+  });
+
+  it("thiếu đúng 1 bước: bước cuối diễn lại cho bước còn thiếu", () => {
+    const v = checkDiorama(RAIN, { steps: [...STEPS4, "Mưa tạnh"] });
+    expect(v.ok).toBe(true);
+    expect(v.steps).toEqual([["sun_shine"], ["evaporate"], ["cloud_form"], ["cloud_dark", "rain"], ["cloud_dark", "rain"]]);
+  });
+
+  it("chỉnh số bước: dạng đầy đủ và bước là hình được đổi về danh sách khóa (nhãn lấy từ kế hoạch)", () => {
+    const pond = { place: "pond", steps: [["egg", "float"], { label: "Nòng nọc", picture: "tadpole", fx: ["swim"] }, "frog"] };
+    expect(checkDiorama(pond, { steps: ["Trứng", "Ếch"] }).steps).toEqual([["egg", "float"], ["tadpole", "swim", "frog"]]);
+    expect(checkDiorama(pond, { steps: ["Một", "Hai", "Ba", "Bốn"] }).steps).toEqual([["egg", "float"], { label: "Nòng nọc", picture: "tadpole", fx: ["swim"] }, "frog", ["frog"]]);
+  });
+
+  it("đúng số bước thì không có steps trong kết quả; câu đố được xét trên các bước đã chỉnh", () => {
+    expect(checkDiorama(RAIN, { steps: STEPS4 }).steps).toBeUndefined();
+    expect(checkDiorama({ ...RAIN, quiz: "rain" }, { steps: STEPS4.slice(0, 3), quiz: { answer: "Mưa" } }).quiz).toBe("ok");
   });
 
   it("kế hoạch không có bước (hoặc 1 bước) thì không so số bước", () => {

@@ -119,6 +119,16 @@ describe("cấu hình thật của Illustrator (prompt theo kind + luật Dioram
     expect(validateProgram(out, ILLUSTRATOR_SCHEMA).ok).toBe(true);
   });
 
+  it("Diorama lệch đúng 1 bước: giữ sa bàn 3D và chỉnh cho khớp số bước của kế hoạch", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const three = 'root = Scene("Vì sao trời mưa?", [rain], "rain")\nrain = Diorama("coast", [["sun_shine", "evaporate"], ["cloud_form"], ["cloud_dark", "rain"]], true)';
+    const out = await run(gen(three).stream({ ...rainPlan, quiz: undefined }));
+    warn.mockRestore();
+    expect(out).not.toContain("// fallback");
+    expect(out).toContain('\nrain = Diorama("coast", [["sun_shine", "evaporate"], ["cloud_form"], ["cloud_dark", "rain"], ["cloud_dark", "rain"]], true)');
+    expect(validateProgram(out, ILLUSTRATOR_SCHEMA).ok).toBe(true);
+  });
+
   it("AI dùng Diorama cho kind không phải hiện tượng: bị schema của kind chặn", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const out = await run(gen('root = Scene("Đếm", [d])\nd = Diorama("meadow", [["day"], ["night"]])').stream(planFor("counting")));

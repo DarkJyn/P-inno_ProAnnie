@@ -23,6 +23,11 @@ export interface DioramaVerdict {
    * bằng lời); "remove" = kế hoạch không có câu đố nên phải gỡ câu đố AI tự thêm.
    */
   quiz: "none" | "ok" | "drop" | "remove" | { answer: string };
+  /**
+   * Chỉ có khi số bước lệch kế hoạch đúng 1: danh sách bước đã chỉnh cho khớp (thừa thì gộp hai bước cuối,
+   * thiếu thì bước cuối diễn lại). Nhờ vậy bé vẫn thấy sa bàn 3D thay vì hình 2D dự phòng.
+   */
+  steps?: unknown[];
 }
 
 const norm = (v: unknown): string =>
@@ -58,17 +63,37 @@ function unknownTokens(raw: unknown): number {
   return n;
 }
 
+/** Một bước (dạng bất kỳ) → danh sách khóa: hình trước, rồi các hiệu ứng. Nhãn riêng bị bỏ (lấy từ kế hoạch). */
+function tokensOf(item: unknown): string[] {
+  if (typeof item === "string") return [item];
+  if (Array.isArray(item)) return item.filter((t): t is string => typeof t === "string");
+  const o = (item ?? {}) as { picture?: unknown; fx?: unknown };
+  const fx = Array.isArray(o.fx) ? o.fx : o.fx === undefined ? [] : [o.fx];
+  return [o.picture, ...fx].filter((t): t is string => typeof t === "string" && t.trim() !== "");
+}
+
+/** Chỉnh số bước cho khớp kế hoạch khi lệch đúng 1; null = không cần chỉnh hoặc không chỉnh được. */
+function fitSteps(raw: unknown, want: number): unknown[] | null {
+  if (!Array.isArray(raw) || want < 2) return null;
+  const items = raw.filter((x) => typeof x === "string" || Array.isArray(x) || (!!x && typeof x === "object"));
+  if (items.length === want + 1) return [...items.slice(0, want - 1), [...new Set([...tokensOf(items[want - 1]), ...tokensOf(items[want])])]];
+  if (items.length === want - 1 && items.length >= 1) return [...items, tokensOf(items[items.length - 1])];
+  return null;
+}
+
 /** Kiểm một Diorama (các tham số đã parse) với kế hoạch. Không ném lỗi với dữ liệu méo. */
 export function checkDiorama(
   props: { place?: unknown; steps?: unknown; quiz?: unknown },
   plan: { steps?: readonly string[] | null; quiz?: { answer?: string | null } | null },
 ): DioramaVerdict {
   const place = resolvePlace(props.place);
-  const steps = expandSteps(props.steps, plan.steps ?? undefined);
   const want = plan.steps?.length ?? 0;
+  const fixed = fitSteps(props.steps, want);
+  const rawSteps = fixed ?? props.steps;
+  const steps = expandSteps(rawSteps, plan.steps ?? undefined);
   const ok = steps.length >= 1 && (want < 2 || steps.length === want);
 
-  let unknown = unknownTokens(props.steps);
+  let unknown = unknownTokens(rawSteps);
   if (typeof props.place !== "string" || !(DIORAMA_PLACES as readonly string[]).includes(props.place.trim().toLowerCase())) unknown++;
   for (const s of steps) unknown += s.fx.length - resolveFx(s.fx, place).length;
 
@@ -88,7 +113,7 @@ export function checkDiorama(
     else if (wanted && wanted !== own) quiz = { answer: wanted };
     else quiz = own ? "ok" : "drop";
   }
-  return { ok, unknown, quiz };
+  return fixed ? { ok, unknown, quiz, steps: fixed } : { ok, unknown, quiz };
 }
 
 const oneLine = (v: string, max: number): string => {
