@@ -120,3 +120,15 @@ advance(state: PlayerState, ev: LessonEvent): { state: PlayerState; effects: Eff
 - [ ] **Step 2:** Fail. **Step 3:** Viết. Thẻ "Làm theo Annie" thay bằng các thẻ bài đặt đầu lưới, còn 4 câu hỏi gợi ý. Bài `body`: `data-scene="play"`, Annie to ở giữa. Bài `hands`: bảng hình như `data-scene="lesson"`. Trong bài, khay dưới thay nút mic bằng hai hình 112 px. Trang `/howto` giữ nguyên ở mốc này.
 - [ ] **Step 4:** `npm test`, `npm run typecheck`, `npm run build -w apps/web` pass. Chụp 1280×800 và 800×1280, cả ba bài, và chạy trọn từng bài trong trình duyệt thật.
 - [ ] **Step 5:** Commit `feat(talk): ba bài làm cùng Annie`, push nhánh.
+
+---
+
+## Sửa sau rà soát độc lập (khác với các bước ở trên)
+
+- Món đồ cũng chờ bé: `phase: "material"` thay bằng `part: "material" | "step"`; bé chạm sao mới sang món kế. Im lặng theo mốc `slow`.
+- Sao và tay chỉ có tác dụng khi câu hướng dẫn đã nói xong. Gợi ý không bị cắt ngang, hết hai gợi ý và lời mời ba mẹ thì quay vòng.
+- Chạm Annie khi đang chờ, nhắc lần 2 và khi thức dậy đều nói lại câu hướng dẫn. Bỏ `COMMON.watchAgain`.
+- Production ẩn thẻ bài khi máy không có tiếng thu sẵn lẫn giọng Việt.
+- Đá bóng còn 4 bước, xe đạp còn 4 bước ("ra ngoài" thành lời kết). Lời khen chỉ nói về nỗ lực.
+
+Để lại: giữ màn hình sáng khi bé làm chậm; dùng chung một thẻ Audio cho iPad; tranh mũ khi không có 3D; "Annie ơi" tự bật lại sau bài; chữ trong hộp thông tin ba mẹ; test `suspend()` với phiên live và rảnh tay.

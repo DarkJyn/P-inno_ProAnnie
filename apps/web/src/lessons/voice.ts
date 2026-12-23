@@ -69,8 +69,21 @@ export function createLessonVoice(opts: LessonVoiceOptions = {}): LessonVoice {
       audio = new Audio(`/lessons/${file}`);
       audio.onended = end;
       audio.onerror = fallback;
-      timer = setTimeout(end, giveUpMs(text));
+      timer = setTimeout(() => {
+        // Đã phát mà không báo hết → coi như xong. Mạng chậm, chưa phát được → bỏ file để nó không vang chồng câu sau.
+        const heard = (audio?.currentTime ?? 0) > 0;
+        audio?.pause();
+        if (heard) end();
+        else fallback();
+      }, giveUpMs(text));
       audio.play()?.catch?.(fallback);
     },
   };
+}
+
+/** Annie có phát ra tiếng Việt được trên máy này không (file thu sẵn hoặc giọng trình duyệt). */
+export async function lessonVoiceAvailable(opts: { voice?: string | null; speaker?: BrowserSpeaker | null } = {}): Promise<boolean> {
+  if ((opts.voice === undefined ? manifest.voice : opts.voice) !== null) return true;
+  const speaker = opts.speaker === undefined ? annieBrowserSpeaker() : opts.speaker;
+  return !!speaker && (await speaker.voiceName()) !== null;
 }

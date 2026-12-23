@@ -48,7 +48,11 @@ describe("useLesson", () => {
   const hook = (world = true) => renderHook(({ world }) => useLesson({ world, voice }), { initialProps: { world } });
   const toDemo = (r: ReturnType<typeof hook>) => {
     act(() => r.result.current.start(football!));
-    for (let i = 0; i < 3; i++) voice.finish();
+    voice.finish();
+    for (const _ of football!.materials) {
+      voice.finish();
+      act(() => r.result.current.tap("star"));
+    }
   };
 
   it("chào ở bài đầu, bài sau thì không", () => {
@@ -150,7 +154,12 @@ describe("/talk có bài làm cùng Annie", () => {
     fireEvent.click(screen.getByRole("button", { name: "Làm cùng Annie: Đá bóng" }));
     expect(t.stop).toHaveBeenCalled();
     expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("lesson"); // jsdom không có 3D → tranh trên bảng
-    for (let i = 0; i < 3; i++) voice.finish();
+    voice.finish();
+    for (const m of football!.materials) {
+      expect(voice.said.at(-1)).toBe(m.say);
+      voice.finish();
+      fireEvent.click(screen.getByRole("button", { name: "Xong rồi" }));
+    }
     for (const step of football!.steps) {
       expect(voice.said.at(-1)).toBe(step.say);
       voice.finish();
@@ -175,6 +184,8 @@ describe("/talk có bài làm cùng Annie", () => {
     expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("lesson");
     voice.finish();
     voice.finish();
+    fireEvent.click(screen.getByRole("button", { name: "Xong rồi" }));
+    voice.finish();
     expect(t.container.querySelector(".pa-lesson .ht-stage")).not.toBeNull();
     expect(t.container.querySelector(".pa-mic")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Giúp bé" }));
@@ -188,6 +199,14 @@ describe("/talk có bài làm cùng Annie", () => {
     expect(voice.said.at(-1)).toBe(COMMON.bye);
     voice.finish();
     expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("hero");
+  });
+
+  it("production mà máy không có tiếng Việt → không mời bài (bé không đọc được chữ)", async () => {
+    const session = new MockLiveSession({ speech: null });
+    render(<TalkScreen forceMock createSession={async () => session} requireVoice />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /Làm cùng Annie/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Hỏi: Vì sao trời mưa?" })).toBeTruthy();
   });
 
   it("bản production không có bài nháp; bản dev ghi rõ là nháp", async () => {

@@ -1003,6 +1003,9 @@ body {
   touch-action: manipulation;
   transition: transform var(--ek-motion-fast) var(--pa-pop);
 }
+.pa-choices[data-ready="false"] .pa-choice {
+  opacity: 0.55;
+}
 .pa-choice--star {
   background: #fff3c9;
   box-shadow: 0 8px 0 #e6b32e, 0 18px 24px rgb(31 42 68 / 0.24), var(--pa-hi);

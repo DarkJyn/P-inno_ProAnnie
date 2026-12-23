@@ -30,10 +30,10 @@ export interface LessonBoardProps {
 }
 
 export function LessonBoard({ state, demo, onDemoEnd }: LessonBoardProps) {
-  const { lesson, phase, index } = state;
+  const { lesson, phase, part, index } = state;
   if (phase === "intro") return <Picture name={lesson.picture} />;
   if (phase === "ending" || phase === "share") return <Picture name={lesson.picture} glad />;
-  if (phase === "material") {
+  if (part === "material") {
     const m = lesson.materials[index]!;
     const g = m.guide && guideById(m.guide.guideId);
     if (!g) return <Picture name={m.picture} adult={m.adult} />;

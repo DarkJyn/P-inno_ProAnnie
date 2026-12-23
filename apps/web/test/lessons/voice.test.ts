@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import clips from "@/lessons/clips.json";
 import { COMMON, allSpokenLines, lessonLines, lessonsFor } from "@/lessons";
-import { createLessonVoice } from "@/lessons/voice";
+import { createLessonVoice, lessonVoiceAvailable } from "@/lessons/voice";
 import type { BrowserSpeaker, SpeakHooks } from "@/voice/browserVoice";
 
 class FakeAudio {
@@ -94,6 +94,22 @@ describe("tiếng của bài học", () => {
     createLessonVoice({ clips: {}, speaker }).say("abcde", end);
     vi.advanceTimersByTime(4000 + 120 * 5);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it("file tải mãi không phát → bỏ file, đọc bằng giọng trình duyệt; file tới muộn không chồng tiếng", () => {
+    const { speaker, calls } = fakeSpeaker();
+    createLessonVoice({ clips: CLIPS, speaker }).say("Chào bé", vi.fn());
+    vi.advanceTimersByTime(4000 + 120 * 7);
+    expect(FakeAudio.made[0]!.paused).toBe(true);
+    expect(calls.map((c) => c.text)).toEqual(["Chào bé"]);
+  });
+
+  it("có tiếng khi có file thu sẵn hoặc giọng Việt", async () => {
+    const { speaker } = fakeSpeaker();
+    expect(await lessonVoiceAvailable({ voice: "Nina", speaker: null })).toBe(true);
+    expect(await lessonVoiceAvailable({ voice: null, speaker })).toBe(true);
+    expect(await lessonVoiceAvailable({ voice: null, speaker: { ...speaker, voiceName: async () => null } })).toBe(false);
+    expect(await lessonVoiceAvailable({ voice: null, speaker: null })).toBe(false);
   });
 
   it("stop() → cắt tiếng, không báo xong", () => {
