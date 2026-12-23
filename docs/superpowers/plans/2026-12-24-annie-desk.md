@@ -30,8 +30,8 @@
 **Test:** 40 kế hoạch (`apps/web/bench/plans.ts` chép làm fixture, và `mockScript.ts`), mỗi `kind` ít nhất một ca đủ và một ca thiếu; `null` khi thiếu; đồng hồ 1–12; số trong "2 hay 4"; đáp án hai vật → `voice`; `bad_math` → `voice`; đúng một đáp án `correct`; không ném lỗi với `data` rác.
 
 ## Task 2 (3D, Opus): lõi bàn học
-**Files:** `apps/web/src/world/desk/{createDesk,room,camera,kit,controls,quality,home,sets}.ts`.
-**Produces:** `createDesk` đúng `CreateDesk`; `kit.ts` (vật liệu, hình học, `disposeTree`); `sets.ts` chứa giao diện `DeskSet` mà mọi bộ cảnh theo, và bảng đăng ký nạp động; cảnh `home`, `aside`, trạng thái nghe.
+**Files:** `apps/web/src/world/desk/{createDesk,room,camera,kit,controls,quality,home}.ts`.
+**Produces:** `createDesk` đúng `CreateDesk`; `kit.ts` (vật liệu, hình học, `disposeTree`); bảng nạp động các bộ cảnh theo `set.ts`; cảnh `home`, `aside`, trạng thái nghe.
 
 ## Task 3 (3D, Opus): Annie
 **Files:** `apps/web/src/world/desk/{annie,annieMoves}.ts`.
