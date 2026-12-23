@@ -3,16 +3,23 @@
  * Màn hình trò chuyện (design-system §12, v4 "thế giới Annie"): Annie 3D làm chủ sân khấu lúc chờ (data-scene="hero"),
  * nép sang trái khi có hình và tấm bảng trượt vào (data-scene="lesson"). Không có WebGL → Annie SVG như cũ.
  * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ: bé hỏi bằng giọng hoặc chạm thẻ hình. Mic lỗi → vẫn dùng thẻ hình.
+ * Bài làm cùng Annie (src/lessons) chạy ngay tại đây bằng tiếng và hai hình chạm: ngôi sao = xong, bàn tay = giúp.
+ * Bài vận động: Annie ở giữa làm mẫu (data-scene="play"); bài gấp giấy: hình trên bảng ("lesson"). Trong bài không mở mic.
  * Nút nhà đưa bé từ bảng hình về màn chào. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm). Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import type { Lesson } from "@proannie/contracts";
 import { AnnieAvatar, EduThemeProvider, PictureGlyph, type AnnieState } from "@proannie/edukit";
 import { MOCK_SAMPLE_QUESTIONS, type VoiceSession } from "@/voice";
 import { useTalk, type Talk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven } from "@/session/consent";
 import { VisualStage } from "@/stage/VisualStage";
 import { AnnieWorld } from "@/world/AnnieWorld";
+import { isDraft, lessonsFor } from "@/lessons";
+import { LessonBoard } from "@/lessons/LessonBoard";
+import { useLesson, type LessonRun } from "@/lessons/useLesson";
+import type { LessonVoice } from "@/lessons/voice";
 import { Icon, type IconName } from "@/stage/icons";
 import { VoiceDebugPanel } from "./VoiceDebugPanel";
 
@@ -24,9 +31,9 @@ const SUGGESTIONS: { q: string; pic: string }[] = [
   { q: MOCK_SAMPLE_QUESTIONS[1], pic: "apple" },
   { q: MOCK_SAMPLE_QUESTIONS[3], pic: "frog" },
   { q: MOCK_SAMPLE_QUESTIONS[4], pic: "sprout" },
-  { q: MOCK_SAMPLE_QUESTIONS[11], pic: "book" },
-  { q: MOCK_SAMPLE_QUESTIONS[15], pic: "rabbit" },
 ];
+
+const LESSONS = lessonsFor(process.env.NODE_ENV === "production");
 
 const STATUS: Record<AnnieState | "connecting" | "error", string> = {
   idle: "Bấm mic để nói",
@@ -101,9 +108,13 @@ export interface TalkScreenProps {
   forceMock?: boolean;
   /** Test hook. */
   createSession?: (opts: { forceMock?: boolean }) => Promise<VoiceSession>;
+  /** Test hook. */
+  lessons?: Lesson[];
+  /** Test hook. */
+  lessonVoice?: LessonVoice;
 }
 
-export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
+export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lessonVoice }: TalkScreenProps) {
   const t = useTalk({ forceMock, createSession });
   const [captions, setCaptions] = useState(true);
   const [info, setInfo] = useState(false);
@@ -113,6 +124,13 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [world, setWorld] = useState(false);
   const prevVoice = useRef(t.voiceState);
+  const ls = useLesson({ world, voice: lessonVoice });
+  const doing = ls.state;
+
+  const startLesson = (l: Lesson) => {
+    t.suspend();
+    ls.start(l);
+  };
 
   // Annie nói xong lượt giải thích → đưa câu đố vào tầm nhìn (phone: câu đố nằm dưới hình).
   useEffect(() => {
@@ -190,6 +208,7 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   };
 
   const annieTap = () => {
+    if (doing) return ls.tap("annie");
     if (speaking) t.interrupt();
   };
 
@@ -198,8 +217,9 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
   const lesson = hasPicture && (t.illustration.isStreaming || putAway !== t.illustration.seq);
   const shown = lesson ? t.illustration : { ...t.illustration, text: "" };
 
-  const bubble =
-    t.cue === "redirect" && !speaking
+  const bubble = doing
+    ? { text: ls.line, child: false }
+    : t.cue === "redirect" && !speaking
       ? { text: "Mình hỏi chuyện khác nhé!", child: false }
       : t.caption
         ? { text: t.caption, child: false }
@@ -209,14 +229,33 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
             ? { text: "Chào bé! Bé muốn hỏi Annie gì nào?", child: false }
             : null;
 
-  const annieLabel = speaking ? "Annie đang nói. Chạm để ngắt lời" : "Annie";
+  const annieLabel = doing ? "Annie" : speaking ? "Annie đang nói. Chạm để ngắt lời" : "Annie";
   const status = statusText(t);
   const statusState = t.annieState === "happy" ? "happy" : t.voiceState;
+  const annieState = doing ? lessonAnnie(ls) : t.annieState;
+  // Lên bước và có 3D: Annie làm mẫu giữa màn ("play"). Còn lại (đồ cần lấy, gấp giấy, không có 3D): hình trên bảng.
+  const onStage = doing && world && doing.lesson.kind !== "hands" && doing.phase !== "material";
+  const scene = doing ? (onStage ? "play" : "lesson") : lesson ? "lesson" : "hero";
 
   const empty = (
     <div className="pa-empty">
       <p className="pa-empty-title">Bé hỏi Annie nhé!</p>
-      <div className="pa-suggests" role="group" aria-label="Câu hỏi gợi ý">
+      <div className="pa-suggests" role="group" aria-label="Làm cùng Annie và câu hỏi gợi ý">
+        {lessons.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            className="pa-suggest pa-suggest--make"
+            onClick={() => startLesson(l)}
+            aria-label={`Làm cùng Annie: ${l.title}`}
+          >
+            <span className="pa-suggest-pic" aria-hidden="true">
+              <PictureGlyph name={l.picture} size={44} />
+            </span>
+            <span>{l.title}</span>
+            {isDraft(l) ? <span className="pa-draft">Nháp</span> : null}
+          </button>
+        ))}
         {SUGGESTIONS.map((s) => (
           <button
             key={s.q}
@@ -232,12 +271,6 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
             <span>{s.q}</span>
           </button>
         ))}
-        <Link href="/howto" className="pa-suggest pa-suggest--make" aria-label="Làm theo Annie: xem hướng dẫn từng bước">
-          <span className="pa-suggest-pic" aria-hidden="true">
-            <PictureGlyph name="star" size={44} />
-          </span>
-          <span>Làm theo Annie</span>
-        </Link>
       </div>
     </div>
   );
@@ -249,19 +282,20 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
         data-mode={t.mode ?? "loading"}
         data-voice={t.voiceState}
         data-hf={t.handsFree ? t.hfState : undefined}
-        data-scene={lesson ? "lesson" : "hero"}
+        data-scene={scene}
+        data-doing={doing?.phase}
         data-world={world ? "on" : "off"}
       >
-        <AnnieWorld state={t.annieState} anchorRef={anchorRef} onReady={setWorld} />
+        <AnnieWorld state={annieState} anchorRef={anchorRef} onReady={setWorld} move={ls.move} onMoveEnd={ls.moveEnded} />
         <header className="pa-top">
-          {lesson ? (
-            <button type="button" className="pa-btn pa-btn--icon pa-home" aria-label="Về với Annie" onClick={() => setPutAway(t.illustration.seq)}>
+          {doing || lesson ? (
+            <button type="button" className="pa-btn pa-btn--icon pa-home" aria-label="Về với Annie" onClick={() => (doing ? ls.tap("home") : setPutAway(t.illustration.seq))}>
               <Icon name="home" />
             </button>
           ) : null}
           <div className="pa-top-annie">
-            <button type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking}>
-              <AnnieAvatar state={t.annieState} size={60} />
+            <button type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
+              <AnnieAvatar state={annieState} size={60} />
             </button>
             <span className="pa-status" data-state={statusState} role="status">
               <span className="pa-status-dot" aria-hidden="true" />
@@ -287,13 +321,15 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
         </header>
 
         <aside className="pa-annie" aria-label="Annie">
-          <button ref={anchorRef} type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking}>
-            <AnnieAvatar state={t.annieState} size={200} />
+          <button ref={anchorRef} type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
+            <AnnieAvatar state={annieState} size={200} />
           </button>
-          <span className="pa-status" data-state={statusState}>
-            <span className="pa-status-dot" aria-hidden="true" />
-            {status}
-          </span>
+          {doing ? null : (
+            <span className="pa-status" data-state={statusState}>
+              <span className="pa-status-dot" aria-hidden="true" />
+              {status}
+            </span>
+          )}
           {captions && bubble ? (
             <p className={`pa-caption${bubble.child ? " pa-caption--child" : ""}`} aria-live="polite">
               <span className="pa-caption-text">{bubble.text}</span>
@@ -303,34 +339,66 @@ export function TalkScreen({ forceMock, createSession }: TalkScreenProps) {
 
         <main className="pa-stage" aria-label="Hình minh họa" ref={stageRef}>
           {t.error ? <ErrorCard error={t.error} talk={t} /> : null}
-          <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
+          {doing ? (
+            scene === "lesson" ? <LessonBoard state={doing} demo={ls.demo} onDemoEnd={ls.moveEnded} /> : null
+          ) : (
+            <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
+          )}
         </main>
 
         <footer className="pa-dock">
-          <button
-            type="button"
-            className="pa-mic"
-            data-state={mic}
-            aria-label={micLabel}
-            onClick={onMic}
-            disabled={!t.ready}
-          >
-            {MIC[mic].icon ? (
-              <Icon name={MIC[mic].icon!} size={mic === "speaking" ? 44 : 48} />
-            ) : (
-              <span className="pa-dots" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-            )}
-          </button>
+          {doing ? (
+            <LessonChoices phase={doing.phase} onTap={ls.tap} />
+          ) : (
+            <button
+              type="button"
+              className="pa-mic"
+              data-state={mic}
+              aria-label={micLabel}
+              onClick={onMic}
+              disabled={!t.ready}
+            >
+              {MIC[mic].icon ? (
+                <Icon name={MIC[mic].icon!} size={mic === "speaking" ? 44 : 48} />
+              ) : (
+                <span className="pa-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+            </button>
+          )}
         </footer>
 
         <VoiceDebugPanel />
         {info ? <InfoModal onClose={() => setInfo(false)} mode={t.mode} /> : null}
       </div>
     </EduThemeProvider>
+  );
+}
+
+/** Annie trong bài: vui khi khen và kết bài, đang nói thì mấp máy, còn lại đứng chờ bé. */
+function lessonAnnie(ls: LessonRun): AnnieState {
+  const s = ls.state!;
+  if (s.phase === "praise" || s.phase === "ending") return "happy";
+  if (s.phase === "asleep") return "idle";
+  return s.audioDone ? "idle" : "speaking";
+}
+
+/** Hai hình lớn thay cho chữ: ngôi sao = xong rồi, bàn tay = giúp bé. Lúc Annie chưa vào bước thì chưa hiện. */
+function LessonChoices({ phase, onTap }: { phase: string; onTap: LessonRun["tap"] }) {
+  const on = phase === "demo" || phase === "waiting" || phase === "talking" || phase === "praise" || phase === "asleep";
+  if (!on) return <div className="pa-choices" aria-hidden="true" />;
+  return (
+    <div className="pa-choices" data-invite={phase === "waiting" || undefined}>
+      <button type="button" className="pa-choice pa-choice--star" aria-label="Xong rồi" onClick={() => onTap("star")}>
+        <PictureGlyph name="star" size={84} />
+      </button>
+      <button type="button" className="pa-choice pa-choice--hand" aria-label="Giúp bé" onClick={() => onTap("hand")}>
+        <PictureGlyph name="hand" size={84} />
+      </button>
+    </div>
   );
 }
 

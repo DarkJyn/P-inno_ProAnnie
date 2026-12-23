@@ -5,20 +5,20 @@
  */
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_ILLUSTRATOR_MODEL, thinkingConfigFor } from "@proannie/illustrator";
+import { finalizeGuide } from "@/howto/finalize";
 import { matchMockGuide } from "@/howto/mockGuides";
-import { INK, paletteForPrompt, snapTree } from "@/howto/palette";
-import { sanitizeSvg } from "@/howto/sanitize";
+import { INK, paletteForPrompt } from "@/howto/palette";
 import {
   ENTER_KINDS,
   HOWTO_VIEWBOX,
   MAX_PARTS,
   MAX_STEPS,
-  normalizeSteps,
   rawGuideSchema,
   type HowtoGuide,
   type HowtoResponse,
-  type RawGuide,
 } from "@/howto/schema";
+
+export { finalizeGuide };
 
 export type HowtoGenerate = (args: { model: string; systemPrompt: string; userMessage: string; signal?: AbortSignal }) => Promise<string>;
 
@@ -107,17 +107,6 @@ function extractJSON(raw: string): string {
   const a = s.indexOf("{");
   const b = s.lastIndexOf("}");
   return a >= 0 && b > a ? s.slice(a, b + 1) : s;
-}
-
-/** RawGuide (chuỗi SVG chưa lọc) → HowtoGuide an toàn. null nếu không còn đủ để vẽ. */
-export function finalizeGuide(raw: RawGuide): HowtoGuide | null {
-  const parts = raw.parts
-    .map((p) => ({ id: p.id, label: p.label, enter: p.enter, nodes: snapTree(sanitizeSvg(p.svg)) }))
-    .filter((p, i, all) => p.nodes.length > 0 && all.findIndex((q) => q.id === p.id) === i);
-  if (!parts.length) return null;
-  const steps = normalizeSteps(parts, raw.steps);
-  if (!steps) return null;
-  return { title: raw.title, summary: raw.summary, parts, steps };
 }
 
 /** Như parseGuide nhưng kèm lý do hỏng (chỉ đường dẫn trường, không có nội dung) để log. */

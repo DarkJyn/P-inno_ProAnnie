@@ -5,6 +5,8 @@ import { AGE_BANDS } from "./ageBand";
 export const ANNIE_ACTIONS = ["balance", "kick", "helmet", "brake", "cheer", "wait", "sleep"] as const;
 export type AnnieAction = (typeof ANNIE_ACTIONS)[number];
 
+const guideRef = { guideId: z.string().min(1), step: z.number().int().min(0) };
+
 const words = (max: number) =>
   z
     .string()
@@ -26,7 +28,7 @@ export const lessonStepSchema = z.object({
   picture: z.string().min(1),
   show: z.discriminatedUnion("type", [
     z.object({ type: z.literal("annie"), action: z.enum(ANNIE_ACTIONS) }),
-    z.object({ type: z.literal("guide"), guideId: z.string().min(1), step: z.number().int().min(0) }),
+    z.object({ type: z.literal("guide"), ...guideRef }),
   ]),
 });
 export type LessonStep = z.infer<typeof lessonStepSchema>;
@@ -39,7 +41,8 @@ export const lessonSchema = z.object({
   ageBands: z.array(z.enum(AGE_BANDS)).min(1),
   kind: z.enum(["hands", "body", "prepare"]),
   intro: z.string().min(1),
-  materials: z.array(z.object({ say: words(15), picture: z.string().min(1), adult: z.boolean().optional() })),
+  /** `guide`: dùng một bước hình hướng dẫn thay tranh khi không có tranh đúng món đồ. */
+  materials: z.array(z.object({ say: words(15), picture: z.string().min(1), adult: z.boolean().optional(), guide: z.object(guideRef).optional() })),
   steps: z.array(lessonStepSchema).min(3).max(7),
   ending: z.string().min(1),
   risk: z.enum(["green", "yellow"]),

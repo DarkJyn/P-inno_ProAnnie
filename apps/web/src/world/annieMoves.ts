@@ -56,9 +56,9 @@ export function poseFor(action: AnnieAction, t: number): Pose {
   switch (action) {
     case "balance": {
       const k = hold(t, 0.05, 0.25, 0.8, 0.98);
-      p.hipR = 1.15 * k;
-      p.kneeR = 1.0 * k;
-      p.splayR = 0.35 * k;
+      p.hipR = 1.05 * k;
+      p.kneeR = 0.3 * k;
+      p.splayR = 0.55 * k;
       p.armL = -0.3 - 1.25 * k;
       p.armR = 0.3 + 1.25 * k;
       p.tilt = (0.06 + 0.05 * Math.sin(t * Math.PI * 6)) * k;
@@ -87,6 +87,7 @@ export function poseFor(action: AnnieAction, t: number): Pose {
     }
     case "brake": {
       const k = hold(t, 0, 0.2, 0.82, 1);
+      p.turn = 0.75 * k;
       const squeeze = 0.5 - 0.5 * Math.cos(clamp((t - 0.25) / 0.5) * Math.PI * 4);
       p.armFwd = (1.35 - 0.22 * squeeze) * k;
       p.lean = 0.12 * squeeze * k;

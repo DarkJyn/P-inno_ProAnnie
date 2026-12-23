@@ -23,8 +23,10 @@ export interface AnnieWorldHandle {
 }
 
 /** Chiều cao Annie (từ đáy bục tới đỉnh búi tóc) và khoảng từ tâm đầu xuống đáy bục, theo đơn vị cảnh. */
-const ANNIE_H = 4.05;
-const FEET = 2.62;
+/** Phần chân lộ dưới váy: đủ dài để thấy rõ khi Annie nhấc chân, đá bóng. */
+const LEG = 0.5;
+const ANNIE_H = 4.05 + LEG;
+const FEET = 2.62 + LEG;
 const GR = 30.4;
 const groundLocal = (x: number, z: number) => -GR + Math.sqrt(Math.max(0, GR * GR - x * x - z * z));
 
@@ -211,17 +213,19 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
     blob(MAT.skin, p, 0, -0.66, 0, 0.18);
     return p;
   });
-  // Chân: hông → gối → giày. Tư thế đứng đặt giày đúng chỗ cũ nên khung neo (ANNIE_H, FEET) không đổi.
+  // Chân: hông → gối → giày. Đế giày luôn chạm mặt bục khi đứng (FEET).
   const legs = [-1, 1].map((s) => {
     const hip = new THREE.Group();
     hip.position.set(s * 0.28, -1.86, 0);
     annie.add(hip);
-    M(new THREE.CapsuleGeometry(0.13, 0.16, 8, 16), MAT.skin, hip).position.y = -0.1;
+    const half = (0.22 + LEG) / 2;
+    M(new THREE.CapsuleGeometry(0.135, half, 8, 16), MAT.skin, hip).position.y = -half / 2;
     const knee = new THREE.Group();
-    knee.position.y = -0.22;
+    knee.position.y = -half;
     hip.add(knee);
-    M(new THREE.CapsuleGeometry(0.125, 0.1, 8, 16), MAT.white, knee).position.y = -0.1;
-    blob(MAT.shoe, knee, 0, -0.25, 0.14, 0.25, 0.16, 0.36);
+    M(new THREE.CapsuleGeometry(0.13, half, 8, 16), MAT.skin, knee).position.y = -half / 2;
+    blob(MAT.white, knee, 0, -half - 0.08, 0, 0.17, 0.12, 0.17); // cổ tất
+    blob(MAT.shoe, knee, 0, -half - 0.25, 0.14, 0.25, 0.16, 0.36);
     return { hip, knee, s };
   });
   // Đồ dùng khi làm mẫu: bóng mềm, mũ bảo hiểm.
@@ -241,7 +245,7 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
   const brim = M(new THREE.TorusGeometry(1.2, 0.07, 12, 48), MAT.white, helmet);
   brim.rotation.x = Math.PI / 2;
   brim.position.y = 0.42;
-  M(new THREE.CylinderGeometry(1.55, 1.65, 0.12, 64), MAT.stage, rig).position.y = -2.54;
+  M(new THREE.CylinderGeometry(1.55, 1.65, 0.12, 64), MAT.stage, rig).position.y = -2.54 - LEG;
 
   // ------------------------------------------------------------------ thế giới (y = 0 là mặt cỏ dưới chân Annie)
   const world = new THREE.Group();
@@ -513,7 +517,7 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
     });
     ball.visible = !!pose?.ball;
     if (pose?.ball) {
-      ball.position.set(pose.ball.x, -2.48 + BALL_R + pose.ball.y, pose.ball.z);
+      ball.position.set(pose.ball.x, -2.48 - LEG + BALL_R + pose.ball.y, pose.ball.z);
       ball.rotation.z = -pose.ball.x / BALL_R;
     }
     helmet.visible = helmetOn;

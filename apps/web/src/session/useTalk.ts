@@ -74,6 +74,8 @@ export interface Talk {
   hfState: HandsFreeState;
   /** Bấm nút mic: bắt đầu / ngắt lời / tạm dừng. Gọi trực tiếp trong onClick. */
   pressMic(): void;
+  /** Nhường loa cho bài làm-cùng-bé: đóng phiên (tắt mic), tắt rảnh tay, cất hình và phụ đề. */
+  suspend(): void;
   /** Chạm Annie: ngắt lời nếu Annie đang nói. */
   interrupt(): void;
   ask(text: string): void;
@@ -240,6 +242,21 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     sessionRef.current?.interrupt();
   }, []);
 
+  const suspend = useCallback(() => {
+    hfRef.current?.disable();
+    sessionRef.current?.stop();
+    voiceStateRef.current = "idle";
+    setVoiceState("idle");
+    setChildTurn(false);
+    setHappy(false);
+    setPlan(null);
+    setFocusStep(null);
+    setCaption("");
+    setChildText("");
+    setCue(null);
+    setError(null);
+  }, []);
+
   const pressMic = useCallback(() => {
     const s = sessionRef.current;
     if (!s) return;
@@ -350,6 +367,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     handsFree,
     hfState,
     pressMic,
+    suspend,
     interrupt,
     ask,
     onStageAction,

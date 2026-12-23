@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import "../app/dom-setup";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { TalkScreen } from "../../app/talk/TalkScreen";
+import { MockLiveSession } from "@/voice/mockSession";
+import { CONSENT_KEY } from "@/session/consent";
+import { COMMON, lessonsFor } from "@/lessons";
+import type { LessonVoice } from "@/lessons/voice";
+import { useLesson } from "@/lessons/useLesson";
+import { ACTION_MS, SLOW } from "@/world/annieMoves";
+
+/** Giọng giả: giữ onEnd để test tự quyết lúc Annie nói xong. */
+class FakeVoice implements LessonVoice {
+  said: string[] = [];
+  ends: (() => void)[] = [];
+  stops = 0;
+  say(text: string, onEnd: () => void) {
+    this.said.push(text);
+    this.ends.push(onEnd);
+  }
+  stop() {
+    this.stops++;
+  }
+  finish(i = this.ends.length - 1) {
+    act(() => this.ends[i]!());
+  }
+}
+
+const [star, football, bike] = lessonsFor(false);
+const run = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+let voice: FakeVoice;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  window.localStorage.setItem(CONSENT_KEY, "test");
+  voice = new FakeVoice();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
+
+describe("useLesson", () => {
+  const hook = (world = true) => renderHook(({ world }) => useLesson({ world, voice }), { initialProps: { world } });
+  const toDemo = (r: ReturnType<typeof hook>) => {
+    act(() => r.result.current.start(football!));
+    for (let i = 0; i < 3; i++) voice.finish();
+  };
+
+  it("chào ở bài đầu, bài sau thì không", () => {
+    const r = hook();
+    act(() => r.result.current.start(football!));
+    expect(voice.said[0]).toBe(`${COMMON.hello} ${football!.intro}`);
+    act(() => r.result.current.start(star!));
+    expect(voice.said[1]).toBe(star!.intro);
+  });
+
+  it("bước thân người → Annie 3D diễn; báo xong thì chờ bé", () => {
+    const r = hook();
+    toDemo(r);
+    const move = r.result.current.move!;
+    expect(move).toMatchObject({ action: "wait", slow: false });
+    voice.finish();
+    act(() => r.result.current.moveEnded(move.id));
+    expect(r.result.current.state!.phase).toBe("waiting");
+  });
+
+  it("mất WebGL giữa lúc làm mẫu → bước vẫn đi tiếp", () => {
+    const r = hook(true);
+    toDemo(r);
+    voice.finish();
+    r.rerender({ world: false });
+    run(ACTION_MS.wait);
+    expect(r.result.current.state!.phase).toBe("waiting");
+  });
+
+  it("cảnh 3D không báo xong → tự chốt", () => {
+    const r = hook(true);
+    toDemo(r);
+    voice.finish();
+    run(ACTION_MS.wait * SLOW * 3);
+    expect(r.result.current.state!.phase).toBe("waiting");
+  });
+
+  it("tab bị ẩn → đồng hồ im lặng dừng", () => {
+    const r = hook(false);
+    toDemo(r);
+    voice.finish();
+    run(ACTION_MS.wait);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    run(600_000);
+    expect(r.result.current.state!.phase).toBe("waiting");
+    hidden.mockReturnValue(false);
+    run(9_000);
+    expect(r.result.current.state!.phase).toBe("waiting");
+    run(1_500);
+    expect(voice.said.at(-1)).toBe(COMMON.waiting);
+  });
+
+  it("ngủ → Annie làm động tác ngủ", () => {
+    const r = hook(false);
+    toDemo(r);
+    voice.finish();
+    run(ACTION_MS.wait);
+    for (let i = 0; i < 4; i++) {
+      run(46_000);
+      voice.finish();
+      run(ACTION_MS.wait * SLOW);
+    }
+    expect(r.result.current.state!.phase).toBe("asleep");
+    expect(r.result.current.move!.action).toBe("sleep");
+  });
+
+  it("tiếng của bài cũ kết thúc muộn không đẩy bài mới", () => {
+    const r = hook();
+    act(() => r.result.current.start(football!));
+    act(() => r.result.current.start(star!));
+    voice.finish(0);
+    expect(r.result.current.state).toMatchObject({ phase: "intro" });
+    expect(r.result.current.state!.lesson.id).toBe("star");
+  });
+
+  it("rời trang → tắt tiếng", () => {
+    const r = hook();
+    act(() => r.result.current.start(football!));
+    r.unmount();
+    expect(voice.stops).toBeGreaterThan(0);
+  });
+});
+
+describe("/talk có bài làm cùng Annie", () => {
+  async function open(lessons = lessonsFor(false)) {
+    const session = new MockLiveSession({ speech: null, thinkMs: 20, stepMs: 60 });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const stop = vi.spyOn(session, "stop");
+    const startMic = vi.spyOn(session, "start");
+    const sendText = vi.spyOn(session, "sendText");
+    const ui = render(<TalkScreen forceMock createSession={async () => session} lessons={lessons} lessonVoice={voice} />);
+    await act(async () => {});
+    return { ...ui, fetchSpy, stop, startMic, sendText };
+  }
+
+  it("chạm thẻ bài → dừng phiên giọng nói, không mở mic, không gọi mạng; xong bài về màn chào", async () => {
+    const t = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Làm cùng Annie: Đá bóng" }));
+    expect(t.stop).toHaveBeenCalled();
+    expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("lesson"); // jsdom không có 3D → tranh trên bảng
+    for (let i = 0; i < 3; i++) voice.finish();
+    for (const step of football!.steps) {
+      expect(voice.said.at(-1)).toBe(step.say);
+      voice.finish();
+      run(4_000);
+      fireEvent.click(screen.getByRole("button", { name: "Xong rồi" }));
+      expect(voice.said.at(-1)).toBe(step.praise);
+      voice.finish();
+    }
+    expect(voice.said.at(-1)).toBe(football!.ending);
+    voice.finish();
+    voice.finish();
+    expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("hero");
+    expect(screen.queryByRole("button", { name: "Xong rồi" })).toBeNull();
+    expect(t.startMic).not.toHaveBeenCalled();
+    expect(t.sendText).not.toHaveBeenCalled();
+    expect(t.fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("bài gấp giấy hiện trên bảng hình; tay = giúp; không có nút mic trong bài", async () => {
+    const t = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Làm cùng Annie: Gấp ngôi sao" }));
+    expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("lesson");
+    voice.finish();
+    voice.finish();
+    expect(t.container.querySelector(".pa-lesson .ht-stage")).not.toBeNull();
+    expect(t.container.querySelector(".pa-mic")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Giúp bé" }));
+    expect(voice.said.at(-1)).toBe(star!.steps[0]!.hints[0]);
+  });
+
+  it("nút nhà → Annie chào rồi về màn chào", async () => {
+    const t = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Làm cùng Annie: Đá bóng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Về với Annie" }));
+    expect(voice.said.at(-1)).toBe(COMMON.bye);
+    voice.finish();
+    expect(t.container.querySelector(".pa-talk")!.getAttribute("data-scene")).toBe("hero");
+  });
+
+  it("bản production không có bài nháp; bản dev ghi rõ là nháp", async () => {
+    await open(lessonsFor(true));
+    expect(screen.queryByRole("button", { name: new RegExp(bike!.title) })).toBeNull();
+    cleanup();
+    await open();
+    expect(screen.getByRole("button", { name: new RegExp(bike!.title) }).textContent).toMatch(/Nháp/);
+  });
+});

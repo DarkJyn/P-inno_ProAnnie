@@ -12,7 +12,7 @@ export const STAR_LESSON: Lesson = {
   ageBands: ["4-5", "5-6", "lop1", "lop2"],
   kind: "hands",
   intro: "Mình cùng gấp một ngôi sao giấy nhé!",
-  materials: [{ say: "Bé nhờ ba mẹ cắt một dải giấy thật dài nhé.", picture: "rectangle", adult: true }],
+  materials: [{ say: "Bé nhờ ba mẹ cắt một dải giấy thật dài nhé.", picture: "rectangle", adult: true, guide: { guideId: "star", step: 0 } }],
   steps: [
     step("strip", 0, "Bé đặt dải giấy nằm ngang trước mặt nhé.", ["Bé vuốt nhẹ cho giấy thẳng ra.", "Dải giấy nằm dài như con đường ấy."], "Bé chuẩn bị khéo quá!", true),
     step("loop", 2, "Bé uốn một vòng tròn, rồi luồn đầu giấy qua vòng.", ["Giống như mình thắt một cái nút.", "Bé giữ vòng tròn, ba mẹ luồn giấy giúp nhé."], "Bé kiên nhẫn quá!", true),

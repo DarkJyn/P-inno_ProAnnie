@@ -14,10 +14,9 @@ export const BIKE_LESSON: Lesson = {
   picture: "bike",
   ageBands: ["4-5", "5-6", "lop1", "lop2"],
   kind: "prepare",
-  intro: "Mình tập chuẩn bị đi xe đạp nhé! Bé gọi ba mẹ tới cùng nào.",
+  intro: "Mình tập chuẩn bị đi xe đạp nhé!",
   materials: [
-    { say: "Bé gọi ba mẹ tới ngồi cùng nhé.", picture: "adult", adult: true },
-    { say: "Bé nhờ ba mẹ lấy mũ bảo hiểm nhé.", picture: "backpack", adult: true },
+    { say: "Bé gọi ba mẹ tới, mang theo mũ bảo hiểm nhé.", picture: "adult" },
   ],
   steps: [
     step("helmet", "helmet", "girl", "Bé đội mũ, nhờ ba mẹ cài quai giúp nhé.", ["Mũ nằm ngay ngắn, che trán của bé.", "Ba mẹ xem quai vừa chưa giúp bé nhé."], "Bé cẩn thận quá!"),

@@ -94,7 +94,10 @@ export function useIllustration(plan: VisualPlan | null): IllustrationState {
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
 
   useEffect(() => {
-    if (!plan) return;
+    if (!plan) {
+      setState(IDLE); // cất hình (bắt đầu bài làm-cùng-bé); stream cũ đã bị huỷ ở cleanup
+      return;
+    }
     const ac = new AbortController();
     const mySeq = ++seqRef.current;
     let acc = "";
