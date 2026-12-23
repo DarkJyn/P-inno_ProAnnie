@@ -7,7 +7,9 @@
  */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import type { AnnieAction } from "@proannie/contracts";
 import type { AnnieState } from "@proannie/edukit";
+import { ACTION_MS, SLOW, poseFor, type Pose } from "./annieMoves";
 
 export interface AnnieWorldHandle {
   setState(state: AnnieState): void;
@@ -15,6 +17,8 @@ export interface AnnieWorldHandle {
   setAnchor(el: HTMLElement | null): void;
   /** prefers-reduced-motion: tắt mọi vòng lặp, chỉ giữ tư thế tĩnh theo trạng thái. */
   setStill(still: boolean): void;
+  /** Annie làm mẫu một động tác rồi gọi `onEnd` một lần; động tác mới hoặc `null` thay động tác cũ (không gọi onEnd cũ). */
+  play(action: AnnieAction | null, slow: boolean, onEnd: () => void): void;
   dispose(): void;
 }
 
@@ -207,8 +211,36 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
     blob(MAT.skin, p, 0, -0.66, 0, 0.18);
     return p;
   });
-  blob(MAT.shoe, annie, -0.28, -2.33, 0.14, 0.25, 0.16, 0.36);
-  blob(MAT.shoe, annie, 0.28, -2.33, 0.14, 0.25, 0.16, 0.36);
+  // Chân: hông → gối → giày. Tư thế đứng đặt giày đúng chỗ cũ nên khung neo (ANNIE_H, FEET) không đổi.
+  const legs = [-1, 1].map((s) => {
+    const hip = new THREE.Group();
+    hip.position.set(s * 0.28, -1.86, 0);
+    annie.add(hip);
+    M(new THREE.CapsuleGeometry(0.13, 0.16, 8, 16), MAT.skin, hip).position.y = -0.1;
+    const knee = new THREE.Group();
+    knee.position.y = -0.22;
+    hip.add(knee);
+    M(new THREE.CapsuleGeometry(0.125, 0.1, 8, 16), MAT.white, knee).position.y = -0.1;
+    blob(MAT.shoe, knee, 0, -0.25, 0.14, 0.25, 0.16, 0.36);
+    return { hip, knee, s };
+  });
+  // Đồ dùng khi làm mẫu: bóng mềm, mũ bảo hiểm.
+  const BALL_R = 0.34;
+  const ball = new THREE.Group();
+  ball.visible = false;
+  rig.add(ball);
+  blob(MAT.white, ball, 0, 0, 0, BALL_R);
+  for (const [x, y, z] of [[0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]] as const) {
+    const dot = M(new THREE.SphereGeometry(BALL_R * 1.02, 20, 12, 0, Math.PI * 2, 0, 0.42), MAT.shirt, ball, false);
+    dot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y, z));
+  }
+  const helmet = new THREE.Group();
+  helmet.visible = false;
+  head.add(helmet);
+  M(new THREE.SphereGeometry(1.24, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.42), MAT.shoe, helmet).position.y = 0.12;
+  const brim = M(new THREE.TorusGeometry(1.2, 0.07, 12, 48), MAT.white, helmet);
+  brim.rotation.x = Math.PI / 2;
+  brim.position.y = 0.42;
   M(new THREE.CylinderGeometry(1.55, 1.65, 0.12, 64), MAT.stage, rig).position.y = -2.54;
 
   // ------------------------------------------------------------------ thế giới (y = 0 là mặt cỏ dưới chân Annie)
@@ -288,6 +320,8 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
 
   // ------------------------------------------------------------------ trạng thái
   let state: AnnieState = "idle";
+  let act: { action: AnnieAction; ms: number; at: number; onEnd: (() => void) | null } | null = null;
+  let helmetOn = false;
   let still = false;
   let anchor: HTMLElement | null = null;
   let clock = 0;
@@ -436,7 +470,25 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
         else g.aL = -1.75 - Math.sin(t * 3) * 0.12;
       }
     }
-    const k = still ? 1 : 1 - Math.exp(-dt * 9);
+    // Đang làm mẫu: tay chân theo động tác; xong thì về tư thế thường (riêng ngủ thì giữ).
+    let pose: Pose | null = null;
+    if (act) {
+      act.at = Math.min(act.ms, act.at + dt * 1000);
+      const done = act.at >= act.ms;
+      // reduced-motion: một tư thế tĩnh tiêu biểu thay cho chuyển động
+      pose = poseFor(act.action, still && !done ? 0.62 : act.at / act.ms);
+      if (act.action === "helmet") helmetOn = true;
+      if (!done || act.action === "sleep") {
+        happy = false;
+        Object.assign(g, { aL: pose.armL, aR: pose.armR, hy: g.hy * 0.4, hz: pose.tilt, lean: pose.lean, y: pose.hop });
+      }
+      if (done && act.onEnd) {
+        const end = act.onEnd;
+        act.onEnd = null;
+        end();
+      }
+    }
+    const k = still ? 1 : 1 - Math.exp(-dt * (act ? 16 : 9));
     (Object.keys(g) as (keyof typeof g)[]).forEach((n) => {
       cur[n] = damp(cur[n], g[n], k);
     });
@@ -453,11 +505,24 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
     head.position.y = Math.sin(t * 2) * 0.02;
     annie.position.y = cur.y + (moving ? Math.abs(Math.sin(t * 9)) * 0.22 : 0);
     annie.rotation.x = cur.lean;
-    annie.rotation.y = cur.hy * 0.3;
+    annie.rotation.y = cur.hy * 0.3 + (pose?.turn ?? 0);
+    legs.forEach((l, i) => {
+      l.hip.rotation.x = -(pose ? (i ? pose.hipR : pose.hipL) : 0);
+      l.hip.rotation.z = l.s * (pose ? (i ? pose.splayR : pose.splayL) : 0);
+      l.knee.rotation.x = pose ? (i ? pose.kneeR : pose.kneeL) : 0;
+    });
+    ball.visible = !!pose?.ball;
+    if (pose?.ball) {
+      ball.position.set(pose.ball.x, -2.48 + BALL_R + pose.ball.y, pose.ball.z);
+      ball.rotation.z = -pose.ball.x / BALL_R;
+    }
+    helmet.visible = helmetOn;
+    helmet.position.y = pose?.helmet ?? 0;
     body.scale.y = 1 + Math.sin(t * 2) * 0.015;
     arms[0]!.rotation.z = cur.aL;
     arms[1]!.rotation.z = cur.aR;
-    const blink = !still && !happy && t % 3.4 < 0.13 ? 0.08 : 1;
+    arms[0]!.rotation.x = arms[1]!.rotation.x = -(pose?.armFwd ?? 0);
+    const blink = !still && !happy && t % 3.4 < 0.13 ? 0.08 : pose?.eyesShut ? 0.08 : 1;
     for (const e of eyes) {
       e.open.visible = !happy;
       e.arc.visible = happy;
@@ -493,6 +558,10 @@ export function createAnnieWorld(canvas: HTMLCanvasElement, opts: { onLost?: () 
     },
     setStill(b) {
       still = b;
+    },
+    play(action, slow, onEnd) {
+      if (!action) helmetOn = false;
+      act = action ? { action, ms: ACTION_MS[action] * (slow ? SLOW : 1), at: 0, onEnd } : null;
     },
     dispose() {
       disposed = true;
