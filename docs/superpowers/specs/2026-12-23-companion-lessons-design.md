@@ -64,7 +64,8 @@ Chủ dự án giao người viết chọn; hướng 2 được chọn vì phầ
 **Dịch vụ nghe và đọc** (máy chủ không có GPU, chỉ dùng API [CDA])
 1. OpenAI: phải được duyệt không lưu dữ liệu; các model đọc riêng ngừng hoạt động ngày 06/01/2027; giọng tối ưu cho tiếng Anh.
 2. FPT.AI: tài liệu công khai chỉ có gửi file, đọc mất 5 giây đến 2 phút. Quá chậm. Viettel và Zalo: chưa đọc được tài liệu.
-3. **Azure Speech (chọn).** Có vi-VN theo thời gian thực và nhiều giọng Việt; [tài liệu](https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/speech-service/speech-to-text/data-privacy-security) ghi âm thanh thời gian thực chỉ xử lý trong bộ nhớ, không lưu. Không thấy điều khoản cấm dùng cho trẻ em trong các trang đã đọc, nhưng cũng chưa có câu cho phép rõ ràng: **cần hỏi Microsoft bằng văn bản trước khi phát hành**.
+3. Azure Speech: có vi-VN theo thời gian thực, giọng HoaiMy và giọng HD, âm thanh thời gian thực không lưu; không thấy điều khoản nào về trẻ em. **Phương án dự phòng.**
+4. **Soniox (chọn, chủ dự án đã có key [CDA]).** Một nhà cung cấp cho cả nghe và đọc tiếng Việt; tự nhận ra hết câu theo nghĩa; nhận danh sách từ gợi ý; [không lưu âm thanh và chữ thời gian thực, không dùng để huấn luyện](https://docs.soniox.com/security-and-privacy.mdx). [Giá công bố](https://soniox.com/pricing): nghe $0,12/giờ, đọc $0,70/giờ. Điểm vướng: [điều khoản](https://soniox.com/policies/terms-of-service) mục 9 ghi việc dùng với "children's information" có thể cần thỏa thuận bằng văn bản trước, và chính sách riêng tư ghi dịch vụ không hướng tới người dưới 18 tuổi. **Chỉ thử bằng giọng người lớn cho tới khi có xác nhận bằng văn bản** (support@soniox.com).
 
 **Phân loại ý định**
 1. Jev đứng trước: chỉ nhận chữ; một [nghiên cứu](https://arxiv.org/pdf/2610.17820) đo 27% câu vô hại bị báo nhầm; chưa có số liệu tiếng Việt; [chính sách](https://typesafe.ai/legal/privacy-policy) ghi dịch vụ không hướng tới trẻ em.
@@ -172,14 +173,14 @@ Trong ba bài mẫu, **chỉ bài xe đạp cần duyệt**.
 
 ```
  Trình duyệt                          Máy chủ ProAnnie                  Dịch vụ
- mic ───────── âm thanh trực tiếp (token ngắn hạn) ──────────────────► Azure nghe
+ mic ───────── âm thanh trực tiếp (token ngắn hạn) ──────────────────► Soniox nghe
  chữ ◄──────────────────────────────────────────────────────────────── (không lưu)
   │
   ├─ lệnh trong bài? → LessonPlayer + tiếng thu sẵn (không gọi AI)
   │
   └─ còn lại ───────► POST /api/voice/turn (SSE)
                         kiểm tra ∥ soạn trả lời ─────────────────────► Claude
-                        kiểm từng câu, rồi đọc ──────────────────────► Azure đọc
+                        kiểm từng câu, rồi đọc ──────────────────────► Soniox đọc
  Annie nói + hình ◄──── nhãn, chữ, hình, tiếng
 ```
 
@@ -243,11 +244,13 @@ Hàm thuần `(trạng thái, sự kiện) → (trạng thái, việc cần làm
 - `VisualPlan` được kiểm cùng câu trả lời trước khi gửi cho client. Chữ trong hình mà không có trong plan hay từ vựng mặc định của EduKit phải qua luật cục bộ; không đạt thì dùng fixture.
 - Mỗi câu mang số bước của hình; khi câu bắt đầu phát, client làm nổi bước đó. Cách này thay cho `focus_step`.
 
-### 7.5 Nghe và đọc bằng Azure Speech
-- **Nghe:** trình duyệt gửi tiếng thẳng tới Azure bằng token ngắn hạn do `/api/speech-token` cấp (cùng lớp bảo vệ như `/api/live-token`). Chữ có dần trong lúc bé nói nên hết câu là gần như có kết quả. Truyền danh sách cụm từ gồm lệnh trong bài và tên đồ vật để tăng độ đúng. Không dùng chế độ batch hay lưu nhật ký.
-- **Đọc:** máy chủ gọi Azure sau khi câu đã đạt kiểm tra. Nghe thử HoaiMy và các giọng HD tiếng Việt để chọn; đổi giọng thì tạo lại tiếng thu sẵn.
-- Hai phần nằm sau interface riêng, đổi nhà cung cấp không ảnh hưởng `LessonPlayer`.
-- Chi phí: chưa đọc được bảng giá. Phải tính theo phút trước khi mở cho nhiều gia đình.
+### 7.5 Nghe và đọc bằng Soniox
+- **Nghe:** trình duyệt mở WebSocket thẳng tới Soniox (`stt-rt-v6`, `pcm_s16le` 16 kHz, `language_hints: ["vi"]`) bằng key tạm do `/api/speech-token` cấp: dùng một lần, hết hạn nhanh, giới hạn thời lượng phiên, cùng lớp bảo vệ như `/api/live-token`. Danh sách từ gợi ý gồm lệnh trong bài và tên đồ vật.
+- **Hết lượt:** dùng nhận biết hết câu của Soniox. `max_endpoint_delay_ms` ngắn khi chờ lệnh, dài hơn khi hỏi tự do vì trẻ hay ngập ngừng. `SilenceDetector` hiện có làm lưới an toàn.
+- **Đọc:** máy chủ gọi `tts-rt-v2` sau khi câu đã đạt kiểm tra. Nghe thử vài giọng trẻ trung, ấm để chọn; đổi giọng thì tạo lại tiếng thu sẵn. Không nhân bản giọng người thật.
+- Không gửi định danh của bé trong `client_reference_id`.
+- Nghe và đọc nằm sau interface riêng để chuyển sang Azure khi Soniox không đồng ý bằng văn bản hoặc chất lượng không đạt.
+- Giới hạn mặc định 10 luồng nghe cùng lúc; đủ cho bản đầu, phải xin nâng khi mở rộng.
 
 ### 7.6 Nối vào app
 - Thêm một `VoiceSession` mới (`mode: "turn"`). `useTalk` và `TalkScreen` hiện rẽ nhánh theo `live`/`mock` ở nhiều chỗ, nên phải rà từng nhánh; thay bằng cờ khả năng (có mic, có giọng riêng…) thay vì thêm nhánh thứ ba. Thêm sự kiện `lessonCommand`, `startLesson`, `distress`. `LessonPlayer` nằm cạnh `useTalk`, dùng chung mic và loa.
@@ -260,7 +263,7 @@ Hàm thuần `(trạng thái, sự kiện) → (trạng thái, việc cần làm
 - Gỡ `/api/howto`; `HowtoStage` và morph được giữ cho bài gấp giấy.
 - Con số 24/24 ở trên chỉ đo phần vẽ. Haiku viết lời Annie, viết plan và phân loại an toàn **chưa được đo**; phải có benchmark riêng trước bước 4 ở mục 11.
 - Gỡ `/api/live-token`, `liveSession.ts`, phần Gemini trong `voice/config.ts`, `packages/illustrator/src/illustrator.ts` và khai báo tool trong `contracts`, rồi gỡ `@google/genai`. Benchmark cũ giữ kết quả, bỏ script gọi Gemini.
-- Không có `ANTHROPIC_API_KEY` hoặc `AZURE_SPEECH_KEY` → mock mode như hiện nay; ba bài mẫu vẫn chạy trọn bằng tiếng thu sẵn và hai hình chạm.
+- Không có `ANTHROPIC_API_KEY` hoặc `SONIOX_API_KEY` → mock mode như hiện nay; ba bài mẫu vẫn chạy trọn bằng tiếng thu sẵn và hai hình chạm.
 
 ## 8. Nghe giọng trẻ khi không có bản ghi
 
@@ -272,11 +275,11 @@ Rủi ro lớn nhất: không tìm thấy số liệu về nhận dạng giọng
 
 ## 9. An toàn, quyền riêng tư, pháp lý
 
-- Màn đồng ý viết lại: tiếng bé gửi thẳng tới Microsoft Azure để chuyển thành chữ và không được lưu; phần chữ gửi tới Anthropic để soạn trả lời. Tăng phiên bản đồng ý để ba mẹ xem lại.
+- Màn đồng ý viết lại: tiếng bé gửi thẳng tới Soniox để chuyển thành chữ và không được lưu; phần chữ gửi tới Anthropic để soạn trả lời. Tăng phiên bản đồng ý để ba mẹ xem lại.
 - Cổng người lớn trước màn đồng ý và `/parents`: giữ nút 3 giây rồi trả lời một phép nhân viết bằng chữ.
 - Annie tự giới thiệu là máy ở đầu buổi (Điều 11 Luật Trí tuệ nhân tạo 134/2025). Tiếng tạo sẵn có siêu dữ liệu ghi là do AI tạo.
 - [Anthropic yêu cầu](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors) sản phẩm cho trẻ có kiểm soát người dùng, lọc nội dung, theo dõi và báo cáo, tài liệu cho trẻ, công bố tuân thủ. Phần này có cổng người lớn, bộ lọc, nút "Báo lỗi nội dung" trong `/parents` (ưu tiên thấp, làm cuối; mở email soạn sẵn tới địa chỉ cấu hình ở biến môi trường `REPORT_EMAIL`, kèm giờ, loại nhãn và phiên bản model; nội dung do người lớn tự mô tả), bộ đếm số lần mỗi nhãn không kèm lời bé, và trang công bố.
-- **Cần luật sư trước khi phát hành:** phân loại rủi ro theo [Quyết định 33/2026](https://lawplayer.com/vn/act/vn-congbao-469951) và nghĩa vụ thông báo Bộ KH&CN; mẫu đồng ý theo Luật BVDLCN; chuyển tiếng và chữ của bé ra nước ngoài (Azure không có vùng Việt Nam); bài xanh do AI soạn trong khuôn có bị xem là "nguồn dữ liệu không kiểm soát" không. Khuôn cố định, không chấm điểm và không phân tích cảm xúc được chọn một phần để tránh các mục rủi ro cao về giáo dục.
+- **Cần luật sư trước khi phát hành:** phân loại rủi ro theo [Quyết định 33/2026](https://lawplayer.com/vn/act/vn-congbao-469951) và nghĩa vụ thông báo Bộ KH&CN; mẫu đồng ý theo Luật BVDLCN; chuyển tiếng và chữ của bé ra nước ngoài (Soniox có vùng Mỹ, EU, Nhật, Ấn Độ, không có Việt Nam); bài xanh do AI soạn trong khuôn có bị xem là "nguồn dữ liệu không kiểm soát" không. Khuôn cố định, không chấm điểm và không phân tích cảm xúc được chọn một phần để tránh các mục rủi ro cao về giáo dục.
 
 ## 10. Kiểm thử và nghiệm thu
 
@@ -291,9 +294,9 @@ Rủi ro lớn nhất: không tìm thấy số liệu về nhận dạng giọng
 ## 11. Thứ tự làm
 
 0. **Bản đang chạy:** ngừng gọi Gemini, tùy chủ dự án quyết định thời điểm.
-1. Dữ liệu ba bài, `LessonPlayer`, dựng khớp Annie, chọn giọng Azure và tạo tiếng thu sẵn.
+1. Dữ liệu ba bài, `LessonPlayer`, dựng khớp Annie, thử Soniox bằng giọng người lớn (độ đúng, độ trễ, giọng đọc), chọn giọng và tạo tiếng thu sẵn.
 2. Ba bài chạy trọn bằng tiếng thu sẵn và chạm, chưa cần mic. **Mốc xem thử đầu tiên.**
-3. Nghe bằng Azure, lệnh giọng nói trong bài.
+3. Nghe bằng Soniox, lệnh giọng nói trong bài.
 4. Hỏi tự do với bộ kiểm tra; chuyển phần vẽ và Studio sang Claude.
 5. Claude soạn bài nhóm xanh, kho bài tự lớn.
 6. Gỡ Gemini, cổng người lớn, màn đồng ý mới, thử với bé.
