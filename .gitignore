@@ -8,3 +8,4 @@ coverage
 next-env.d.ts
 apps/web/bench/*.log
 .superpowers/
+apps/web/bench/results/voices/
