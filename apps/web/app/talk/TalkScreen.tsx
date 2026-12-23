@@ -4,7 +4,7 @@
  * nép sang trái khi có hình và tấm bảng trượt vào (data-scene="lesson"). Không có WebGL → Annie SVG như cũ.
  * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ: bé hỏi bằng giọng hoặc chạm thẻ hình. Mic lỗi → vẫn dùng thẻ hình.
  * Bài làm cùng Annie (src/lessons) chạy ngay tại đây bằng tiếng và chạm: bảng hình hoặc ngôi sao = xong, bàn tay = giúp.
- * Bài vận động: Annie ở giữa làm mẫu (data-scene="play"); bài gấp giấy: hình trên bảng ("lesson"). Trong bài không mở mic.
+ * Bài vận động: Annie ở giữa làm mẫu (data-scene="play"); bài gấp giấy: hình trên bảng ("lesson"). Trong bài bé nói được "xong rồi", "khó quá", "làm lại" (LISTEN).
  * Nút nhà đưa bé từ bảng hình về màn chào. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm). Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
  */
 import { useEffect, useRef, useState } from "react";
@@ -18,8 +18,9 @@ import { VisualStage } from "@/stage/VisualStage";
 import { AnnieWorld } from "@/world/AnnieWorld";
 import { isDraft, lessonsFor } from "@/lessons";
 import { LessonBoard } from "@/lessons/LessonBoard";
+import { createLessonEar, type LessonEar } from "@/lessons/ear";
 import { useLesson, type LessonRun } from "@/lessons/useLesson";
-import { canAnswer, type PlayerState } from "@/lessons/player";
+import { canAnswer, canHear, type PlayerState } from "@/lessons/player";
 import { lessonVoiceAvailable, type LessonVoice } from "@/lessons/voice";
 import { Icon, type IconName } from "@/stage/icons";
 import { VoiceDebugPanel } from "./VoiceDebugPanel";
@@ -35,6 +36,9 @@ const SUGGESTIONS: { q: string; pic: string }[] = [
 ];
 
 const LESSONS = lessonsFor(process.env.NODE_ENV === "production");
+
+/** [DEMO Gemini] Nghe lệnh của bé trong bài. Bật sẵn khi chạy dev; production phải tự bật bằng build arg. */
+const LISTEN = process.env.NEXT_PUBLIC_LESSON_LISTEN ? process.env.NEXT_PUBLIC_LESSON_LISTEN === "1" : process.env.NODE_ENV === "development";
 
 const STATUS: Record<AnnieState | "connecting" | "error", string> = {
   idle: "Bấm mic để nói",
@@ -113,11 +117,13 @@ export interface TalkScreenProps {
   lessons?: Lesson[];
   /** Test hook. */
   lessonVoice?: LessonVoice;
+  /** Test hook. */
+  lessonEar?: LessonEar;
   /** Ẩn thẻ bài khi máy không phát được tiếng Việt (mặc định ở production: bé không đọc được chữ). */
   requireVoice?: boolean;
 }
 
-export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lessonVoice, requireVoice = process.env.NODE_ENV === "production" }: TalkScreenProps) {
+export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lessonVoice, lessonEar, requireVoice = process.env.NODE_ENV === "production" }: TalkScreenProps) {
   const t = useTalk({ forceMock, createSession });
   const [captions, setCaptions] = useState(true);
   const [info, setInfo] = useState(false);
@@ -127,7 +133,9 @@ export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lesson
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [world, setWorld] = useState(false);
   const prevVoice = useRef(t.voiceState);
-  const ls = useLesson({ world, voice: lessonVoice });
+  const [ear] = useState(() => lessonEar ?? (LISTEN ? createLessonEar() : null));
+  // Chế độ thử nghiệm không gọi mạng nên cũng không nghe.
+  const ls = useLesson({ world, voice: lessonVoice, ear: t.mode === "live" || lessonEar ? ear : null });
   const doing = ls.state;
   const [voiceOk, setVoiceOk] = useState(!requireVoice);
   useEffect(() => {
@@ -398,6 +406,8 @@ function lessonAnnie(ls: LessonRun): AnnieState {
   const s = ls.state!;
   if (s.phase === "praise" || s.phase === "ending") return "happy";
   if (s.phase === "asleep") return "idle";
+  if (ls.thinking) return "thinking";
+  if (s.canTalk && canHear(s)) return "listening";
   return s.audioDone ? "idle" : "speaking";
 }
 
@@ -468,6 +478,9 @@ function InfoModal({ onClose, mode }: { onClose: () => void; mode: VoiceSessionM
             ? "Đang ở chế độ thử nghiệm: bé chạm thẻ câu hỏi, Annie trả lời bằng kịch bản mẫu ngay trên máy."
             : "Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé."}
         </p>
+        {mode === "live" && LISTEN ? (
+          <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie chờ bé. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”. Bản thử: chỉ người lớn dùng.</p>
+        ) : null}
         <p>Bé có thể chạm vào Annie hoặc nút tay để ngắt lời. Nút phụ đề bật/tắt chữ cạnh Annie.</p>
         <p className="pa-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Bản v1 — cần luật sư rà soát.</p>
         <Link href="/parents" className="pa-btn pa-btn--primary">

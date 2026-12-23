@@ -11,10 +11,13 @@ export interface LessonVoice {
 }
 
 export interface LessonVoiceOptions {
-  /** câu → tên file trong /lessons/. */
+  /** từng câu (xem sentencesOf) → tên file trong /lessons/. */
   clips?: Record<string, string>;
   speaker?: BrowserSpeaker | null;
 }
+
+/** Tiếng được thu theo từng câu; một lời của Annie phát nối các câu. */
+export const sentencesOf = (text: string): string[] => (text.match(/[^.!?]+[.!?]*/g) ?? []).map((s) => s.trim()).filter(Boolean);
 
 const silentMs = (text: string) => Math.max(900, 60 * text.length);
 const giveUpMs = (text: string) => 4000 + 120 * text.length;
@@ -64,19 +67,32 @@ export function createLessonVoice(opts: LessonVoiceOptions = {}): LessonVoice {
         }, giveUpMs(text));
         speaker.speak(text, { onEnd: end });
       };
-      const file = clips[text];
-      if (!file || typeof Audio === "undefined") return fallback();
-      audio = new Audio(`/lessons/${file}`);
-      audio.onended = end;
-      audio.onerror = fallback;
-      timer = setTimeout(() => {
-        // Đã phát mà không báo hết → coi như xong. Mạng chậm, chưa phát được → bỏ file để nó không vang chồng câu sau.
-        const heard = (audio?.currentTime ?? 0) > 0;
+      const files = sentencesOf(text).map((s) => clips[s]);
+      if (!files.length || files.some((f) => !f) || typeof Audio === "undefined") return fallback();
+      let heard = false; // đã phát được gì chưa: rồi thì lỗi giữa chừng coi như xong, không đọc lại từ đầu
+      const broken = () => {
         audio?.pause();
         if (heard) end();
         else fallback();
+      };
+      const play = (i: number) => {
+        if (!live || speaking) return;
+        if (i === files.length) return end();
+        const a = (audio = new Audio(`/lessons/${files[i]}`));
+        a.onended = () => {
+          if (a !== audio) return;
+          heard = true;
+          play(i + 1);
+        };
+        a.onerror = broken;
+        a.play()?.catch?.(broken);
+      };
+      timer = setTimeout(() => {
+        // Đã phát mà không báo hết → coi như xong. Mạng chậm, chưa phát được → bỏ file để nó không vang chồng câu sau.
+        heard ||= (audio?.currentTime ?? 0) > 0;
+        broken();
       }, giveUpMs(text));
-      audio.play()?.catch?.(fallback);
+      play(0);
     },
   };
 }

@@ -6,10 +6,15 @@ import { TalkScreen } from "../../app/talk/TalkScreen";
 import { MockLiveSession } from "@/voice/mockSession";
 import { CONSENT_KEY } from "@/session/consent";
 import { COMMON, lessonsFor } from "@/lessons";
+import type { LessonCommand } from "@/lessons/command";
+import type { EarHooks, LessonEar } from "@/lessons/ear";
 import type { LessonVoice } from "@/lessons/voice";
 import { football, star } from "./fixtures";
 import { useLesson } from "@/lessons/useLesson";
 import { ACTION_MS, SLOW } from "@/world/annieMoves";
+
+// Coi như chưa có tiếng thu sẵn, để test được máy không có giọng Việt.
+vi.mock("@/lessons/clips.json", () => ({ default: { voice: null, clips: {} } }));
 
 /** Giọng giả: giữ onEnd để test tự quyết lúc Annie nói xong. */
 class FakeVoice implements LessonVoice {
@@ -134,6 +139,73 @@ describe("useLesson", () => {
     act(() => r.result.current.start(football));
     r.unmount();
     expect(voice.stops).toBeGreaterThan(0);
+  });
+});
+
+describe("bé nói lệnh trong bài", () => {
+  function fakeEar(ok = true) {
+    const e = { hooks: null as EarHooks | null, token: null as string | null, closed: 0 };
+    const ear: LessonEar = {
+      open: async (h) => ((e.hooks = h), ok),
+      listen: (t) => void (e.token = t),
+      close: () => void e.closed++,
+    };
+    return { e, ear };
+  }
+  async function begin(ok = true) {
+    const { e, ear } = fakeEar(ok);
+    const r = renderHook(() => useLesson({ world: false, voice, ear }));
+    await act(async () => r.result.current.start(star));
+    const says = (cmd: LessonCommand, token = e.token!) => act(() => e.hooks!.onCommand(cmd, token));
+    return { e, r, says };
+  }
+
+  it("chỉ nghe lúc Annie chờ; xong rồi / khó quá / làm lại = sao / tay / chạm Annie", async () => {
+    const { e, r, says } = await begin();
+    expect(voice.said[0]).toBe(`${COMMON.helloTalk} ${star.intro}`);
+    expect(e.token).toBeNull();
+    voice.finish();
+    expect(e.token).toBeNull(); // Annie đang nói câu lấy đồ
+    voice.finish();
+    expect(e.token).toBe("material:0");
+    says("done");
+    expect(voice.said.at(-1)).toBe(star.steps[0]!.say);
+    expect(e.token).toBeNull();
+    voice.finish();
+    expect(e.token).toBe("step:0");
+    says("help");
+    expect(voice.said.at(-1)).toBe(star.steps[0]!.hints[0]);
+    voice.finish();
+    act(() => r.result.current.moveEnded(r.result.current.demo?.cue ?? r.result.current.state!.cue));
+    says("again");
+    expect(voice.said.at(-1)).toBe(star.steps[0]!.say);
+  });
+
+  it("không phải lệnh, hoặc câu trả lời về muộn khi đã sang bước → không làm gì", async () => {
+    const { says } = await begin();
+    voice.finish();
+    voice.finish();
+    says("none");
+    says("done", "step:4");
+    expect(voice.said.at(-1)).toBe(star.materials[0]!.say);
+  });
+
+  it("mic bị chặn → vẫn mở bài, dặn bé chạm", async () => {
+    const { e } = await begin(false);
+    expect(voice.said[0]).toBe(`${COMMON.hello} ${star.intro}`);
+    voice.finish();
+    voice.finish();
+    expect(e.token).toBeNull();
+  });
+
+  it("hết bài và rời trang → đóng mic", async () => {
+    const { e, r } = await begin();
+    act(() => r.result.current.tap("home"));
+    voice.finish();
+    expect(r.result.current.state).toBeNull();
+    expect(e.closed).toBe(1);
+    r.unmount();
+    expect(e.closed).toBe(2);
   });
 });
 

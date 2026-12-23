@@ -34,6 +34,8 @@ export interface PlayerState {
   helps: number;
   /** Câu đang nói là gợi ý bé vừa xin: chạm tay dồn dập không được cắt ngang nó. */
   hinting: boolean;
+  /** Annie nghe được bé: đổi lời dặn "chạm" thành "nói xong rồi". */
+  canTalk: boolean;
   audioDone: boolean;
   demoDone: boolean;
   cue: number;
@@ -91,9 +93,9 @@ function go(s: PlayerState, part: PlayerState["part"], index: number): Turn {
 
 const finish = (s: PlayerState): Turn => ({ state: { ...s, phase: "done" }, effects: [{ type: "finish" }] });
 
-export function startLesson(lesson: Lesson, greet: boolean): Turn {
-  const s: PlayerState = { lesson, phase: "intro", part: "material", index: 0, ...FRESH, helps: 0, hinting: false, audioDone: false, demoDone: true, cue: 0 };
-  return say(s, greet ? `${COMMON.hello} ${lesson.intro}` : lesson.intro, {});
+export function startLesson(lesson: Lesson, greet: boolean, canTalk = false): Turn {
+  const s: PlayerState = { lesson, phase: "intro", part: "material", index: 0, ...FRESH, helps: 0, hinting: false, canTalk, audioDone: false, demoDone: true, cue: 0 };
+  return say(s, greet ? `${canTalk ? COMMON.helloTalk : COMMON.hello} ${lesson.intro}` : lesson.intro, {});
 }
 
 function settled(s: PlayerState): Turn {
@@ -126,7 +128,7 @@ function tick(s: PlayerState, ms: number): Turn {
   const next = { waitedMs, nudges: s.nudges + 1 };
   switch (s.nudges) {
     case 0:
-      return say(s, COMMON.waiting, { phase: "talking", ...next });
+      return say(s, s.canTalk ? COMMON.waitingTalk : COMMON.waiting, { phase: "talking", ...next });
     case 1:
       return say(s, now(s).say, { phase: "talking", ...next }, { slow: true });
     case 2:
@@ -152,6 +154,11 @@ function tap(s: PlayerState, what: LessonTap): Turn {
 /** Hai hình chạm có tác dụng: sau khi câu hướng dẫn đã nói xong, để bé bấm liên tục không bỏ qua bước nào. */
 export function canAnswer(s: PlayerState): boolean {
   return s.phase === "waiting" || s.phase === "talking" || (s.phase === "demo" && s.audioDone);
+}
+
+/** Annie đã nói xong và đang chờ bé: lúc duy nhất mic được xử lý. */
+export function canHear(s: PlayerState): boolean {
+  return s.audioDone && canAnswer(s);
 }
 
 export function advance(s: PlayerState, ev: LessonEvent): Turn {

@@ -1,16 +1,19 @@
 "use client";
 /**
  * useLesson: thực hiện việc LessonPlayer giao (phát tiếng, cho Annie diễn, chạy hình) rồi báo lại cho nó.
- * Không mở mic, không gọi mạng. Mọi "đang làm mẫu" đều có chốt thời gian nên bài không kẹt khi 3D hỏng.
+ * Có `ear` thì bé nói được lệnh (mic chỉ xử lý lúc Annie chờ); không có, hoặc mic bị chặn, thì chỉ chạm. Mọi "đang làm mẫu" đều có chốt thời gian nên bài không kẹt khi 3D hỏng.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lesson } from "@proannie/contracts";
 import { ACTION_MS, SLOW } from "@/world/annieMoves";
 import type { AnnieMove } from "@/world/AnnieWorld";
-import { advance, startLesson, type LessonEvent, type LessonTap, type PlayerState, type Turn } from "./player";
+import type { LessonCommand } from "./command";
+import type { LessonEar } from "./ear";
+import { advance, canHear, startLesson, type LessonEvent, type LessonTap, type PlayerState, type Turn } from "./player";
 import { createLessonVoice, type LessonVoice } from "./voice";
 
 const TICK_MS = 500;
+const TAP_OF: Record<Exclude<LessonCommand, "none">, LessonTap> = { done: "star", help: "hand", again: "annie" };
 
 export interface LessonDemo {
   slow: boolean;
@@ -25,18 +28,25 @@ export interface LessonRun {
   move: AnnieMove | null;
   /** Lần làm mẫu bằng hình gấp giấy đang chạy (LessonBoard). */
   demo: LessonDemo | null;
+  /** Annie đang xem bé vừa nói gì. */
+  thinking: boolean;
   start(lesson: Lesson): void;
   tap(what: LessonTap): void;
   /** Annie 3D hoặc LessonBoard làm mẫu xong. */
   moveEnded(cue: number): void;
 }
 
-export function useLesson({ world, voice }: { world: boolean; voice?: LessonVoice }): LessonRun {
+const tokenOf = (s: PlayerState) => `${s.part}:${s.index}`;
+
+export function useLesson({ world, voice, ear = null }: { world: boolean; voice?: LessonVoice; ear?: LessonEar | null }): LessonRun {
   const [state, setState] = useState<PlayerState | null>(null);
   const [line, setLine] = useState("");
   const [move, setMove] = useState<AnnieMove | null>(null);
   const [demo, setDemo] = useState<LessonDemo | null>(null);
+  const [thinking, setThinking] = useState(false);
   const cur = useRef<PlayerState | null>(null);
+  const ear$ = useRef(ear);
+  ear$.current = ear;
   const greeted = useRef(false);
   const run = useRef(0);
   const voice$ = useRef<LessonVoice | null>(voice ?? null);
@@ -49,6 +59,8 @@ export function useLesson({ world, voice }: { world: boolean; voice?: LessonVoic
         run.current++;
         cur.current = null;
         voice$.current?.stop();
+        ear$.current?.close();
+        setThinking(false);
         setMove(null);
         setDemo(null);
         setLine("");
@@ -90,11 +102,29 @@ export function useLesson({ world, voice }: { world: boolean; voice?: LessonVoic
       voice$.current.stop();
       setMove(null);
       setDemo(null);
-      const greet = !greeted.current;
-      greeted.current = true;
-      apply(startLesson(lesson, greet));
+      setThinking(false);
+      const mine = run.current;
+      const begin = (canTalk: boolean) => {
+        const greet = !greeted.current;
+        greeted.current = true;
+        apply(startLesson(lesson, greet, canTalk));
+      };
+      const ears = ear$.current;
+      if (!ears) return begin(false);
+      // Chờ người lớn trả lời hộp xin mic rồi Annie mới mở lời, để lời chào không bị hộp thoại che mất.
+      void ears
+        .open({
+          onThinking: (busy) => run.current === mine && setThinking(busy),
+          onCommand: (cmd, token) => {
+            if (cmd === "none" || run.current !== mine || !cur.current || tokenOf(cur.current) !== token) return;
+            send({ type: "tap", what: TAP_OF[cmd] });
+          },
+        })
+        .then((ok) => {
+          if (run.current === mine) begin(ok);
+        });
     },
-    [apply],
+    [apply, send],
   );
 
   const tap = useCallback((what: LessonTap) => send({ type: "tap", what }), [send]);
@@ -107,6 +137,10 @@ export function useLesson({ world, voice }: { world: boolean; voice?: LessonVoic
     const timer = setTimeout(() => moveEnded(move.id), ms);
     return () => clearTimeout(timer);
   }, [move, world, moveEnded]);
+
+  // Chỉ nghe khi Annie đã nói xong và đang chờ bé; câu nói gắn với bước hiện tại nên không đẩy nhầm bước sau.
+  const token = state?.canTalk && canHear(state) ? tokenOf(state) : null;
+  useEffect(() => ear$.current?.listen(token), [token]);
 
   const active = state !== null;
   useEffect(() => {
@@ -123,9 +157,10 @@ export function useLesson({ world, voice }: { world: boolean; voice?: LessonVoic
       run.current++;
       cur.current = null;
       voice$.current?.stop();
+      ear$.current?.close();
     },
     [],
   );
 
-  return { state, line, move, demo, start, tap, moveEnded };
+  return { state, line, move, demo, thinking, start, tap, moveEnded };
 }

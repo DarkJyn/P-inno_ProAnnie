@@ -6,6 +6,8 @@ Quy ước: **[CDA]** = chủ dự án đã nói hoặc đã chọn. **[Đề xu
 
 > **Đổi phạm vi [CDA, 2026-12-23]: chỉ việc ngồi tại bàn.** App là trang web trên máy dựng cố định trước mặt bé, nên Annie là bạn ngồi cùng bàn: vẽ, gấp giấy, xếp hình, hỏi đáp có hình. Bài đá bóng và xe đạp bị bỏ, vì bé rời khỏi máy thì không thao tác được. Ba bài đầu: vẽ con mèo, vẽ ngôi nhà, gấp ngôi sao. Bé chạm **bất kỳ đâu trên bảng** để báo xong; lệnh giọng nói thay cho chạm ở mốc sau. Chỗ nào bên dưới nói khác thì theo đoạn này.
 
+> **Bản demo dùng Gemini [CDA, 2026-12-23].** Trong lúc chưa có key Soniox: tiếng Annie thu sẵn bằng Gemini TTS (giọng Leda, theo từng câu, `apps/web/bench/lesson-audio.bench.ts`), lệnh nói qua `/api/lesson-command` (Gemini Flash-Lite). Mic mở trong suốt bài nhưng chỉ xử lý lúc Annie đã nói xong và đang chờ bé. Tắt ở bản production trừ khi đặt `NEXT_PUBLIC_LESSON_LISTEN=1`. Chỉ người lớn dùng thử. Hướng chính thức vẫn là Soniox như bên dưới.
+
 ## 1. Ý định
 
 ProAnnie hiện dừng ở "bé hỏi, Annie trả lời và vẽ hình". Chủ dự án muốn Annie **đồng hành và hướng dẫn**: gấp một ngôi sao, tập đi xe đạp, đá bóng [CDA]. Bé mầm non không đọc được chữ và không dùng chuột để chọn đáp án [CDA], nên toàn bộ luồng phải đi bằng giọng nói. Nội dung phải sạch, phù hợp, hữu ích để gia đình và nhà trẻ tin dùng [CDA].

@@ -23,5 +23,5 @@ export function lessonLines(l: Lesson): string[] {
 
 /** Mọi câu cần thu sẵn (không trùng), kể cả câu chào ghép với lời mở bài. */
 export function allSpokenLines(): string[] {
-  return [...new Set([...Object.values(COMMON), ...ALL.flatMap((l) => [`${COMMON.hello} ${l.intro}`, ...lessonLines(l)])])];
+  return [...new Set([...Object.values(COMMON), ...ALL.flatMap((l) => [`${COMMON.hello} ${l.intro}`, `${COMMON.helloTalk} ${l.intro}`, ...lessonLines(l)])])];
 }
