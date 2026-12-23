@@ -18,7 +18,7 @@ import { TurnView } from "@/studio/TurnView";
 import { useStudio } from "@/studio/useStudio";
 import type { ParseSummary } from "@/studio/analyze";
 
-const AGE_LABEL: Record<AgeBand, string> = { "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" };
+const AGE_LABEL: Record<AgeBand, string> = { "4-5": "Mầm non", "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" };
 
 const VOICE_KEY = "proannie.studio.voice";
 

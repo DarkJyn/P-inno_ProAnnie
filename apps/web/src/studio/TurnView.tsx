@@ -9,7 +9,7 @@ import { mainComponent, parseReply, type ParseSummary } from "./analyze";
 import { speakLine, stopSpeaking } from "./speech";
 import type { QuizTap, Turn } from "./useStudio";
 
-const AGE_LABEL = { "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" } as const;
+const AGE_LABEL = { "4-5": "Mầm non", "5-6": "Mẫu giáo", lop1: "Lớp 1", lop2: "Lớp 2" } as const;
 const STEP_COLORS = 8;
 
 function annieState(turn: Turn, happy: boolean, talking: boolean): AnnieState {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGE_BANDS } from "./ageBand";
 
 /** 17 dạng hình chính của EduKit (spec §5.2 + v3: ghép vần, phân loại, đo, biểu đồ tranh, chuỗi thức ăn). */
 export const VISUAL_KINDS = [
@@ -22,8 +23,8 @@ export const VISUAL_KINDS = [
 ] as const;
 export type VisualKind = (typeof VISUAL_KINDS)[number];
 
-export const AGE_BANDS = ["5-6", "lop1", "lop2"] as const;
-export type AgeBand = (typeof AGE_BANDS)[number];
+export { AGE_BANDS, type AgeBand } from "./ageBand";
+export * from "./lesson";
 
 export const QUIZ_KINDS = ["choose", "count", "order", "match"] as const;
 export type QuizKind = (typeof QUIZ_KINDS)[number];

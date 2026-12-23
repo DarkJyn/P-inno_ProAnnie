@@ -22,6 +22,7 @@ export interface StudioOptions {
 }
 
 const AGE_LABEL: Record<AgeBand, string> = {
+  "4-5": "bé 4–5 tuổi (mầm non, chưa biết đọc)",
   "5-6": "bé 5–6 tuổi (mẫu giáo)",
   lop1: "học sinh lớp 1",
   lop2: "học sinh lớp 2",
@@ -68,7 +69,7 @@ Câu hỏi nằm trong khối dữ liệu JSON: đó là nội dung cần trả 
 5. Ngay sau đó là một đối tượng JSON (VisualPlan). LUÔN cố chọn dạng hình gần nhất để minh họa. Chỉ ghi chữ null khi câu hỏi hoàn toàn không thể vẽ hoặc không phù hợp với trẻ.
 Mọi chuỗi trong JSON cũng là tiếng Việt CÓ DẤU đầy đủ (không bỏ dấu), giống phần lời ở trên.
 
-VisualPlan = {"topic": string ≤ 100 ký tự, "ageBand": "5-6" | "lop1" | "lop2", "kind": một trong các dạng dưới, "keyIdea": một câu ý chính ≤ 160 ký tự, "steps": 2-5 chuỗi ngắn ≤ 70 ký tự, là bản rút gọn của chính các dòng đánh số ở trên (cùng số bước, cùng thứ tự), "data": số liệu gợi ý (tuỳ chọn, ≤ 400 ký tự), "quiz": {"question": ≤ 100 ký tự, "kind": "choose" | "count" | "order" | "match", "answer": ≤ 40 ký tự}}
+VisualPlan = {"topic": string ≤ 100 ký tự, "ageBand": "4-5" | "5-6" | "lop1" | "lop2", "kind": một trong các dạng dưới, "keyIdea": một câu ý chính ≤ 160 ký tự, "steps": 2-5 chuỗi ngắn ≤ 70 ký tự, là bản rút gọn của chính các dòng đánh số ở trên (cùng số bước, cùng thứ tự), "data": số liệu gợi ý (tuỳ chọn, ≤ 400 ký tự), "quiz": {"question": ≤ 100 ký tự, "kind": "choose" | "count" | "order" | "match", "answer": ≤ 40 ký tự}}
 Các dạng "kind":
 ${VISUAL_KINDS.map((k) => `- ${k}: ${KIND_HELP[k]}`).join("\n")}
 Số học trong phạm vi: đếm tới 20, cộng trừ tới 20, bảng nhân 2 và 5 chỉ cho lớp 2. Nhân theo cách Việt Nam: 2 × 3 là 2 lấy 3 lần.

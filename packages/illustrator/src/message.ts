@@ -1,6 +1,7 @@
 import type { AgeBand, VisualPlan } from "@proannie/contracts";
 
 const AGE_LABEL: Record<AgeBand, string> = {
+  "4-5": "bé 4–5 tuổi (mầm non, chưa biết đọc)",
   "5-6": "bé 5–6 tuổi (mẫu giáo)",
   lop1: "học sinh lớp 1",
   lop2: "học sinh lớp 2",
