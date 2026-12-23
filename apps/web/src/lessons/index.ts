@@ -1,14 +1,12 @@
-/** Kho bài Annie làm cùng bé. Thêm bài: viết file dữ liệu, thêm vào ALL, chạy test/lessons. */
+/** Kho bài Annie làm cùng bé: chỉ việc NGỒI TẠI BÀN trước màn hình (chủ dự án chọn 2026-12-23). Thêm bài: viết file dữ liệu, thêm vào ALL, chạy test/lessons. */
 import type { Lesson } from "@proannie/contracts";
-import { BIKE_LESSON } from "./bike";
-import { FOOTBALL_LESSON } from "./football";
-import { STAR_LESSON } from "./star";
-
 import { COMMON } from "./common";
+import { CAT_LESSON, HOUSE_LESSON } from "./drawing";
+import { STAR_LESSON } from "./star";
 
 export { COMMON };
 
-const ALL: readonly Lesson[] = [STAR_LESSON, FOOTBALL_LESSON, BIKE_LESSON];
+const ALL: readonly Lesson[] = [CAT_LESSON, HOUSE_LESSON, STAR_LESSON];
 
 export const isDraft = (l: Lesson): boolean => l.review.status === "draft";
 

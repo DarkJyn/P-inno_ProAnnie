@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { lessonSchema } from "@proannie/contracts";
 import { PICTURE_KEYS } from "../../../../packages/edukit/src/pictures/keys";
 import { COMMON, isDraft, lessonLines, lessonsFor } from "@/lessons";
+import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
+import { finalizeGuide } from "@/howto/finalize";
+import { star } from "./fixtures";
 import { STAR_GUIDE } from "@/howto/mockGuides";
 
 const all = lessonsFor(false);
@@ -12,10 +15,8 @@ const CLAIM = /khéo|gọn gàng|cẩn thận|sẵn sàng|nhẹ tay/i;
 
 describe("ba bài mẫu", () => {
   it("production chỉ nạp bài đã đạt; dev nạp cả nháp", () => {
-    expect(lessonsFor(true).map((l) => l.id)).toEqual(["star", "football"]);
-    expect(all.map((l) => l.id)).toEqual(["star", "football", "bike"]);
-    expect(isDraft(all[2]!)).toBe(true);
-    expect(isDraft(all[0]!)).toBe(false);
+    expect(all.map((l) => l.id)).toEqual(["cat", "house", "star"]);
+    expect(lessonsFor(true)).toEqual(all.filter((l) => !isDraft(l)));
   });
   it.each(all.map((l) => [l.id, l] as const))("%s hợp lệ, có tranh, không chê/giục/khẳng định", (_id, l) => {
     expect(lessonSchema.safeParse(l).error).toBeUndefined();
@@ -25,19 +26,23 @@ describe("ba bài mẫu", () => {
     for (const s of l.steps) expect(s.praise).not.toMatch(CLAIM);
   });
   it("lessonLines gồm mọi câu sẽ đọc", () => {
-    const l = all[0]!;
+    const l = star;
     const lines = lessonLines(l);
     expect(lines).toEqual(expect.arrayContaining([l.intro, l.ending, l.materials[0]!.say, l.steps[0]!.say, ...l.steps[0]!.hints, l.steps[6]!.praise]));
   });
   it("bài sao gộp 10 bước hình còn 7", () => {
-    const steps = all[0]!.steps.map((s) => (s.show.type === "guide" ? s.show.step : -1));
+    const steps = star.steps.map((s) => (s.show.type === "guide" ? s.show.step : -1));
     expect(steps).toEqual([0, 2, 3, 4, 6, 7, 9]);
     expect(steps.at(-1)).toBe(STAR_GUIDE.steps.length - 1);
   });
-  it("mọi bước xe đạp cần người lớn", () => expect(all[2]!.steps.every((s) => s.adult)).toBe(true));
-  it("xe đạp: rủ ra ngoài là lời kết, không phải bước để Annie chờ trong phòng trống", () => {
-    expect(all[2]!.ending).toMatch(/ra ngoài/);
-    for (const s of all[2]!.steps) expect(s.say).not.toMatch(/ra ngoài|cất máy/);
+  it("bài nào cũng là việc ngồi tại bàn, có hình cho từng bước", () => {
+    expect(all.every((l) => l.kind === "hands")).toBe(true);
+    const guides = { cat: CAT_GUIDE, house: HOUSE_GUIDE, star: STAR_GUIDE };
+    for (const l of all) {
+      const g = finalizeGuide(guides[l.id as keyof typeof guides])!;
+      const last = l.steps.at(-1)!.show;
+      expect(last).toMatchObject({ type: "guide", guideId: l.id, step: g.steps.length - 1 });
+    }
   });
   it("câu chung không giục", () => {
     for (const s of Object.values(COMMON)) expect(s).not.toMatch(FORBIDDEN);

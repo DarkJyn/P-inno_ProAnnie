@@ -931,6 +931,31 @@ body {
   overflow: hidden;
   border-radius: inherit;
 }
+.pa-lesson-tap {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pa-lesson[data-draw] .ht-shadow {
+  display: none;
+}
+/* bài vẽ: nét mới tự chạy ra như đang vẽ (mọi nét ngắn hơn 600 đơn vị) */
+.pa-lesson[data-draw] .ht-new path {
+  stroke-dasharray: 600;
+  animation: pa-draw 1.8s ease-in-out both;
+}
+@keyframes pa-draw {
+  from {
+    stroke-dashoffset: 600;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 .pa-lesson-pic {
   display: grid;
   place-items: center;
@@ -1038,6 +1063,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .pa-lesson-pic,
+  .pa-lesson[data-draw] .ht-new path,
   .pa-choices[data-invite] .pa-choice--star {
     animation: none;
   }

@@ -1,7 +1,7 @@
 /** Các câu dùng chung cho mọi bài. Tên khoá = tình huống trong LessonPlayer. */
 export const COMMON = {
-  hello: "Chào bé! Annie là bạn máy biết nói.",
-  waiting: "Annie chờ bé nhé. Xong thì bé chạm ngôi sao!",
+  hello: "Chào bé! Annie là bạn máy biết nói. Làm xong bước nào, bé chạm vào màn hình nhé.",
+  waiting: "Annie chờ bé nhé. Xong thì bé chạm vào màn hình!",
   callAdult: "Bé gọi ba mẹ làm cùng nhé?",
   sleeping: "Annie nghỉ một chút. Bé chạm vào Annie để làm tiếp nhé.",
   welcomeBack: "Annie đây rồi! Mình làm tiếp nhé.",

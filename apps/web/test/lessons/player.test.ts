@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { COMMON, lessonsFor } from "@/lessons";
+import { COMMON } from "@/lessons";
 import { advance, startLesson, type Effect, type LessonEvent, type PlayerState } from "@/lessons/player";
+import { football, star } from "./fixtures";
 
-const [star, football] = lessonsFor(false) as [ReturnType<typeof lessonsFor>[0], ReturnType<typeof lessonsFor>[0]];
 
 /** Chạy player như hook sẽ làm, giữ lại effect của lần gần nhất. */
 class Run {

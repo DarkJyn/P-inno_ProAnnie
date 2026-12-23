@@ -6,13 +6,14 @@
 import { useEffect, useRef, useState } from "react";
 import { PictureGlyph } from "@proannie/edukit";
 import { finalizeGuide } from "@/howto/finalize";
+import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
 import { HowtoStage } from "@/howto/HowtoStage";
 import { STAR_GUIDE } from "@/howto/mockGuides";
 import type { HowtoGuide } from "@/howto/schema";
 import type { PlayerState } from "./player";
 import type { LessonDemo } from "./useLesson";
 
-const RAW = { star: STAR_GUIDE } as const;
+const RAW = { star: STAR_GUIDE, cat: CAT_GUIDE, house: HOUSE_GUIDE } as const;
 const cache = new Map<string, HowtoGuide | null>();
 function guideById(id: string): HowtoGuide | null {
   if (!cache.has(id)) cache.set(id, id in RAW ? finalizeGuide(RAW[id as keyof typeof RAW]) : null);
@@ -51,7 +52,7 @@ export function LessonBoard({ state, demo, onDemoEnd }: LessonBoardProps) {
   const prev = lesson.steps[index - 1]?.show;
   const from = prev?.type === "guide" ? prev.step + 1 : 0;
   return (
-    <div className="pa-lesson">
+    <div className="pa-lesson" data-draw={step.show.guideId !== "star" || undefined}>
       <Folding guide={guide} from={from} to={step.show.step} demo={demo} onDemoEnd={onDemoEnd} />
       {step.adult ? <AdultBadge /> : null}
     </div>
@@ -84,6 +85,9 @@ function Folding({ guide, from, to, demo, onDemoEnd }: { guide: HowtoGuide; from
   end$.current = onDemoEnd;
   const cue = demo?.cue ?? null;
   const slow = demo?.slow ?? false;
+  // Mỗi lần làm mẫu dựng lại hình để nét vẽ chạy lại từ đầu; nói câu khác (demo = null) thì giữ nguyên hình.
+  const shown = useRef(0);
+  if (cue !== null) shown.current = cue;
 
   useEffect(() => {
     if (cue === null) {
@@ -121,5 +125,5 @@ function Folding({ guide, from, to, demo, onDemoEnd }: { guide: HowtoGuide; from
     };
   }, [guide, from, to, cue, slow]);
 
-  return <HowtoStage guide={guide} step={at.step} t={at.t} />;
+  return <HowtoStage key={shown.current} guide={guide} step={at.step} t={at.t} />;
 }

@@ -3,7 +3,7 @@
  * Màn hình trò chuyện (design-system §12, v4 "thế giới Annie"): Annie 3D làm chủ sân khấu lúc chờ (data-scene="hero"),
  * nép sang trái khi có hình và tấm bảng trượt vào (data-scene="lesson"). Không có WebGL → Annie SVG như cũ.
  * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ: bé hỏi bằng giọng hoặc chạm thẻ hình. Mic lỗi → vẫn dùng thẻ hình.
- * Bài làm cùng Annie (src/lessons) chạy ngay tại đây bằng tiếng và hai hình chạm: ngôi sao = xong, bàn tay = giúp.
+ * Bài làm cùng Annie (src/lessons) chạy ngay tại đây bằng tiếng và chạm: bảng hình hoặc ngôi sao = xong, bàn tay = giúp.
  * Bài vận động: Annie ở giữa làm mẫu (data-scene="play"); bài gấp giấy: hình trên bảng ("lesson"). Trong bài không mở mic.
  * Nút nhà đưa bé từ bảng hình về màn chào. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm). Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
  */
@@ -350,7 +350,12 @@ export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lesson
         <main className="pa-stage" aria-label="Hình minh họa" ref={stageRef}>
           {t.error ? <ErrorCard error={t.error} talk={t} /> : null}
           {doing ? (
-            scene === "lesson" ? <LessonBoard state={doing} demo={ls.demo} onDemoEnd={ls.moveEnded} /> : null
+            scene === "lesson" ? (
+              // Tay bé đang bận giấy bút: chạm bất kỳ đâu trên bảng = xong (nút ngôi sao vẫn là lối cho bàn phím/trình đọc).
+              <div className="pa-lesson-tap" onClick={() => ls.tap("star")}>
+                <LessonBoard state={doing} demo={ls.demo} onDemoEnd={ls.moveEnded} />
+              </div>
+            ) : null
           ) : (
             <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
           )}

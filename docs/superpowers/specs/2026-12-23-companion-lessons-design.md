@@ -4,6 +4,8 @@ Ngày: 2026-12-23. Trạng thái: đã qua một lượt rà soát độc lập,
 
 Quy ước: **[CDA]** = chủ dự án đã nói hoặc đã chọn. **[Đề xuất]** = người viết tự chốt vì được giao phần "làm thế nào", có thể sửa.
 
+> **Đổi phạm vi [CDA, 2026-12-23]: chỉ việc ngồi tại bàn.** App là trang web trên máy dựng cố định trước mặt bé, nên Annie là bạn ngồi cùng bàn: vẽ, gấp giấy, xếp hình, hỏi đáp có hình. Bài đá bóng và xe đạp bị bỏ, vì bé rời khỏi máy thì không thao tác được. Ba bài đầu: vẽ con mèo, vẽ ngôi nhà, gấp ngôi sao. Bé chạm **bất kỳ đâu trên bảng** để báo xong; lệnh giọng nói thay cho chạm ở mốc sau. Chỗ nào bên dưới nói khác thì theo đoạn này.
+
 ## 1. Ý định
 
 ProAnnie hiện dừng ở "bé hỏi, Annie trả lời và vẽ hình". Chủ dự án muốn Annie **đồng hành và hướng dẫn**: gấp một ngôi sao, tập đi xe đạp, đá bóng [CDA]. Bé mầm non không đọc được chữ và không dùng chuột để chọn đáp án [CDA], nên toàn bộ luồng phải đi bằng giọng nói. Nội dung phải sạch, phù hợp, hữu ích để gia đình và nhà trẻ tin dùng [CDA].
