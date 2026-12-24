@@ -52,7 +52,9 @@ export function buildToolResponses(
       const parsed = visualPlanSchema.safeParse(normalizePlanArgs(fc.args));
       if (parsed.success) {
         const plan = parsed.data;
-        responses.push({ ...base, response: { output: { ok: true }, scheduling: "WHEN_IDLE" } });
+        // Model hay kể tuột hết bài sau tool: nhắc ngay tại đây là ứng dụng sẽ mời từng bước (xem story.ts).
+        const next = plan.steps?.length ? "Nói MỘT câu mở đầu ngắn rồi dừng. Chờ tin [Kể bước 1: ...] mới kể." : "Giải thích ngắn gọn rồi dừng. Chờ tin [Hỏi lại: ...] mới đố.";
+        responses.push({ ...base, response: { output: { ok: true, next }, scheduling: "WHEN_IDLE" } });
         effects.push({ kind: "showVisual", plan, callId: fc.id });
       } else {
         responses.push({

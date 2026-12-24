@@ -6,7 +6,7 @@
  * Nguồn & lý do chọn mặc định: docs/research/gemini-live-notes.md
  */
 import type { FunctionDeclaration, LiveConnectConfig } from "@google/genai";
-import { liveFunctionDeclarations } from "@proannie/contracts";
+import { TOOL_FOCUS_STEP, liveFunctionDeclarations } from "@proannie/contracts";
 import { ANNIE_SYSTEM_INSTRUCTION } from "./persona";
 
 /** Model Live mặc định (docs 2026-11: "default Live API model ... low-latency voice agent"). */
@@ -40,9 +40,12 @@ export const CHILD_TURN_MAX_MS = 20_000;
 export const CHILD_SILENCE_END_MS = 1000;
 export const CHILD_NO_SPEECH_MS = 8000;
 
-/** Hai tool của Annie, đánh dấu NON_BLOCKING để model vừa gọi tool vừa nói tiếp (không chờ). */
+/**
+ * Tool của Annie, đánh dấu NON_BLOCKING để model vừa gọi tool vừa nói tiếp (không chờ).
+ * Không đưa focus_step: ứng dụng tự cầm nhịp từng bước (story.ts), model gọi thì lúc sớm lúc muộn.
+ */
 export function annieFunctionDeclarations(): FunctionDeclaration[] {
-  return liveFunctionDeclarations.map(
+  return liveFunctionDeclarations.filter((d) => d.name !== TOOL_FOCUS_STEP).map(
     (d) => ({ ...d, behavior: "NON_BLOCKING" }) as unknown as FunctionDeclaration,
   );
 }

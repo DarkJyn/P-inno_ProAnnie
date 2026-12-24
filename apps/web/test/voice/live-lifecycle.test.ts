@@ -24,7 +24,8 @@ vi.mock("@/voice/capture", async (orig) => ({
 }));
 
 import { MicDeniedError } from "@/voice/capture";
-import { LiveVoiceSession, STALE_TURN_MS, STORY_GAP_MS } from "@/voice/liveSession";
+import { LiveVoiceSession, STALE_TURN_MS, STORY_GAP_MS, TURN_CLOSE_MS } from "@/voice/liveSession";
+import { QUIZ_REST_MS } from "@/voice/story";
 
 const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
 
@@ -549,46 +550,77 @@ describe("bài giới thiệu: kể liền một mạch, xong câu đố mới n
     return r;
   }
 
-  it("giữa hai đoạn kể: không về listening, tiếng ồn không mở lượt; hỏi xong câu đố thì nghe", async () => {
-    const { ev, mic, sock } = await telling();
-    const turns = () => sock().sendRealtimeInput.mock.calls.filter(([m]) => (m as { activityStart?: unknown }).activityStart).length;
-    for (const step of [1, 2]) {
-      sock().cb.onmessage(tool("focus_step", { step }));
-      sock().cb.onmessage(done);
-      for (let i = 0; i < 40; i++) mic(loud);
-    }
-    expect(ev.states).toEqual([]);
-    expect(turns()).toBe(0);
-    sock().cb.onmessage(says("Mưa rơi từ đâu xuống nhỉ?"));
-    sock().cb.onmessage(done);
-    expect(ev.states).toEqual(["listening"]);
-    expect(texts(sock())).toEqual(["Vì sao trời mưa?"]);
-  });
-
-  it("Annie im luôn giữa bài → nhắc kể tiếp, không trả lượt cho bé", async () => {
-    const { ev, sock } = await telling();
-    sock().cb.onmessage(tool("focus_step", { step: 1 }));
-    sock().cb.onmessage(done);
-    sock().cb.onmessage(says("Nước bốc hơi lên trời."));
-    sock().cb.onmessage(done);
-    expect(texts(sock()).at(-1)).toBe("[Kể tiếp từ bước 2: Mây mang mưa]");
-    expect(ev.states).toEqual([]);
-  });
-
-  it("loa còn phát thì không nhắc; im hẳn lâu quá mới nhắc", async () => {
+  it("mỗi lần một bước, đọc xong mới mời bước sau; tiếng ồn không mở lượt; đố xong mới nghe", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const { s, sock } = await telling();
-      sock().cb.onmessage(audioMsg);
-      sock().cb.onmessage(tool("focus_step", { step: 1 }));
-      vi.advanceTimersByTime(20_000);
-      expect(texts(sock())).toHaveLength(1);
-      (s as unknown as { playback: { clear(): void } }).playback.clear(); // hết tiếng
-      vi.advanceTimersByTime(STORY_GAP_MS + 10);
-      expect(texts(sock()).at(-1)).toContain("[Kể tiếp từ bước 2");
+      const { ev, s, mic, sock } = await telling();
+      const steps: number[] = [];
+      s.on("focusStep", (n) => steps.push(n));
+      const segment = (text: string) => {
+        sock().cb.onmessage(says(text));
+        sock().cb.onmessage(done);
+        for (let i = 0; i < 40; i++) mic(loud);
+      };
+      segment("Để Annie vẽ nhé!");
+      expect(texts(sock()).at(-1)).toBe("[Kể bước 1: Nước bốc hơi]");
+      segment("Nước bay lên trời.");
+      expect(texts(sock()).at(-1)).toBe("[Kể bước 2: Mây mang mưa]");
+      expect(steps).toEqual([1]); // hình chỉ chuyển khi Annie bắt đầu nói bước 2
+      segment("Rồi mây chở đầy nước.");
+      expect(steps).toEqual([1, 2]);
+      expect(texts(sock()).at(-1)).toContain("[Kể bước 2"); // nghỉ một nhịp đã
+      vi.advanceTimersByTime(QUIZ_REST_MS);
+      expect(texts(sock()).at(-1)).toBe("[Hỏi lại: Mưa rơi từ đâu xuống?]");
+      expect(ev.states).toEqual([]);
+      segment("Mưa rơi từ đâu xuống nhỉ?");
+      expect(ev.states).toEqual(["listening"]);
+      const turns = sock().sendRealtimeInput.mock.calls.filter(([m]) => (m as { activityStart?: unknown }).activityStart).length;
+      expect(turns).toBeLessThanOrEqual(1); // chỉ sau câu đố
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("loa còn đọc thì không mời bước sau; đọc xong mà server chưa đóng lượt thì chờ một chút rồi mời", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { s, sock } = await telling();
+      const voiced = Buffer.from(new Int16Array(2400).fill(9000).buffer).toString("base64");
+      sock().cb.onmessage({ serverContent: { modelTurn: { parts: [{ inlineData: { data: voiced, mimeType: "audio/pcm;rate=24000" } }] } } });
+      sock().cb.onmessage({ serverContent: { generationComplete: true } });
+      vi.advanceTimersByTime(20_000);
+      expect(texts(sock())).toHaveLength(1);
+      (s as unknown as { playback: { clear(): void } }).playback.clear(); // hết tiếng
+      expect(texts(sock())).toHaveLength(1);
+      vi.advanceTimersByTime(TURN_CLOSE_MS);
+      expect(texts(sock()).at(-1)).toContain("[Kể bước 1");
+      // tin đóng muộn của lượt cũ không được tính là đã kể xong bước 1
+      sock().cb.onmessage({ serverContent: { interrupted: true } });
+      sock().cb.onmessage({ serverContent: { turnComplete: true } });
+      expect(texts(sock())).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Annie không đáp lời mời → sau vài giây mời bước kế, không đứng im", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { sock } = await telling();
+      vi.advanceTimersByTime(STORY_GAP_MS);
+      vi.advanceTimersByTime(STORY_GAP_MS);
+      expect(texts(sock()).slice(1)).toEqual(["[Kể bước 1: Nước bốc hơi]", "[Kể bước 2: Mây mang mưa]"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gọi vẽ hai lần cùng một bài → hình không dựng lại", async () => {
+    const { s, sock } = await telling();
+    const shown = vi.fn();
+    s.on("showVisual", shown);
+    sock().cb.onmessage(tool("show_visual", plan));
+    expect(shown).not.toHaveBeenCalled();
   });
 
   it("bé chạm để ngắt giữa bài → nghe bé ngay, không nhắc kể nữa", async () => {

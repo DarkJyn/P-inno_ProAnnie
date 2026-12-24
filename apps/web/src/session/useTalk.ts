@@ -153,6 +153,16 @@ export function shortCaption(text: string, max = 60): string {
   return out.length > max ? out.slice(0, max - 1).trimEnd() + "…" : out;
 }
 
+/** Phụ đề chạy theo giọng: câu dài thì sang dòng mới như phụ đề phim, luôn thấy chữ đang được đọc. */
+export function rollingCaption(text: string, max = 60): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  // câu cuối, kể cả đang đọc dở
+  const sentence = t.match(/[^.!?…]+[.!?…]*\s*$/)?.[0].trim() ?? t;
+  let line = "";
+  for (const w of sentence.split(" ")) line = line && line.length + 1 + w.length > max ? w : line ? `${line} ${w}` : w;
+  return line;
+}
+
 function cancelBrowserSpeechForAnnie() {
   try {
     window.speechSynthesis?.cancel();
@@ -319,7 +329,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
               if (at >= 0) answerBySpeech(at);
             } else if (praisesAnswer(t.text)) answerBySpeech(choices.findIndex((c) => c.correct));
           }
-          if (t.role === "annie") setCaption(shortCaption(t.text));
+          if (t.role === "annie") setCaption(s.mode === "live" ? rollingCaption(t.text) : shortCaption(t.text));
           else {
             setChildText(t.text);
             setCaption("");

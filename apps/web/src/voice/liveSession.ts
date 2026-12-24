@@ -23,7 +23,8 @@ import { initialMachine, reduceVoice, type VoiceMachine, type VoiceSignal } from
 import { SilenceDetector } from "./silence";
 import { EnergySpeechGate } from "./speechGate";
 import { voiceDebug } from "./debug";
-import { Story } from "./story";
+import { SilenceTrim, SpokenText } from "./spokenText";
+import { Story, type StoryCue } from "./story";
 import { handleToolCall } from "./toolCalls";
 import type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession } from "./types";
 
@@ -39,7 +40,11 @@ const MAX_RECONNECTS = 3;
  * thì coi như đã hết, kẻo câu trả lời sau bị nuốt theo.
  */
 export const STALE_TURN_MS = 2500;
-/** Đang kể mà không thấy gì thêm bấy lâu (kể từ khi hết tiếng): nhắc Annie kể tiếp, hoặc trả lượt cho bé. */
+/** Loa đọc hết đoạn kể mà server chưa đóng lượt: chờ thêm bấy lâu rồi mời bước sau luôn. */
+export const TURN_CLOSE_MS = 700;
+/** Phụ đề chạy theo giọng: nhịp cập nhật. */
+const CAPTION_TICK_MS = 80;
+/** Đang kể mà không thấy gì thêm bấy lâu (kể từ khi hết tiếng): mời Annie kể bước kế, hoặc trả lượt cho bé. */
 export const STORY_GAP_MS = 5000;
 /** turnCompleteReason (enum TurnCompleteReason) mà UI chỉ nên báo nhẹ nhàng, trung tính. */
 const SAFETY_REASONS = new Set([
@@ -104,8 +109,10 @@ export class LiveVoiceSession implements VoiceSession {
   private hushOpen = false;
   /** Bài đang kể: từ show_visual tới khi hỏi xong câu đố, mic không mở (xem story.ts). */
   private story: Story | null = null;
-  /** Lượt này có gọi tool: Gemini sẽ mở lượt kể tiếp, chưa phải hết bài. */
-  private toolInTurn = false;
+  /** Đoạn kể hiện tại: đã nghe Annie chưa, server sinh xong chưa, lượt phía server còn mở không. */
+  private seg = { heard: false, done: false, open: true };
+  /** Bước vừa mời: hình chuyển đúng lúc loa bắt đầu đọc bước đó. */
+  private cueStep: number | null = null;
   /** Lời nhắc kể tiếp vừa cắt một lượt còn mở: turnComplete sắp tới là của lượt đó. */
   private nudgeTail = false;
   private storyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -148,8 +155,13 @@ export class LiveVoiceSession implements VoiceSession {
 
   private childText = "";
   private childFinal = true;
-  private annieText = "";
+  private readonly spoken = new SpokenText();
+  private readonly trim = new SilenceTrim(OUTPUT_SAMPLE_RATE);
   private annieFinal = true;
+  /** Server đã đóng lượt nhưng loa còn đọc: chốt phụ đề khi hết tiếng. */
+  private annieClosing = false;
+  private annieShown = "";
+  private captionTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(token: LiveToken | null, _opts: LiveSessionOptions = {}) {
     this.token = token;
@@ -181,7 +193,11 @@ export class LiveVoiceSession implements VoiceSession {
         destination: this.output.destination,
         onPlayingChange: (p) => {
           this.signal(p ? "audioStart" : "audioDrained");
-          if (this.story) this.watchStory(!p);
+          if (p) return this.stopStoryTimer();
+          this.showSpoken();
+          if (!this.story) return;
+          this.watchStory();
+          this.storyBeat();
         },
         onInterrupted: () => this.em.emit("interrupted", undefined),
       });
@@ -266,8 +282,8 @@ export class LiveVoiceSession implements VoiceSession {
     // Chỉ chờ lượt cũ khi server CHƯA đóng nó; đóng rồi (chỉ còn audio đệm tại máy) mà vẫn chờ
     // thì lượt kế tiếp (vd. sendText của quiz) sẽ bị bỏ → Annie câm.
     if (!m.turnDone) this.abandonTurn();
+    this.finalizeAnnie(true);
     this.playback?.clear();
-    this.finalizeAnnie();
     this.em.emit("interrupted", undefined);
     this.signal("interrupted");
   }
@@ -359,42 +375,62 @@ export class LiveVoiceSession implements VoiceSession {
 
   // ---------------------------------------------------------------- internals
 
-  /** Một lượt của Annie vừa hết giữa bài kể: chờ đoạn sau, nhắc kể nốt, hoặc trả lượt cho bé. */
-  private storyTurnEnded() {
-    if (!this.story) return;
-    if (this.toolInTurn || this.nudgeTail) {
-      this.toolInTurn = this.nudgeTail = false;
-      this.watchStory(true);
-      return;
-    }
-    this.advanceStory();
+  /**
+   * Gọi mỗi khi có thể một đoạn kể vừa xong: đã nghe Annie, server sinh xong, loa đọc hết.
+   * Server thường đóng lượt trễ hơn loa một chút: chờ thêm một nhịp để khỏi phải cắt lượt đó.
+   */
+  private storyBeat() {
+    const g = this.seg;
+    if (!this.story || !g.heard || !g.done || this.machine.playing) return;
+    if (g.open) this.storyIn(TURN_CLOSE_MS, () => this.advanceStory());
+    else this.advanceStory();
   }
 
   private advanceStory() {
-    const todo = this.session && this.open ? this.story?.next() : null;
-    if (!todo) return this.endStory();
-    voiceDebug({ kind: "turn", status: `nhắc kể: ${todo.message}` });
-    if (todo.step !== null) this.em.emit("focusStep", todo.step);
-    this.session!.sendRealtimeInput({ text: todo.message });
-    this.watchStory(true);
+    this.showSpoken();
+    const cue = this.session && this.open ? this.story?.next() : null;
+    if (!cue) return this.endStory();
+    this.seg.heard = this.seg.done = false;
+    if (cue.restMs) this.storyIn(cue.restMs, () => this.sendCue(cue));
+    else this.sendCue(cue);
   }
 
-  private watchStory(on: boolean) {
+  private sendCue(cue: StoryCue) {
+    if (!this.session || !this.open) return this.endStory();
+    voiceDebug({ kind: "turn", status: `mời kể: ${cue.message}` });
+    this.finalizeAnnie();
+    this.nudgeTail = this.seg.open;
+    this.seg = { heard: false, done: false, open: true };
+    this.cueStep = cue.step;
+    this.session.sendRealtimeInput({ text: cue.message });
+    this.watchStory();
+  }
+
+  /** Không thấy gì thêm thì mời bước kế, đừng để bé nhìn hình đứng im. */
+  private watchStory() {
+    this.storyIn(STORY_GAP_MS, () => this.advanceStory());
+  }
+
+  private storyIn(ms: number, then: () => void) {
+    this.stopStoryTimer();
+    this.storyTimer = setTimeout(then, ms);
+  }
+
+  private stopStoryTimer() {
     if (this.storyTimer) clearTimeout(this.storyTimer);
-    // Loa còn phát thì chưa phải im: hết tiếng sẽ hẹn lại.
-    this.storyTimer = on && !this.machine.playing
-      ? setTimeout(() => {
-          this.toolInTurn = false;
-          this.advanceStory();
-        }, STORY_GAP_MS)
-      : null;
+    this.storyTimer = null;
+  }
+
+  private dropStory() {
+    this.stopStoryTimer();
+    this.story = null;
+    this.nudgeTail = false;
+    this.cueStep = null;
   }
 
   private endStory() {
-    this.watchStory(false);
-    this.toolInTurn = this.nudgeTail = false;
     if (!this.story) return;
-    this.story = null;
+    this.dropStory();
     this.signal("release");
   }
 
@@ -632,14 +668,22 @@ export class LiveVoiceSession implements VoiceSession {
             // Lượt bé đã bỏ (về nhà, ngắt lời): hình của nó không được hiện lên bàn. Vẫn trả toolResponse.
             if (old) return;
             this.visualCallId = callId ?? null;
+            if (this.story?.repeats(plan)) {
+              this.seg = { heard: false, done: false, open: true };
+              return this.watchStory();
+            }
+            this.dropStory();
             this.story = new Story(plan);
+            this.seg = { heard: false, done: false, open: true };
             this.signal("hold");
             this.em.emit("showVisual", plan);
+            // đứng ở bước 1 suốt câu mở đầu, kẻo cảnh tự chạy trước rồi giật lùi
+            if (this.story.hasSteps) this.em.emit("focusStep", 1);
+            this.watchStory();
           },
           focusStep: (step) => {
-            if (old) return;
-            this.story?.focus(step);
-            this.em.emit("focusStep", step);
+            // đang kể thì nhịp do story cầm
+            if (!old && !this.story) this.em.emit("focusStep", step);
           },
         },
         (functionResponses) =>
@@ -647,11 +691,6 @@ export class LiveVoiceSession implements VoiceSession {
             functionResponses: functionResponses as unknown as Parameters<Session["sendToolResponse"]>[0]["functionResponses"],
           }),
       );
-    }
-
-    if (m.toolCall && this.story && !this.hushed) {
-      this.toolInTurn = true;
-      this.watchStory(true);
     }
 
     const sc = m.serverContent;
@@ -675,8 +714,8 @@ export class LiveVoiceSession implements VoiceSession {
 
     if (sc.interrupted && !dropping) {
       // Barge-in: dừng phát NGAY, giữ hình hiện tại. (Nếu đã ngắt tại máy thì đã im & đã báo rồi.)
+      this.finalizeAnnie(true);
       this.playback?.interrupt();
-      this.finalizeAnnie();
       // Đang kể mà bị ngắt thì chỉ có thể do chính lời nhắc kể tiếp: vẫn giữ lượt.
       if (this.story) this.nudgeTail = true;
       else this.signal("interrupted");
@@ -701,7 +740,11 @@ export class LiveVoiceSession implements VoiceSession {
         const d = p.inlineData;
         if (d?.data && (!d.mimeType || d.mimeType.startsWith("audio/"))) {
           this.finalizeChild();
-          this.playback?.enqueue(pcm16ToFloat32(base64ToPcm16(d.data)));
+          const pcm = this.trim.push(pcm16ToFloat32(base64ToPcm16(d.data)));
+          if (!pcm.length) continue;
+          this.openAnnie();
+          this.spoken.addAudio(pcm.length / OUTPUT_SAMPLE_RATE);
+          this.playback?.enqueue(pcm);
         }
       }
     }
@@ -709,13 +752,10 @@ export class LiveVoiceSession implements VoiceSession {
     const outText = dropping ? undefined : sc.outputTranscription?.text;
     if (outText) {
       this.finalizeChild();
-      if (this.annieFinal) {
-        this.annieText = "";
-        this.annieFinal = false;
-      }
-      this.annieText += outText;
-      this.story?.hear(outText);
-      this.em.emit("transcript", { role: "annie", text: this.annieText, final: false });
+      this.openAnnie();
+      // đôi khi lọt ký hiệu trình bày ("---", "**")
+      this.spoken.addText(outText.replace(/[-*_#]{2,}/g, ""));
+      this.showSpoken();
     }
 
     // Tin đóng của lượt cũ không được tính là Annie trả lời xong lượt mới.
@@ -724,7 +764,14 @@ export class LiveVoiceSession implements VoiceSession {
       return;
     }
 
-    if (sc.generationComplete) this.signal("generationComplete");
+    if (sc.generationComplete) {
+      this.spoken.finish();
+      this.signal("generationComplete");
+      if (this.story && !this.nudgeTail && this.seg.heard) {
+        this.seg.done = true;
+        this.storyBeat();
+      }
+    }
 
     // Ranh giới lượt của Live là các trường có cấu trúc (không có token "<end>"), xem gemini-live-notes.md §11.
     const reason = sc.turnCompleteReason as string | undefined;
@@ -744,7 +791,14 @@ export class LiveVoiceSession implements VoiceSession {
       if (!needMore) this.finalizeChild();
       this.finalizeAnnie();
       this.signal("turnComplete");
-      this.storyTurnEnded();
+      if (this.story) {
+        if (this.nudgeTail) this.nudgeTail = false;
+        else if (this.seg.heard) {
+          this.seg.done = true;
+          this.seg.open = false;
+          this.storyBeat();
+        }
+      }
     }
   }
 
@@ -754,10 +808,53 @@ export class LiveVoiceSession implements VoiceSession {
     if (this.childText) this.em.emit("transcript", { role: "child", text: this.childText, final: true });
   }
 
-  private finalizeAnnie() {
+  /** Có nội dung mới của Annie: mở phụ đề mới nếu lượt trước đã đóng. */
+  private openAnnie() {
+    if (this.annieClosing) this.closeAnnie(this.spoken.text);
+    if (this.annieFinal) {
+      this.spoken.reset();
+      this.annieShown = "";
+      this.annieFinal = false;
+      this.captionTimer ??= setInterval(() => this.showSpoken(), CAPTION_TICK_MS);
+    }
+    if (!this.story) return;
+    // nội dung mới sau khi server đã sinh xong đoạn trước: chắc chắn là của lời mời mới
+    this.nudgeTail = false;
+    this.seg.heard = true;
+    if (this.cueStep !== null) this.em.emit("focusStep", this.cueStep);
+    this.cueStep = null;
+  }
+
+  /** Hiện phụ đề tới từ loa đang đọc. */
+  private showSpoken() {
     if (this.annieFinal) return;
+    const text = this.spoken.heard(this.playback?.bufferedSeconds ?? 0);
+    if (this.annieClosing && !this.playback?.isPlaying) return this.closeAnnie(this.spoken.text);
+    if (text === this.annieShown) return;
+    this.annieShown = text;
+    this.em.emit("transcript", { role: "annie", text, final: false });
+    const step = this.story?.follow(text) ?? null;
+    if (step !== null) this.em.emit("focusStep", step);
+  }
+
+  /** Lượt của Annie đã đóng. Loa còn đọc thì phụ đề chạy nốt; `cut`: bị ngắt, chỉ giữ phần bé đã nghe. */
+  private finalizeAnnie(cut = false) {
+    if (this.annieFinal) return;
+    this.trim.reset();
+    this.spoken.finish();
+    if (cut) return this.closeAnnie(this.spoken.heard(this.playback?.bufferedSeconds ?? 0));
+    this.annieClosing = true;
+    this.showSpoken();
+  }
+
+  private closeAnnie(text: string) {
     this.annieFinal = true;
-    if (this.annieText) this.em.emit("transcript", { role: "annie", text: this.annieText, final: true });
+    this.annieClosing = false;
+    if (this.captionTimer) clearInterval(this.captionTimer);
+    this.captionTimer = null;
+    if (!text) return;
+    this.story?.follow(text);
+    this.em.emit("transcript", { role: "annie", text, final: true });
   }
 
   private fail(err: VoiceError) {
@@ -797,8 +894,13 @@ export class LiveVoiceSession implements VoiceSession {
     this.flushedWholeTurn = false;
     this.childTurn = this.turnStartPending = this.turnEndPending = false;
     this.clearTurnTimer();
-    this.childText = this.annieText = "";
+    this.childText = "";
     this.childFinal = this.annieFinal = true;
+    this.annieClosing = false;
+    if (this.captionTimer) clearInterval(this.captionTimer);
+    this.captionTimer = null;
+    this.spoken.reset();
+    this.trim.reset();
     this.resumeHandle = undefined;
     this.reconnects = 0;
   }
@@ -806,9 +908,7 @@ export class LiveVoiceSession implements VoiceSession {
   private signal(s: VoiceSignal) {
     const prev = this.machine.state;
     if (s === "interrupted" || s === "resumed" || s === "error" || s === "stop") {
-      this.story = null;
-      this.toolInTurn = this.nudgeTail = false;
-      this.watchStory(false);
+      this.dropStory();
     }
     if (s === "resumed") {
       this.stale = 0;

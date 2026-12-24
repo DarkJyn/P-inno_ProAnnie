@@ -27,7 +27,7 @@ describe("handleToolCall", () => {
     expect(s.showVisual.mock.calls[0]![0]).toMatchObject({ kind: "cycle", topic: "Vì sao trời mưa?" });
     expect(s.send).toHaveBeenCalledTimes(1);
     expect(s.sent[0]).toEqual([
-      expect.objectContaining({ id: "c1", name: TOOL_SHOW_VISUAL, response: expect.objectContaining({ output: { ok: true } }) }),
+      expect.objectContaining({ id: "c1", name: TOOL_SHOW_VISUAL, response: expect.objectContaining({ output: expect.objectContaining({ ok: true }) }) }),
     ]);
   });
 
@@ -94,7 +94,7 @@ describe("handleToolCall", () => {
 
   it("khai báo tool dùng NON_BLOCKING", () => {
     const decls = annieFunctionDeclarations();
-    expect(decls.map((d) => d.name)).toEqual([TOOL_SHOW_VISUAL, TOOL_FOCUS_STEP]);
+    expect(decls.map((d) => d.name)).toEqual([TOOL_SHOW_VISUAL]); // nhịp từng bước do story.ts cầm
     expect(decls.every((d) => d.behavior === "NON_BLOCKING")).toBe(true);
   });
 });
