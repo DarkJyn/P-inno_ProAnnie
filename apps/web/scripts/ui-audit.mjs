@@ -122,7 +122,7 @@ async function browser(size) {
       fs.writeFileSync(path.join(OUT, `${name}.${size}.png`), Buffer.from((await cmd("Page.captureScreenshot", { format: "png" })).data, "base64"));
       rows.push({ state: name, size, ...m });
     }
-  } finally { ws?.close(); chrome.kill(); }
+  } finally { ws?.close(); chrome.kill(); await sleep(600); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} }
   return rows;
 }
 
