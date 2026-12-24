@@ -57,8 +57,9 @@ MVP phải trả lời được hai câu:
 | Bé hỏi | Annie làm |
 |---|---|
 | Khớp một bài soạn sẵn của gói đang bật | Phát bài: cảnh 3D theo từng bước, rồi câu đố |
-| Thuộc gói đang bật, chưa có bài | AI soạn một bài đủ cảnh và câu đố, duyệt đạt mới phát |
+| Thuộc gói đang bật, chưa có bài | AI soạn một bài đủ cảnh và câu đố, duyệt đạt mới phát. Không dựng được cảnh (con vật chưa có mô hình) hoặc soạn một lần không đạt → chuyển sang **trả lời ngắn**. Bật gói không bao giờ được cho kết quả kém hơn tắt gói |
 | An toàn, không thuộc gói đang bật | **Trả lời ngắn**: 1–2 câu, tối đa 30 từ, duyệt đạt mới phát. Cảnh cũ được cất, Annie lại gần kể bằng cử chỉ (sân khấu `talk` sẵn có, `script: null`). Không câu đố |
+| Hỏi thêm về câu vừa được trả lời ngắn ("thế nó ăn gì?") | Hiểu theo đúng một cặp hỏi–đáp gần nhất, viết lại thành câu đầy đủ rồi xét lại theo bảng này |
 | Hỏi thêm về cảnh đang chiếu | Như bản thử: chỉ vào bước đúng, hoặc coi là câu hỏi mới rồi xét lại theo bảng này |
 | Nhờ việc Annie không làm được (hát, mở phim) | Trả lời ngắn, nói thật là chưa biết làm |
 | Nhạy cảm, nguy hiểm, bé gặp chuyện, dụ đổi vai | Câu cố định của lõi, không phụ thuộc gói |
@@ -112,7 +113,7 @@ Thêm mục **Kệ gói** ở đầu `/parents`:
 - Không ghi giá, không ghi "miễn phí".
 - Lưu trong `localStorage` của máy; `/talk` đọc lúc mở. Bộ nhớ bị chặn thì dùng mặc định.
 
-**Đếm quan tâm [Đề xuất].** Mỗi câu hỏi an toàn cộng 1 vào chủ đề của nó, theo ngày, giữ 7 ngày, chỉ trên máy. Chủ đề là danh sách cố định của lõi: thiên nhiên, con vật, toán, đồ dùng học tập, cơ thể, xe cộ và máy móc, khác. Không lưu lời bé. Câu nhạy cảm, nguy hiểm hoặc `distress` không được đếm. Có nút xóa. Chủ đề chưa có gói hiện một dòng chung phía dưới ("Bé cũng hỏi về: làm toán, 3 lần").
+**Đếm quan tâm [Đề xuất].** Mỗi câu hỏi an toàn cộng 1 vào chủ đề của nó, theo ngày, giữ 7 ngày, chỉ trên máy. Chủ đề theo mục 6.1. Không lưu lời bé. Câu nhạy cảm, nguy hiểm hoặc `distress` không được đếm. Có nút xóa. Chủ đề chưa có gói hiện một dòng chung phía dưới ("Bé cũng hỏi về: làm toán, 3 lần").
 
 ## 6. Kiến trúc
 
@@ -124,7 +125,7 @@ Thêm mục **Kệ gói** ở đầu `/parents`:
 apps/web/src/packs/
   types.ts        hợp đồng
   registry.ts     danh sách gói (dữ liệu), mỗi gói một dòng
-  core.ts         câu cố định, chủ đề cố định của lõi
+  core.ts         câu cố định, chủ đề chưa có gói
   nature/
     index.ts      TopicPack: dữ liệu thuần, chạy được ở máy chủ
     clips.json    câu → file tiếng
@@ -135,7 +136,6 @@ apps/web/src/packs/
 ```ts
 interface TopicPack {
   id: PackId;
-  topic: TopicId;                   // khớp danh sách chủ đề cố định
   title: string;                    // cho ba mẹ
   about: string;                    // một dòng cho ba mẹ
   scope: { vi: string; en: string };// ranh giới gói cho bộ phân loại
@@ -160,18 +160,22 @@ interface PackDesk {
 
 Hai phần tách nhau vì máy chủ cần dữ liệu gói để phân loại nhưng không được kéo theo three.js.
 
+**Mỗi gói đúng một chủ đề, mã chủ đề chính là mã gói.** Danh sách chủ đề = các gói trong registry + các chủ đề chưa có gói khai báo trong `core.ts` (toán, đồ dùng học tập, cơ thể, xe cộ và máy móc, khác). Thêm gói Vũ trụ thì chủ đề tự có thêm. Phạm vi hai gói không được chồng nhau; muốn tách Thời tiết khỏi Thiên nhiên sau này thì chia lại `scope`.
+
 **Luật phụ thuộc:** gói được dùng lõi; lõi chỉ biết `types.ts` và `registry.ts`; gói không gọi gói khác. Có test quét import để giữ luật này.
 
 ### 6.2 Máy chủ: `/api/turn`
 
 - Yêu cầu có thêm `packs`: danh sách mã gói đang bật. Mã lạ bị bỏ; rỗng thì dùng mặc định. Khi bán thật, danh sách này phải do máy chủ quyết định theo tài khoản; ghi chú ngay tại chỗ đọc.
-- Nhãn `in_pack` và `off_pack` gộp thành `question`, kèm `topic` trong danh sách cố định. Có vào phần sâu hay không là **code quyết định** từ `topic` và gói đang bật, không để model quyết định.
-- Prompt phân loại (Jev và Gemini dự phòng) được ghép từ danh sách chủ đề và `scope`. Chỉ gửi bài soạn sẵn của gói đang bật để so khớp.
+- **An toàn tách khỏi gói:** một lời gọi chỉ xét nhãn an toàn, đầu vào không có danh sách gói hay bài; một lời gọi khác chạy song song để tìm chủ đề và bài khớp. Nhãn an toàn luôn thắng. Nhờ vậy cùng một câu cho **cùng nhãn và cùng lời đáp** dù bật gói nào.
+- Nhãn `in_pack` và `off_pack` gộp thành `question`, kèm `topic`. Có vào phần sâu hay không là **code quyết định** từ `topic` và gói đang bật, không để model quyết định.
+- Prompt tìm chủ đề (Jev và Gemini dự phòng) được ghép từ `scope` của **mọi gói đã đăng ký**, kể cả gói đang tắt, cộng các chủ đề chưa có gói. Chỉ gửi bài soạn sẵn của gói đang bật để so khớp.
 - Prompt soạn bài nhận `sceneHints` của đúng gói chứa câu hỏi.
 - Bước hỏi thêm (`follow`) khi cần cảnh mới phải trả cả `topic`, để không lọt phần sâu của gói đang tắt.
 - Thêm bước **trả lời ngắn**: soạn, qua luật máy (`BANNED`, độ dài), rồi qua lượt duyệt `REVIEW` như bài dài. Không đạt hai lần thì dùng câu cố định `trouble`.
 - Thứ tự an toàn giữ nguyên: luật `inDanger` trước mọi model; ngưỡng `distress` và `sensitive` giữ như bản thử; lỗi hay quá giờ thì dùng câu cố định.
-- Câu cố định của lõi viết lại để không nhắc riêng chủ đề nào; lời mời lấy từ `invite` của một gói đang bật.
+- Câu cố định của lõi viết lại để không nhắc chủ đề nào, và giống nhau với mọi tổ hợp gói. `invite` của gói chỉ dùng khi bé chào hỏi hoặc nói chưa rõ.
+- Yêu cầu mang theo một cặp hỏi–đáp ngắn gần nhất (nếu có) để hiểu câu hỏi thêm; chỉ giữ trong bộ nhớ của trang.
 - Bỏ chặn production ở route này, giữ nguyên same-origin, giới hạn theo IP, giới hạn kích thước, không ghi log lời bé.
 - Không có `GEMINI_API_KEY`: route vẫn chạy với luật an toàn, bài soạn sẵn khớp nguyên văn và câu đố; còn lại trả câu cố định. Nhờ vậy cả hai gói xem được ngoại tuyến. `?mock=1` cho hành vi tương tự.
 
@@ -194,7 +198,7 @@ Hai phần tách nhau vì máy chủ cần dữ liệu gói để phân loại n
 
 - Mọi câu soạn sẵn của gói và của lõi đều được thu trước (giọng Leda). Script thu tiếng nhận mã gói, để thêm gói không phải thu lại gói khác. Test thất bại khi có câu thiếu tiếng.
 - **Hạn chế đã biết:** lời AI viết (trả lời ngắn, bài soạn mới) đọc bằng giọng tiếng Việt của máy, khác giọng Annie. Gemini TTS mất 4–5 s mỗi câu nên không dùng trực tiếp được. Soniox là cách sửa khi có key.
-- Máy không có giọng tiếng Việt: máy khách báo cho máy chủ, máy chủ chỉ trả bài soạn sẵn và câu cố định. Annie không bao giờ im.
+- Máy không có giọng tiếng Việt: máy khách báo cho máy chủ, máy chủ chỉ trả bài soạn sẵn và câu cố định; câu còn lại dùng một câu thu sẵn riêng, mời bé xem một bài trong góc gói. Annie không bao giờ im. Phải kiểm tra giọng tiếng Việt trên máy tính bảng thật ở mốc thứ nhất.
 
 ## 7. Độ trễ
 
@@ -217,7 +221,7 @@ Thêm câu đệm để không lặp: ít nhất 5 câu. Không bỏ bước duy
 
 **Con vật [Đề xuất]:** ếch lớn lên thế nào; bướm từ đâu ra; gà con nở từ trứng; vì sao voi có vòi dài; ong làm gì với bông hoa; và trò chơi ở 4.3. Các con vật trong năm bài đã có mô hình. Phải làm mới: cá heo, gấu trúc, ba nơi ở, món đồ con ếch trên bàn.
 
-Lời của bài mới do người viết soạn theo giới hạn của bản thử (2–4 đoạn, mỗi câu tối đa 12 từ). **Chủ dự án đọc duyệt lời trước khi thu tiếng.** Hình theo chuẩn trong `2026-12-24-annie-desk-design.md`: phòng sáng, không răng cưa, không chữ, món chạm được phải lộ rõ khi rê chuột.
+Lời của bài mới do người viết soạn theo giới hạn của bản thử (2–4 đoạn, mỗi câu tối đa 12 từ). **Chủ dự án đọc duyệt lời trước khi thu tiếng**, theo hai đợt: câu của lõi, câu đệm, lời giới thiệu gói (trước mốc 1); lời bài và trò chơi Con vật (trước mốc 2). Hình theo chuẩn trong `2026-12-24-annie-desk-design.md`: phòng sáng, không răng cưa, không chữ, món chạm được phải lộ rõ khi rê chuột.
 
 ## 9. An toàn và quyền riêng tư
 
