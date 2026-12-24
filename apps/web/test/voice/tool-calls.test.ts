@@ -181,3 +181,25 @@ describe("tool response scheduling (regression: Annie im lặng)", () => {
     }
   });
 });
+
+describe("show_visual: things và quiz.choices", () => {
+  function shown(args: Record<string, unknown>) {
+    const s = setup();
+    handleToolCall({ functionCalls: [{ id: "t", name: TOOL_SHOW_VISUAL, args }] }, s.handlers, s.send);
+    return s.showVisual.mock.calls[0]?.[0];
+  }
+  const quiz = { question: "Mấy quả?", kind: "count", answer: "5" };
+
+  it("giữ lại, trim, bỏ phần rỗng, cắt cho vừa", () => {
+    const plan = shown({ ...validPlan, things: [" quả táo ", "", 3, "a", "b", "c", "d", "e"], quiz: { ...quiz, choices: [4, " 5 ", "6", "7"] } });
+    expect(plan?.things).toEqual(["quả táo", "a", "b", "c", "d"]);
+    expect(plan?.quiz?.choices).toEqual(["4", "5", "6"]);
+  });
+
+  it("trường hỏng thì bỏ riêng trường đó", () => {
+    const plan = shown({ ...validPlan, things: "quả táo", quiz: { ...quiz, choices: { a: 1 } } });
+    expect(plan).toBeDefined();
+    expect(plan?.things).toBeUndefined();
+    expect(plan?.quiz).toEqual(quiz);
+  });
+});

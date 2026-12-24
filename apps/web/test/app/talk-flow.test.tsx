@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
 import "./dom-setup";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { POST } from "../../app/api/illustrate/route";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TalkScreen } from "../../app/talk/TalkScreen";
 import { MockLiveSession } from "@/voice/mockSession";
 import { CONSENT_KEY } from "@/session/consent";
+import type { VoiceEmitter } from "@/voice/emitter";
 
 let session: MockLiveSession;
+let fetchSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   window.localStorage.setItem(CONSENT_KEY, "test");
-  delete process.env.GEMINI_API_KEY;
-  // fetch → gọi thẳng route thật (mock illustrator, không mạng).
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => POST(new Request(new URL(url, "http://localhost"), init)));
+  // Bàn học dựng hình ngay trên máy: cả lượt không được gọi mạng.
+  fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
   session = new MockLiveSession({ speech: null, thinkMs: 20, stepMs: 60 });
 });
 afterEach(() => {
@@ -22,50 +23,62 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("/talk (mock) — một lượt đầy đủ", () => {
-  it('hỏi "Vì sao trời mưa?" → Scene hiện → chạm đáp án → sendText "[Bé chọn: …]"', async () => {
+const root = (c: HTMLElement) => c.querySelector(".pa-talk")!;
+
+async function askRain() {
+  const card = (await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" })) as HTMLButtonElement;
+  await waitFor(() => expect(card.disabled).toBe(false));
+  // Bé mầm non không gõ chữ: hỏi bằng cách chạm món (không có ô nhập).
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(card);
+}
+
+describe("/talk (mock) — một lượt đầy đủ, không WebGL", () => {
+  it('hỏi "Vì sao trời mưa?" → Annie nói xong → chạm đáp án đúng một lần → sendText "[Bé chọn: …]"', async () => {
     const sendText = vi.spyOn(session, "sendText");
     const { container } = render(<TalkScreen forceMock createSession={async () => session} />);
-
-    // Bé mầm non không gõ chữ: hỏi bằng cách chạm thẻ hình (không còn ô nhập).
-    const card = (await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" })) as HTMLButtonElement;
-    await waitFor(() => expect(card.disabled).toBe(false));
-    expect(screen.queryByRole("textbox")).toBeNull();
-    fireEvent.click(card);
+    await askRain();
     expect(sendText).toHaveBeenCalledWith("Vì sao trời mưa?");
+    await waitFor(() => expect(root(container).getAttribute("data-scene")).toBe("lesson"));
+    // Đang nói thì chưa mời chọn.
+    await waitFor(() => expect(root(container).getAttribute("data-voice")).toBe("speaking"));
+    expect(screen.queryByRole("button", { name: /^Hơi nước/ })).toBeNull();
 
-    // Hình stream về và render Scene (sa bàn Diorama; jsdom không có WebGL nên là bản 2D) — empty state biến mất
-    await waitFor(() => expect(container.querySelector('[data-ek="scene"]')).not.toBeNull(), { timeout: 4000 });
-    await waitFor(() => expect(container.querySelector('[data-ek="diorama"] .ek-tile')).not.toBeNull(), { timeout: 4000 });
-    expect(container.querySelector(".pa-empty")).toBeNull();
-
-    // Stream xong → Quiz bấm được
-    const choice = await waitFor(
-      () => {
-        const b = screen.getByRole("button", { name: /^Hơi nước/ }) as HTMLButtonElement;
-        expect(b.disabled).toBe(false);
-        return b;
-      },
-      { timeout: 4000 },
-    );
+    const choice = await screen.findByRole("button", { name: /^Hơi nước/ }, { timeout: 4000 });
     fireEvent.click(choice);
-    expect(sendText).toHaveBeenLastCalledWith("[Bé chọn: Hơi nước — đúng]");
+    fireEvent.click(choice);
+    expect(sendText.mock.calls.filter(([m]) => m === "[Bé chọn: Hơi nước — đúng]")).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
 
-    // Annie vui sau khi bé đúng
-    await waitFor(() => expect(container.querySelector('[data-state="happy"]')).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Về với Annie" }));
+    expect(root(container).getAttribute("data-scene")).toBe("hero");
   });
 
-  it("chạm Annie khi đang nói → ngắt lời (interrupted), giữ hình", async () => {
+  it("chạm Annie khi đang nói → ngắt lời (interrupted), giữ cảnh trả lời", async () => {
     const interrupted = vi.fn();
     session.on("interrupted", interrupted);
     const { container } = render(<TalkScreen forceMock createSession={async () => session} />);
-    const chip = await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" });
-    await waitFor(() => expect((chip as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(chip);
-    await waitFor(() => expect(container.querySelector('[data-ek="scene"]')).not.toBeNull(), { timeout: 4000 });
-    await waitFor(() => expect(container.querySelector('.pa-talk[data-voice="speaking"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Chạm để ngắt lời" }));
+    await askRain();
+    await waitFor(() => expect(root(container).getAttribute("data-voice")).toBe("speaking"));
+    fireEvent.click(screen.getByRole("button", { name: "Annie đang nói. Chạm để ngắt lời" }));
     expect(interrupted).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[data-ek="scene"]')).not.toBeNull();
+    expect(root(container).getAttribute("data-scene")).toBe("lesson");
+  });
+
+  it("một câu chữ duy nhất ở mép bàn; lỗi mạng thành lời nói có role=alert", async () => {
+    const { container } = render(<TalkScreen forceMock createSession={async () => session} />);
+    await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" });
+    await waitFor(() => expect(container.querySelector(".dk-caption")?.textContent).toBe("Chào bé! Bé muốn hỏi Annie gì nào?"));
+    expect(container.querySelectorAll(".dk-caption")).toHaveLength(1);
+    act(() => (session as unknown as { em: VoiceEmitter }).em.emit("error", { code: "network", message: "x" }));
+    expect(screen.getByRole("alert").textContent).toBe("Mất kết nối rồi. Bé chạm vào cốc để thử lại nhé!");
+  });
+
+  it("nút ba mẹ mở tờ thông tin, ghi rõ chế độ thử nghiệm", async () => {
+    render(<TalkScreen forceMock createSession={async () => session} />);
+    await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" });
+    expect(screen.queryByText(/thử nghiệm/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Thông tin cho ba mẹ" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/chế độ thử nghiệm/);
   });
 });

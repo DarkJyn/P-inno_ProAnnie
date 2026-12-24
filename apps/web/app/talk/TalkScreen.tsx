@@ -1,103 +1,47 @@
 "use client";
 /**
- * Màn hình trò chuyện (design-system §12, v4 "thế giới Annie"): Annie 3D làm chủ sân khấu lúc chờ (data-scene="hero"),
- * nép sang trái khi có hình và tấm bảng trượt vào (data-scene="lesson"). Không có WebGL → Annie SVG như cũ.
- * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ: bé hỏi bằng giọng hoặc chạm thẻ hình. Mic lỗi → vẫn dùng thẻ hình.
- * Bài làm cùng Annie (src/lessons) chạy ngay tại đây bằng tiếng và chạm: bảng hình hoặc ngôi sao = xong, bàn tay = giúp.
- * Bài vận động: Annie ở giữa làm mẫu (data-scene="play"); bài gấp giấy: hình trên bảng ("lesson"). Trong bài bé nói được "xong rồi", "khó quá", "làm lại" (LISTEN).
- * Nút nhà đưa bé từ bảng hình về màn chào. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm). Lỗi: thẻ thân thiện (mic bị chặn → gõ chữ).
+ * Màn trò chuyện = bàn học 3D của Annie (spec 2026-12-24). Đồ vật trên bàn là giao diện; chữ duy nhất là câu Annie đang
+ * nói, ở mép bàn dưới cùng. Cốc = nói / xin giúp, chuông = xong, nhà nhỏ = về bàn, chìa khóa = ba mẹ (giữ 1 giây).
+ * Câu trả lời dựng thẳng từ kế hoạch (compileStage), không gọi AI lần hai. Không có WebGL → Annie SVG và nút thường.
+ * Bé mầm non chưa biết chữ nên KHÔNG có ô gõ. `?q=…` tự hỏi khi mở trang (QA, chỉ chế độ thử nghiệm).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Lesson } from "@proannie/contracts";
-import { AnnieAvatar, EduThemeProvider, PictureGlyph, type AnnieState } from "@proannie/edukit";
-import { MOCK_SAMPLE_QUESTIONS, type VoiceSession } from "@/voice";
-import { useTalk, type Talk, type TalkError } from "@/session/useTalk";
+import { AnnieAvatar, EduThemeProvider, type AnnieState } from "@proannie/edukit";
+import type { StageChoice } from "@proannie/edukit/stage";
+import type { VoiceSession } from "@/voice";
+import { shortCaption, useTalk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven } from "@/session/consent";
-import { VisualStage } from "@/stage/VisualStage";
-import { AnnieWorld } from "@/world/AnnieWorld";
+import { AnnieDesk, HoldButton, type DeskAnswer } from "@/world/AnnieDesk";
+import type { DeskTap, MenuKey } from "@/world/desk/types";
+import { MENU_ASK, MENU_LESSON, deskView, menuFor } from "@/world/deskShot";
 import { isDraft, lessonsFor } from "@/lessons";
 import { LessonBoard } from "@/lessons/LessonBoard";
 import { createLessonEar, type LessonEar } from "@/lessons/ear";
 import { useLesson, type LessonRun } from "@/lessons/useLesson";
-import { canAnswer, canHear, type PlayerState } from "@/lessons/player";
+import { canAnswer, canHear } from "@/lessons/player";
 import { lessonVoiceAvailable, type LessonVoice } from "@/lessons/voice";
-import { Icon, type IconName } from "@/stage/icons";
 import { VoiceDebugPanel } from "./VoiceDebugPanel";
 
 const CAPTIONS_KEY = "proannie.captions";
-
-/** Thẻ gợi ý: biểu tượng đi trước chữ (chữ cho phụ huynh đọc kèm). */
-const SUGGESTIONS: { q: string; pic: string }[] = [
-  { q: MOCK_SAMPLE_QUESTIONS[0], pic: "rain" },
-  { q: MOCK_SAMPLE_QUESTIONS[1], pic: "apple" },
-  { q: MOCK_SAMPLE_QUESTIONS[3], pic: "frog" },
-  { q: MOCK_SAMPLE_QUESTIONS[4], pic: "sprout" },
-];
+const PARENTS_LABEL = "Thông tin cho ba mẹ";
 
 const LESSONS = lessonsFor(process.env.NODE_ENV === "production");
 
 /** [DEMO Gemini] Nghe lệnh của bé trong bài. Bật sẵn khi chạy dev; production phải tự bật bằng build arg. */
 const LISTEN = process.env.NEXT_PUBLIC_LESSON_LISTEN ? process.env.NEXT_PUBLIC_LESSON_LISTEN === "1" : process.env.NODE_ENV === "development";
 
-const STATUS: Record<AnnieState | "connecting" | "error", string> = {
-  idle: "Bấm mic để nói",
-  connecting: "Đang kết nối…",
-  listening: "Annie đang nghe bé…",
-  thinking: "Đang nghĩ…",
-  speaking: "Đang nói…",
-  happy: "Giỏi quá!",
-  error: "Chưa nghe được",
-};
-
-function statusText(t: Talk): string {
-  if (!t.ready) return "Đang chuẩn bị…";
-  if (t.annieState === "happy") return STATUS.happy;
-  if (t.handsFree) {
-    if (t.hfState === "off") return "Chạm mic để bật Annie";
-    if (t.hfState === "asleep") return "Gọi “Annie ơi” để nói chuyện";
-    if (t.voiceState === "listening") return STATUS.listening;
-  }
-  if (t.childTurn) return STATUS.listening;
-  if (t.mode === "live" && t.voiceState === "listening") return STATUS.idle;
-  if (t.mode === "mock" && (t.voiceState === "listening" || t.voiceState === "idle")) return "Chờ bé hỏi";
-  return STATUS[t.voiceState];
-}
-
-type MicVisual = "ready" | "listening" | "speaking" | "busy" | "error";
-
-function micVisual(t: Talk): MicVisual {
-  if (!t.ready) return "busy";
-  if (t.handsFree && t.hfState !== "awake") return "ready";
-  if (t.handsFree && t.voiceState === "listening") return "listening";
-  // Theo lượt: "listening" = bé đang nói (vòng sóng), bấm lần nữa để gửi.
-  if (t.childTurn) return "listening";
-  if (t.error?.code === "mic_denied" || (t.voiceState === "error" && t.mode === "live")) return "error";
-  if (t.mode === "live") return t.voiceState === "connecting" ? "busy" : "ready"; // kể cả khi Annie nói/nghĩ: bấm = bé nói luôn
-  if (t.voiceState === "connecting" || t.voiceState === "thinking") return "busy";
-  if (t.voiceState === "speaking") return "speaking";
-  return "ready";
-}
-
-const MIC: Record<MicVisual, { icon: IconName | null; label: string }> = {
-  ready: { icon: "mic", label: "Bấm để nói với Annie" },
-  listening: { icon: "send", label: "Annie đang nghe — bé nói xong Annie tự trả lời, bấm để gửi ngay" },
-  speaking: { icon: "hand", label: "Chạm để ngắt lời" },
-  busy: { icon: null, label: "Annie đang nghĩ — chạm để dừng" },
-  error: { icon: "mic-off", label: "Không dùng được mic" },
-};
-
-function errorCopy(e: TalkError): { text: string; icon: IconName } {
+/** Lỗi nói như Annie nói: một câu, kèm việc bé làm được ngay. */
+function errorSentence(e: TalkError): string {
   switch (e.code) {
     case "mic_denied":
-      return { text: "Micro chưa bật. Bé chọn thẻ hình nhé!", icon: "mic-off" };
+      return "Mic chưa mở được. Bé chạm một món trên bàn nhé!";
     case "network":
     case "token":
-      return { text: "Mất kết nối rồi. Thử lại nhé!", icon: "refresh" };
-    case "illustrate":
-      return { text: "Hình chưa vẽ xong. Hỏi lại nhé!", icon: "gallery" };
+      return "Mất kết nối rồi. Bé chạm vào cốc để thử lại nhé!";
     default:
-      return { text: "Có trục trặc nhỏ. Thử lại nhé!", icon: "refresh" };
+      return "Annie hơi trục trặc. Bé chạm vào cốc thử lại nhé!";
   }
 }
 
@@ -119,7 +63,7 @@ export interface TalkScreenProps {
   lessonVoice?: LessonVoice;
   /** Test hook. */
   lessonEar?: LessonEar;
-  /** Ẩn thẻ bài khi máy không phát được tiếng Việt (mặc định ở production: bé không đọc được chữ). */
+  /** Ẩn bài khi máy không phát được tiếng Việt (mặc định ở production: bé không đọc được chữ). */
   requireVoice?: boolean;
 }
 
@@ -127,15 +71,15 @@ export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lesson
   const t = useTalk({ forceMock, createSession });
   const [captions, setCaptions] = useState(true);
   const [info, setInfo] = useState(false);
-  /** Hình (theo seq) mà bé đã bấm nút nhà để cất đi. */
+  /** Câu trả lời (theo planId) mà bé đã chạm nhà để cất đi. */
   const [putAway, setPutAway] = useState<number | null>(null);
-  const stageRef = useRef<HTMLElement>(null);
-  const anchorRef = useRef<HTMLButtonElement>(null);
-  const [world, setWorld] = useState(false);
-  const prevVoice = useRef(t.voiceState);
+  /** null = đang dựng bàn 3D; false = dùng nút thường. */
+  const [world, setWorld] = useState<boolean | null>(null);
+  const [answered, setAnswered] = useState<DeskAnswer | null>(null);
+  const answerSeq = useRef(0);
   const [ear] = useState(() => lessonEar ?? (LISTEN ? createLessonEar() : null));
   // Chế độ thử nghiệm không gọi mạng nên cũng không nghe.
-  const ls = useLesson({ world, voice: lessonVoice, ear: t.mode === "live" || lessonEar ? ear : null });
+  const ls = useLesson({ world: world === true, voice: lessonVoice, ear: t.mode === "live" || lessonEar ? ear : null });
   const doing = ls.state;
   const [voiceOk, setVoiceOk] = useState(!requireVoice);
   useEffect(() => {
@@ -143,49 +87,13 @@ export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lesson
     if (requireVoice) void lessonVoiceAvailable().then((ok) => alive && setVoiceOk(ok));
     return () => void (alive = false);
   }, [requireVoice]);
-
-  const startLesson = (l: Lesson) => {
-    t.suspend();
-    ls.start(l);
-  };
-
-  // Annie nói xong lượt giải thích → đưa câu đố vào tầm nhìn (phone: câu đố nằm dưới hình).
-  useEffect(() => {
-    const was = prevVoice.current;
-    prevVoice.current = t.voiceState;
-    if (was !== "speaking" || t.voiceState !== "listening") return;
-    const quiz = stageRef.current?.querySelector<HTMLElement>('[data-ek="quiz"]');
-    if (!quiz || typeof quiz.scrollIntoView !== "function") return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    quiz.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
-  }, [t.voiceState]);
+  const offered = voiceOk ? lessons : [];
+  const menuKey = menuFor(offered.map((l) => l.id)).join();
+  const menu = useMemo(() => menuKey.split(",") as MenuKey[], [menuKey]);
 
   useEffect(() => {
     if (!consentGiven()) window.location.replace("/");
     setCaptions(readCaptionsPref());
-  }, []);
-
-  // Bảng hình luôn được dàn trên một "khổ giấy" cố định (1040×700 ngang, rộng 520 dọc) rồi phóng/thu cho vừa bảng thật.
-  // Nhờ vậy bố cục giống nhau ở mọi cỡ màn hình và mọi mức zoom của trình duyệt, không còn chỗ chật chỗ thưa.
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const wide = window.matchMedia?.("(min-width: 900px) and (orientation: landscape)");
-    const fit = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (w < 2 || h < 2) return;
-      const k = wide?.matches ? Math.min(w / 1040, h / 700) : w / 520;
-      el.style.setProperty("--pa-fit", String(Math.round(Math.max(0.55, Math.min(2.2, k)) * 1000) / 1000));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    wide?.addEventListener?.("change", fit);
-    return () => {
-      ro.disconnect();
-      wide?.removeEventListener?.("change", fit);
-    };
   }, []);
 
   // QA/chụp màn hình: /talk?mock=1&q=… tự hỏi một câu (chỉ ở chế độ thử nghiệm, không tốn lượt Gemini).
@@ -208,195 +116,217 @@ export function TalkScreen({ forceMock, createSession, lessons = LESSONS, lesson
     });
   };
 
-  const mic = micVisual(t);
-  const micLabel = t.handsFree && t.hfState === "off"
-    ? "Bật Annie (sau đó gọi “Annie ơi”)"
-    : t.handsFree && t.hfState === "asleep"
-      ? "Đánh thức Annie"
-      : MIC[mic].label;
   const speaking = t.voiceState === "speaking";
+  const staged = !doing && t.plan !== null && putAway !== t.planId;
 
-  const onMic = () => {
-    if (mic === "error") {
-      t.typingFallback();
-      return;
-    }
+  const startLesson = (l: Lesson) => {
+    t.suspend();
+    ls.start(l);
+  };
+  const ask = (question: string) => {
+    if (t.ready) t.ask(question);
+  };
+  const cupTap = () => {
+    if (doing) return ls.tap("hand");
+    // Mic bị chặn: chạm cốc = thôi xin mic, hỏi bằng đồ trên bàn.
+    if (t.error?.code === "mic_denied") return t.typingFallback();
     t.pressMic();
   };
-
   const annieTap = () => {
     if (doing) return ls.tap("annie");
     if (speaking) t.interrupt();
   };
+  const goHome = () => {
+    if (doing) return ls.tap("home");
+    if (speaking || t.voiceState === "thinking") t.interrupt();
+    setPutAway(t.planId);
+  };
+  const choose = (choice: StageChoice, index: number) => {
+    if (t.answerQuiz(choice)) setAnswered({ id: ++answerSeq.current, index, correct: choice.correct });
+  };
 
-  // Có hình (hoặc đang vẽ) → Annie nép sang bên, tấm bảng trượt vào.
-  const hasPicture = t.illustration.isStreaming || t.illustration.text.trim().length > 0;
-  const lesson = hasPicture && (t.illustration.isStreaming || putAway !== t.illustration.seq);
-  const shown = lesson ? t.illustration : { ...t.illustration, text: "" };
+  const onTap = (tap: DeskTap) => {
+    switch (tap.on) {
+      case "menu": {
+        if (doing) return;
+        if (tap.key in MENU_ASK) return ask(MENU_ASK[tap.key as keyof typeof MENU_ASK]);
+        const lesson = offered.find((l) => l.id === MENU_LESSON[tap.key as keyof typeof MENU_LESSON]);
+        if (lesson) startLesson(lesson);
+        return;
+      }
+      case "control":
+        if (tap.key === "key") return setInfo(true);
+        if (tap.key === "cup") return cupTap();
+        if (tap.key === "home") return goHome();
+        if (doing) ls.tap("star");
+        return;
+      case "board":
+        if (doing) ls.tap("star");
+        return;
+      case "annie":
+        return annieTap();
+      case "choice":
+        return choose(tap.choice, tap.index);
+    }
+  };
 
-  const bubble = doing
-    ? { text: ls.line, child: false }
-    : t.cue === "redirect" && !speaking
-      ? { text: "Mình hỏi chuyện khác nhé!", child: false }
-      : t.caption
-        ? { text: t.caption, child: false }
-        : t.childText && (t.voiceState === "thinking" || t.voiceState === "listening")
-          ? { text: t.childText, child: true }
-          : !lesson && t.ready && !t.error
-            ? { text: "Chào bé! Bé muốn hỏi Annie gì nào?", child: false }
-            : null;
+  const micLabel = t.handsFree && t.hfState === "off"
+    ? "Bật Annie (sau đó gọi “Annie ơi”)"
+    : t.handsFree && t.hfState === "asleep"
+      ? "Đánh thức Annie"
+      : t.childTurn
+        ? "Gửi lời cho Annie"
+        : t.mode === "mock" && speaking
+          ? "Chạm để ngắt lời"
+          : "Nói chuyện với Annie";
+  const annieLabel = speaking && !doing ? "Annie đang nói. Chạm để ngắt lời" : "Annie";
+  const labelFor = (tap: DeskTap): string | undefined => {
+    if (tap.on === "annie") return annieLabel;
+    if (tap.on === "board") return "Xong rồi";
+    if (tap.on === "choice") return tap.choice.label;
+    if (tap.on === "control") return tap.key === "key" ? PARENTS_LABEL : tap.key === "cup" ? (doing ? "Giúp bé" : micLabel) : tap.key === "home" ? "Về với Annie" : "Xong rồi";
+    if (tap.key in MENU_ASK) return `Hỏi: ${MENU_ASK[tap.key as keyof typeof MENU_ASK]}`;
+    const lesson = offered.find((l) => l.id === MENU_LESSON[tap.key as keyof typeof MENU_LESSON]);
+    return lesson && `Làm cùng Annie: ${lesson.title}`;
+  };
 
-  const annieLabel = doing ? "Annie" : speaking ? "Annie đang nói. Chạm để ngắt lời" : "Annie";
-  const status = statusText(t);
-  const statusState = t.annieState === "happy" ? "happy" : t.voiceState;
   const annieState = doing ? lessonAnnie(ls) : t.annieState;
-  // Lên bước và có 3D: Annie làm mẫu giữa màn ("play"). Còn lại (đồ cần lấy, gấp giấy, không có 3D): hình trên bảng.
-  const onStage = doing && world && doing.lesson.kind !== "hands" && doing.phase !== "intro" && doing.part === "step";
-  const scene = doing ? (onStage ? "play" : "lesson") : lesson ? "lesson" : "hero";
+  const view = deskView({
+    menu,
+    answer: staged ? { id: t.planId, script: t.script, beat: t.focusStep, quizOpen: t.quizOpen } : null,
+    lesson: doing ? { state: doing, demo: ls.demo, thinking: ls.thinking } : null,
+    voice: {
+      ready: t.ready,
+      voiceState: t.voiceState,
+      childTurn: t.childTurn,
+      handsFreeAwake: t.handsFree && t.hfState === "awake",
+      error: t.error !== null,
+    },
+  });
 
-  const empty = (
-    <div className="pa-empty">
-      <p className="pa-empty-title">Bé hỏi Annie nhé!</p>
-      <div className="pa-suggests" role="group" aria-label="Làm cùng Annie và câu hỏi gợi ý">
-        {(voiceOk ? lessons : []).map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className="pa-suggest pa-suggest--make"
-            onClick={() => startLesson(l)}
-            aria-label={`Làm cùng Annie: ${l.title}`}
-          >
-            <span className="pa-suggest-pic" aria-hidden="true">
-              <PictureGlyph name={l.picture} size={44} />
-            </span>
-            <span>{l.title}</span>
-            {isDraft(l) ? <span className="pa-draft">Nháp</span> : null}
-          </button>
-        ))}
-        {SUGGESTIONS.map((s) => (
-          <button
-            key={s.q}
-            type="button"
-            className="pa-suggest"
-            onClick={() => t.ask(s.q)}
-            disabled={!t.ready}
-            aria-label={`Hỏi: ${s.q}`}
-          >
-            <span className="pa-suggest-pic" aria-hidden="true">
-              <PictureGlyph name={s.pic} size={44} />
-            </span>
-            <span>{s.q}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  // Một chỗ chữ duy nhất: câu Annie đang nói.
+  const said = doing
+    ? ls.line
+    : t.cue === "redirect" && !speaking
+      ? "Mình hỏi chuyện khác nhé!"
+      : t.childTurn
+        ? "Annie đang nghe đây!"
+        : t.handsFree && t.hfState === "asleep"
+          ? "Bé gọi “Annie ơi” nhé!"
+          : t.caption || (!staged && t.ready && !t.childText ? "Chào bé! Bé muốn hỏi Annie gì nào?" : "");
+  const caption = t.error && !doing ? errorSentence(t.error) : captions ? shortCaption(said) : "";
+
+  // Đứng làm mẫu bằng động tác thì "play"; còn lại bài ở trên bàn ("lesson").
+  const onStage = doing && world === true && ls.move && doing.phase !== "asleep";
+  const scene = doing ? (onStage ? "play" : "lesson") : staged ? "lesson" : "hero";
 
   return (
     <EduThemeProvider>
-      <div
-        className="pa-talk"
+      <main
+        className="pa-talk dk"
         data-mode={t.mode ?? "loading"}
         data-voice={t.voiceState}
         data-hf={t.handsFree ? t.hfState : undefined}
         data-scene={scene}
         data-doing={doing?.phase}
         data-part={doing?.part}
-        data-world={world ? "on" : "off"}
+        data-world={world === true ? "on" : "off"}
+        aria-label="Bàn học của Annie"
       >
-        <AnnieWorld state={annieState} anchorRef={anchorRef} onReady={setWorld} move={ls.move} onMoveEnd={ls.moveEnded} />
-        <header className="pa-top">
-          {doing || lesson ? (
-            <button type="button" className="pa-btn pa-btn--icon pa-home" aria-label="Về với Annie" onClick={() => (doing ? ls.tap("home") : setPutAway(t.illustration.seq))}>
-              <Icon name="home" />
+        <AnnieDesk
+          shot={view.shot}
+          cup={view.cup}
+          annie={annieState}
+          move={ls.move}
+          onMoveEnd={ls.moveEnded}
+          onDemoEnd={ls.moveEnded}
+          answer={answered}
+          onTap={onTap}
+          onReady={setWorld}
+          labelFor={labelFor}
+        />
+
+        {world === false ? (
+          <div className="dk-plain">
+            <button type="button" className="dk-plain-annie" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
+              <AnnieAvatar state={annieState} size={180} />
             </button>
-          ) : null}
-          <div className="pa-top-annie">
-            <button type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
-              <AnnieAvatar state={annieState} size={60} />
-            </button>
-            <span className="pa-status" data-state={statusState} role="status">
-              <span className="pa-status-dot" aria-hidden="true" />
-              {status}
-            </span>
+            {doing ? (
+              <>
+                {/* Tay bé đang bận giấy bút: chạm bất kỳ đâu trên hình = xong. */}
+                <div className="dk-plain-board" onClick={() => ls.tap("star")}>
+                  <LessonBoard state={doing} demo={ls.demo} onDemoEnd={ls.moveEnded} />
+                </div>
+                <div className="dk-plain-row">
+                  {doing.phase !== "intro" && doing.phase !== "ending" && doing.phase !== "share" && doing.phase !== "bye" ? (
+                    <>
+                      <button type="button" className="dk-btn dk-btn--main" data-ready={canAnswer(doing) || doing.phase === "asleep"} onClick={() => ls.tap("star")}>
+                        Xong rồi
+                      </button>
+                      <button type="button" className="dk-btn" onClick={() => ls.tap("hand")}>
+                        Giúp bé
+                      </button>
+                    </>
+                  ) : null}
+                  <button type="button" className="dk-btn" onClick={goHome}>
+                    Về với Annie
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                {staged ? (
+                  <div className="dk-plain-row" role="group" aria-label="Chọn đáp án">
+                    {t.quizOpen
+                      ? t.script?.quiz?.choices.map((c, i) => (
+                          <button key={c.label} type="button" className="dk-btn" onClick={() => choose(c, i)}>
+                            {c.label}
+                          </button>
+                        ))
+                      : null}
+                    <button type="button" className="dk-btn" onClick={goHome}>
+                      Về với Annie
+                    </button>
+                  </div>
+                ) : (
+                  <div className="dk-plain-row" role="group" aria-label="Làm cùng Annie và câu hỏi gợi ý">
+                    {offered.map((l) => (
+                      <button key={l.id} type="button" className="dk-btn" onClick={() => startLesson(l)} aria-label={`Làm cùng Annie: ${l.title}`}>
+                        {l.title}
+                        {isDraft(l) ? <span className="pa-draft">Nháp</span> : null}
+                      </button>
+                    ))}
+                    {Object.values(MENU_ASK).map((q) => (
+                      <button key={q} type="button" className="dk-btn" onClick={() => ask(q)} disabled={!t.ready} aria-label={`Hỏi: ${q}`}>
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="dk-plain-row">
+                  <button type="button" className="dk-btn dk-btn--main dk-cup" data-state={view.cup} aria-label={micLabel} onClick={cupTap} disabled={!t.ready}>
+                    {micLabel}
+                  </button>
+                  <HoldButton className="dk-btn" aria-label={PARENTS_LABEL} onHold={() => setInfo(true)}>
+                    Ba mẹ
+                  </HoldButton>
+                </div>
+              </>
+            )}
           </div>
-          <div className="pa-top-right">
-            {t.mode === "mock" ? <span className="pa-chip pa-chip--mock">Thử nghiệm</span> : null}
-            <button
-              type="button"
-              className="pa-btn pa-btn--icon pa-only-wide"
-              aria-label="Phụ đề"
-              aria-pressed={captions}
-              onClick={toggleCaptions}
-            >
-              <Icon name="captions" />
-            </button>
-            <button type="button" className="pa-btn pa-parents" aria-label="Thông tin cho ba mẹ" onClick={() => setInfo(true)}>
-              <Icon name="info" size={24} />
-              Ba mẹ
-            </button>
-          </div>
-        </header>
+        ) : null}
 
-        <aside className="pa-annie" aria-label="Annie">
-          <button ref={anchorRef} type="button" className="pa-annie-btn" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
-            <AnnieAvatar state={annieState} size={200} />
-          </button>
-          {doing ? null : (
-            <span className="pa-status" data-state={statusState}>
-              <span className="pa-status-dot" aria-hidden="true" />
-              {status}
-            </span>
-          )}
-          {captions && bubble ? (
-            <p className={`pa-caption${bubble.child ? " pa-caption--child" : ""}`} aria-live="polite">
-              <span className="pa-caption-text">{bubble.text}</span>
-            </p>
-          ) : null}
-        </aside>
-
-        <main className="pa-stage" aria-label="Hình minh họa" ref={stageRef}>
-          {t.error ? <ErrorCard error={t.error} talk={t} /> : null}
-          {doing ? (
-            scene === "lesson" ? (
-              // Tay bé đang bận giấy bút: chạm bất kỳ đâu trên bảng = xong (nút ngôi sao vẫn là lối cho bàn phím/trình đọc).
-              <div className="pa-lesson-tap" onClick={() => ls.tap("star")}>
-                <LessonBoard state={doing} demo={ls.demo} onDemoEnd={ls.moveEnded} />
-              </div>
-            ) : null
-          ) : (
-            <VisualStage illustration={shown} focusStep={t.focusStep} onAction={t.onStageAction} empty={empty} />
-          )}
-        </main>
-
-        <footer className="pa-dock">
-          {doing ? (
-            <LessonChoices state={doing} onTap={ls.tap} />
-          ) : (
-            <button
-              type="button"
-              className="pa-mic"
-              data-state={mic}
-              aria-label={micLabel}
-              onClick={onMic}
-              disabled={!t.ready}
-            >
-              {MIC[mic].icon ? (
-                <Icon name={MIC[mic].icon!} size={mic === "speaking" ? 44 : 48} />
-              ) : (
-                <span className="pa-dots" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              )}
-            </button>
-          )}
-        </footer>
+        {caption ? (
+          <p className="dk-caption" {...(t.error && !doing ? { role: "alert", title: t.error.message } : { "aria-live": "polite" as const })}>
+            <span>{caption}</span>
+          </p>
+        ) : null}
 
         <VoiceDebugPanel />
-        {info ? <InfoModal onClose={() => setInfo(false)} mode={t.mode} /> : null}
-      </div>
+        {info ? (
+          <InfoModal onClose={() => setInfo(false)} mode={t.mode} captions={captions} onCaptions={toggleCaptions} drafts={offered.filter(isDraft)} />
+        ) : null}
+      </main>
     </EduThemeProvider>
   );
 }
@@ -411,94 +341,54 @@ function lessonAnnie(ls: LessonRun): AnnieState {
   return s.audioDone ? "idle" : "speaking";
 }
 
-/** Hai hình lớn thay cho chữ: ngôi sao = xong rồi, bàn tay = giúp bé. Mờ khi Annie đang nói câu hướng dẫn. */
-function LessonChoices({ state, onTap }: { state: PlayerState; onTap: LessonRun["tap"] }) {
-  const { phase } = state;
-  const on = phase === "demo" || phase === "waiting" || phase === "talking" || phase === "praise" || phase === "asleep" || phase === "waking";
-  if (!on) return <div className="pa-choices" aria-hidden="true" />;
-  return (
-    <div className="pa-choices" data-invite={phase === "waiting" || undefined} data-ready={canAnswer(state) || phase === "asleep"}>
-      <button type="button" className="pa-choice pa-choice--star" aria-label="Xong rồi" onClick={() => onTap("star")}>
-        <PictureGlyph name="star" size={84} />
-      </button>
-      <button type="button" className="pa-choice pa-choice--hand" aria-label="Giúp bé" onClick={() => onTap("hand")}>
-        <PictureGlyph name="hand" size={84} />
-      </button>
-    </div>
-  );
+interface InfoModalProps {
+  onClose: () => void;
+  mode: "live" | "mock" | null;
+  captions: boolean;
+  onCaptions: () => void;
+  drafts: Lesson[];
 }
 
-function ErrorCard({ error, talk }: { error: TalkError; talk: Talk }) {
-  const c = errorCopy(error);
-  const canRetry = error.code === "network" || error.code === "token" || error.code === "unknown";
-  return (
-    <div className={`pa-alert${error.code === "illustrate" ? " pa-alert--soft" : ""}`} role="alert">
-      <span className="pa-alert-icon">
-        <Icon name={c.icon} />
-      </span>
-      <span className="pa-alert-text" title={error.message}>
-        {c.text}
-      </span>
-      <span className="pa-alert-actions">
-        {canRetry ? (
-          <button type="button" className="pa-btn" onClick={talk.pressMic}>
-            <Icon name="refresh" size={24} />
-            Thử lại
-          </button>
-        ) : null}
-        {error.code !== "illustrate" && talk.mode === "live" ? (
-          <button type="button" className="pa-btn pa-btn--primary" onClick={talk.typingFallback}>
-            <Icon name="gallery" size={24} />
-            Dùng thẻ hình
-          </button>
-        ) : null}
-        <button type="button" className="pa-btn pa-btn--icon pa-btn--ghost" aria-label="Đóng" onClick={talk.dismissError}>
-          <Icon name="close" />
-        </button>
-      </span>
-    </div>
-  );
-}
-
-function InfoModal({ onClose, mode }: { onClose: () => void; mode: VoiceSessionMode }) {
+/** Tờ giấy cho ba mẹ: mọi chữ không dành cho bé nằm ở đây. */
+function InfoModal({ onClose, mode, captions, onCaptions, drafts }: InfoModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="pa-modal" role="dialog" aria-modal="true" aria-labelledby="pa-info-title" onClick={onClose}>
-      <div className="pa-modal-card" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="pa-btn pa-btn--icon pa-btn--ghost pa-modal-close" aria-label="Đóng" onClick={onClose} autoFocus>
-          <Icon name="close" />
-        </button>
-        <h2 id="pa-info-title">Thông tin cho ba mẹ</h2>
-        <p>
-          {mode === "mock"
-            ? "Đang ở chế độ thử nghiệm: bé chạm thẻ câu hỏi, Annie trả lời bằng kịch bản mẫu ngay trên máy."
-            : "Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé."}
-        </p>
+    <div className="dk-modal" role="dialog" aria-modal="true" aria-labelledby="dk-info-title" onClick={onClose}>
+      <div className="dk-paper" onClick={(e) => e.stopPropagation()}>
+        <h2 id="dk-info-title">{PARENTS_LABEL}</h2>
+        {mode === "mock" ? <p className="dk-mock">Đang ở chế độ thử nghiệm: Annie trả lời bằng kịch bản mẫu ngay trên máy.</p> : null}
+        {mode === "live" ? <p>Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé.</p> : null}
         {mode === "live" && LISTEN ? (
           <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie chờ bé. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”. Bản thử: chỉ người lớn dùng.</p>
         ) : null}
-        <p>Bé có thể chạm vào Annie hoặc nút tay để ngắt lời. Nút phụ đề bật/tắt chữ cạnh Annie.</p>
-        <p className="pa-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Bản v1 — cần luật sư rà soát.</p>
-        <Link href="/parents" className="pa-btn pa-btn--primary">
-          Vào góc ba mẹ
-        </Link>
-        <button
-          type="button"
-          className="pa-btn"
-          onClick={() => {
-            clearConsent();
-            window.location.assign("/");
-          }}
-        >
-          Xem lại màn hình đồng ý
+        <p>Cốc giấy để nói chuyện hoặc xin giúp, chuông là xong rồi, nhà nhỏ về bàn. Chạm Annie để ngắt lời.</p>
+        {drafts.length ? <p>Bài nháp chưa duyệt: {drafts.map((l) => l.title).join(", ")}.</p> : null}
+        <label className="dk-check">
+          <input type="checkbox" checked={captions} onChange={onCaptions} />
+          Phụ đề lời Annie
+        </label>
+        <p className="dk-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Bản v1 — cần luật sư rà soát.</p>
+        <button type="button" className="dk-btn dk-btn--main" onClick={onClose} autoFocus>
+          Đóng
         </button>
+        <div className="dk-paper-links">
+          <Link href="/parents">Vào góc ba mẹ</Link>
+          <button
+            type="button"
+            className="dk-link"
+            onClick={() => {
+              clearConsent();
+              window.location.assign("/");
+            }}
+          >
+            Xem lại màn hình đồng ý
+          </button>
+        </div>
       </div>
     </div>
   );
 }
-
-type VoiceSessionMode = "live" | "mock" | null;

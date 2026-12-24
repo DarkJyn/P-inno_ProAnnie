@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../../app/api/studio/route";
 import { streamStudio, TUTOR_SYSTEM_PROMPT } from "@/server/studio";
 import { PLAN_MARK } from "@/server/replySplit";
-import { parseSSEChunk } from "@/stage/useIllustration";
+import { parseSSEChunk } from "@/stage/sse";
 import type { StudioEvent } from "@/studio/events";
 
 let savedKey: string | undefined;

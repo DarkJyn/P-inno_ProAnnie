@@ -7,9 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnnieAvatar, EduThemeProvider, PictureGlyph, type AnnieState } from "@proannie/edukit";
 import type { VisualKind } from "@proannie/contracts";
-import { VisualStage } from "@/stage/VisualStage";
+import { VisualStage, type IllustrationState } from "@/stage/VisualStage";
 import { ILLUSTRATOR_FIXTURES } from "@/stage/illustratorAssets.generated";
-import type { IllustrationState } from "@/stage/useIllustration";
 import { createChime } from "@/voice/handsFree";
 
 type Hf = "asleep" | "awake";

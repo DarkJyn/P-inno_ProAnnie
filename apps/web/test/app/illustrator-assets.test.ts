@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Route /api/illustrate chạy ở lớp react-server của Next, không import được component React của EduKit.
+ * Route server (/api/studio) chạy ở lớp react-server của Next, không import được component React của EduKit.
  * Nên prompt + JSON schema + fixtures (bản chung và bản theo từng kind) được sinh sẵn vào src/stage/illustratorAssets.generated.ts.
  * Test này giữ file đó khớp với EduKit. Cập nhật:
  *   UPDATE_ILLUSTRATOR_ASSETS=1 npx vitest run test/app/illustrator-assets.test.ts   (trong apps/web)

@@ -260,7 +260,7 @@ describe("/talk có bài làm cùng Annie", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xong rồi" }));
     voice.finish();
     expect(t.container.querySelector(".pa-lesson .ht-stage")).not.toBeNull();
-    expect(t.container.querySelector(".pa-mic")).toBeNull();
+    expect(t.container.querySelector(".dk-cup")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Giúp bé" }));
     expect(voice.said.at(-1)).toBe(star.steps[0]!.hints[0]);
   });

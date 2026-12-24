@@ -31,3 +31,11 @@ describe("persona: câu đố chạm vào vật trong hình", () => {
     for (const name of ["Mặt Trời", "đám mây", "hơi nước", "cầu vồng", "Mặt Trăng", "Trái Đất", "rễ cây"]) expect(sec).toContain(name);
   });
 });
+
+describe("persona: dữ liệu cho hình trên bàn", () => {
+  it("nhắc điền things, quiz.choices và nhóm của sorting", () => {
+    expect(P).toMatch(/things/);
+    expect(P).toMatch(/quiz\.choices/);
+    expect(P).toContain('"groups"');
+  });
+});

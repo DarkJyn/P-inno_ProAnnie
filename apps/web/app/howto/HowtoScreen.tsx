@@ -1,7 +1,7 @@
 "use client";
 /**
- * /howto — "Làm theo Annie": hướng dẫn thực tế từng bước có hình động. Cùng thế giới 3D với /talk (design-system §12):
- * Annie đứng ở thanh đầu trang, nghĩ khi đang soạn bài và nói khi bài đang phát.
+ * /howto — "Làm theo Annie": hướng dẫn thực tế từng bước có hình động. Cùng bàn học 3D với /talk (cảnh "aside"):
+ * Annie đứng một phía, nội dung là tờ giấy đặt trên bàn; Annie nghĩ khi đang soạn bài và nói khi bài đang phát.
  * Chạy như một đoạn video tua được: vị trí `pos` ∈ [0, n) — phần nguyên = bước, đầu mỗi bước là chuyển cảnh
  * (bộ phận trượt vào / giấy biến hình), phần còn lại giữ hình trong lúc đọc lời. Kéo thanh tua để xem giữa chừng.
  * Không có ô gõ (bé chưa biết chữ): bé chạm thẻ gợi ý. `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
@@ -12,9 +12,10 @@ import { HowtoStage } from "@/howto/HowtoStage";
 import { MAX_HOWTO_QUESTION, type HowtoResponse } from "@/howto/schema";
 import { speakLine, stopSpeaking } from "@/studio/speech";
 import { AnnieAvatar, EduThemeProvider, type AnnieState } from "@proannie/edukit";
-import { Icon } from "@/stage/icons";
-import { AnnieWorld } from "@/world/AnnieWorld";
+import { AnnieDesk } from "@/world/AnnieDesk";
+import type { DeskShot } from "@/world/desk/types";
 
+const ASIDE: DeskShot = { type: "aside" };
 const SUGGESTIONS = ["Lắp một chiếc xe đạp", "Gấp ngôi sao may mắn bằng giấy", "Làm bánh mì kẹp trứng", "Trồng cây vào chậu", "Thay bóng đèn"];
 /** Phần đầu mỗi bước (theo đơn vị bước) dành cho chuyển cảnh. */
 const TRANS = 0.4;
@@ -46,8 +47,7 @@ export function HowtoScreen() {
   const speaking$ = useRef(false);
   const spokenStep$ = useRef(-1);
   const initial$ = useRef<number | null>(null);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const [world, setWorld] = useState(false);
+  const [world, setWorld] = useState<boolean | null>(null);
 
   const guide = status.kind === "ready" ? status.data.guide : null;
   const total = guide?.steps.length ?? 0;
@@ -209,22 +209,15 @@ export function HowtoScreen() {
 
   return (
     <EduThemeProvider>
-    <main className="ht-app" data-world={world ? "on" : "off"}>
-      <AnnieWorld state={annieState} anchorRef={anchorRef} onReady={setWorld} />
+    <main className="ht-app dk dk-aside" data-world={world === true ? "on" : "off"}>
+      <AnnieDesk shot={ASIDE} annie={annieState} onReady={setWorld} />
+      <div className="dk-paper dk-sheet">
       <header className="ht-top">
-        <div className="ht-annie" ref={anchorRef}>
-          <AnnieAvatar state={annieState} size={72} />
-        </div>
-        <div className="ht-bar">
-          <Link href="/talk" className="ht-back" aria-label="Về với Annie">
-            <Icon name="home" />
-          </Link>
-          <div className="ht-title">
-            <h1>Làm theo Annie</h1>
-            <p>Bé muốn làm gì? Annie chỉ từng bước nhé!</p>
-          </div>
-          <span className="ht-badge">Thử nghiệm</span>
-        </div>
+        {world === false ? <AnnieAvatar state={annieState} size={72} /> : null}
+        <h1>Làm theo Annie</h1>
+        <Link href="/talk" className="dk-link" aria-label="Về với Annie">
+          Về bàn
+        </Link>
       </header>
 
       <div className="ht-chips">
@@ -240,15 +233,9 @@ export function HowtoScreen() {
         ))}
       </div>
 
-      {status.kind === "idle" && (
-        <section className="ht-empty">
-          <p>Bé chạm một thẻ ở trên nhé. Annie cho xem thành phẩm trước, rồi chỉ từng động tác như một đoạn phim tua được.</p>
-        </section>
-      )}
       {status.kind === "loading" && (
         <section className="ht-empty is-loading" aria-live="polite">
-          <span className="ht-spinner" aria-hidden="true" />
-          <p>Annie đang soạn từng động tác và vẽ hình cho “{status.question}”…</p>
+          <p>Annie đang soạn “{status.question}”…</p>
         </section>
       )}
       {status.kind === "error" && (
@@ -304,13 +291,13 @@ export function HowtoScreen() {
                 ‹
               </button>
               <button type="button" className="ht-play" onClick={togglePlay}>
-                {playing ? "❚❚ Dừng" : step === null ? "▶ Xem cách làm" : "▶ Phát tiếp"}
+                {playing ? "Dừng" : step === null ? "Xem cách làm" : "Phát tiếp"}
               </button>
               <button type="button" onClick={() => go(step === null ? 0 : step + 1)} disabled={step === total - 1} aria-label="Bước sau">
                 ›
               </button>
               <button type="button" className="ht-ghostbtn" onClick={() => go(null)} disabled={step === null}>
-                ★ Thành phẩm
+                Thành phẩm
               </button>
               <label className="ht-voice">
                 <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Đọc to
@@ -351,6 +338,7 @@ export function HowtoScreen() {
           </ol>
         </section>
       )}
+      </div>
     </main>
     </EduThemeProvider>
   );

@@ -20,8 +20,10 @@ fs.mkdirSync(OUT, { recursive: true });
 
 /** Chạy trong trang: tìm các lỗi nhìn thấy được. */
 function measure() {
-  const W = innerWidth, H = innerHeight, bad = [], modal = document.querySelector("[aria-modal=true]");
+  const W = innerWidth, H = innerHeight, bad = [];
   const shown = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.15) return false; } return true; };
+  // chỉ hộp thoại đang HIỆN mới che phần còn lại (công cụ dev có thể để sẵn một hộp ẩn)
+  const modal = [...document.querySelectorAll("[aria-modal=true]")].find(shown);
   const texts = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
@@ -41,7 +43,8 @@ function measure() {
   for (const a of vis) {
     if (a.x < -2 || a.r > W + 2) bad.push({ kind: "chữ tràn màn", what: a.t });
     const pts = [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5]].map(([u, v]) => [a.x + (a.r - a.x) * u, a.y + (a.b - a.y) * v]).filter(([x, y]) => x > 0 && y > 0 && x < W && y < H);
-    const cover = pts.map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => e && !e.contains(a.el) && !a.el.contains(e) && !(e.closest("button,label,a") && e.closest("button,label,a") === a.el.closest("button,label,a")));
+    // Canvas và nút trong suốt nằm DƯỚI chữ (chữ ở mép bàn không nhận chạm nên elementFromPoint xuyên qua nó).
+    const cover = pts.map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => e && !(e.closest(".dk-world,.dk-spots") && a.el.closest(".dk-caption")) && !e.contains(a.el) && !a.el.contains(e) && !(e.closest("button,label,a") && e.closest("button,label,a") === a.el.closest("button,label,a")));
     if (cover.length) bad.push({ kind: "chữ bị che", what: a.t, by: String(cover[0].className?.baseVal ?? cover[0].className ?? cover[0].tagName).slice(0, 60) });
     if (a.size < 16) bad.push({ kind: "chữ nhỏ", what: a.t, px: Math.round(a.size * 10) / 10 });
     for (let e = a.el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (/hidden|clip/.test(s.overflow + s.overflowX + s.overflowY)) { const q = e.getBoundingClientRect(); if (a.r > q.right + 3 || a.b > q.bottom + 5 || a.x < q.left - 3 || a.y < q.top - 5) { bad.push({ kind: "chữ bị cắt", what: a.t }); } break; } }
@@ -53,20 +56,28 @@ function measure() {
 }
 
 const talk = (q) => `/talk?mock=1${q ? `&q=${encodeURIComponent(q)}` : ""}`;
-const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
-const phase = (p) => `document.querySelector('.pa-talk')?.dataset.doing===${JSON.stringify(p)}`;
-/** Mỗi trạng thái: url, việc cần làm, điều kiện chờ, thời gian lắng. */
+/** Chạm một nút: nút HTML trong suốt của bàn 3D chỉ có sau khi cảnh dựng xong nên phải chờ. */
+const click = (label) => ({ wait: `!!document.querySelector('[aria-label="${label}"]:not([disabled])')`, do: `document.querySelector('[aria-label="${label}"]').click()` });
+const wait = (cond) => ({ wait: cond });
+const root = "document.querySelector('.pa-talk')";
+const at = (part, phase) => wait(`${root}?.dataset.part===${JSON.stringify(part)} && ${root}.dataset.doing===${JSON.stringify(phase)}`);
+const answer = wait(`${root}?.dataset.scene==='lesson'`);
+const quiet = wait(`${root}?.dataset.voice==='listening'`);
+/** Mỗi trạng thái: url, chuỗi bước (chờ / chạm), thời gian lắng. */
 const STATES = {
-  consent: { url: "/", fresh: true, settle: 2500 },
-  "talk-hero": { url: talk(), settle: 1800 },
-  "talk-thinking": { url: talk(), run: [click('[aria-label^="Hỏi: Vì sao trời mưa"]')], settle: 350 },
-  "talk-rain": { url: talk("Vì sao trời mưa?"), until: "!!document.querySelector('.pa-stage [data-ek]')", settle: 7000 },
-  "talk-sum": { url: talk("3 cộng 2 bằng mấy?"), until: "!!document.querySelector('.pa-stage [data-ek]')", settle: 7000 },
-  "talk-frog": { url: talk("Con ếch lớn lên thế nào?"), until: "!!document.querySelector('.pa-stage [data-ek]')", settle: 7000 },
-  "talk-info": { url: talk(), run: [click('[aria-label="Thông tin cho ba mẹ"]')], settle: 600 },
-  "lesson-material": { url: talk(), run: [click('[aria-label="Làm cùng Annie: Vẽ con mèo"]')], until: "document.querySelector('.pa-talk')?.dataset.part==='material' && " + phase("waiting"), settle: 300 },
-  "lesson-step": { url: talk(), run: [click('[aria-label="Làm cùng Annie: Vẽ ngôi nhà"]')], until: phase("waiting"), then: [click('[aria-label="Xong rồi"]')], until2: "document.querySelector('.pa-talk')?.dataset.part==='step' && " + phase("waiting"), settle: 400 },
-  howto: { url: "/howto?mock=1", settle: 2500 },
+  consent: { url: "/", fresh: true, settle: 3000 },
+  "talk-hero": { url: talk(), settle: 2500 },
+  "talk-thinking": { url: talk(), steps: [click("Hỏi: Vì sao trời mưa?")], settle: 250 },
+  "talk-rain": { url: talk("Vì sao trời mưa?"), steps: [answer], settle: 5000 },
+  "talk-rain-quiz": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet], settle: 2500 },
+  "talk-sum": { url: talk("3 cộng 2 bằng mấy?"), steps: [answer], settle: 6000 },
+  "talk-frog": { url: talk("Con ếch lớn lên thế nào?"), steps: [answer], settle: 6000 },
+  "talk-info": { url: talk(), steps: [click("Thông tin cho ba mẹ")], settle: 800 },
+  "lesson-material": { url: talk(), steps: [click("Làm cùng Annie: Vẽ con mèo"), at("material", "waiting")], settle: 1500 },
+  "lesson-step": { url: talk(), steps: [click("Làm cùng Annie: Vẽ ngôi nhà"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
+  "lesson-star": { url: talk(), steps: [click("Làm cùng Annie: Gấp ngôi sao"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
+  howto: { url: "/howto?mock=1", settle: 3000 },
+  "howto-guide": { url: "/howto?mock=1&q=" + encodeURIComponent("Gấp ngôi sao may mắn bằng giấy") + "&step=2", settle: 4000 },
   parents: { url: "/parents", settle: 800 },
 };
 const states = opt("only", Object.keys(STATES).join(",")).split(",");
@@ -97,11 +108,13 @@ async function browser(size) {
       script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v1","audit")' })).identifier;
       await cmd("Page.navigate", { url: URL0 + s.url });
       await sleep(400);
-      await until("document.readyState==='complete' && (!document.querySelector('.pa-talk') || (document.querySelector('.pa-talk').dataset.mode!=='loading' && document.querySelector('.pa-talk').dataset.world==='on'))", 15000);
-      if (s.run) { await sleep(500); for (const r of s.run) await ev(r); }
-      let ok = !s.until || (await until(s.until, 20000));
-      if (s.then) for (const r of s.then) await ev(r);
-      if (s.until2) ok = (await until(s.until2, 20000)) && ok;
+      await until("document.readyState==='complete' && (!document.querySelector('.pa-talk') || (document.querySelector('.pa-talk').dataset.mode!=='loading' && document.querySelector('.pa-talk').dataset.world==='on'))", 30000);
+      let ok = true;
+      for (const step of s.steps ?? []) {
+        ok = (await until(step.wait, 30000)) && ok;
+        if (!ok) break;
+        if (step.do) await ev(step.do);
+      }
       await sleep(s.settle);
       const m = (await ev(`(${measure})()`)) ?? { bad: [{ kind: "không đo được" }] };
       if (!ok) m.bad.push({ kind: "không tới được trạng thái" });

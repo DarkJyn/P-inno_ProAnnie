@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { AgeBand, VisualPlan } from "@proannie/contracts";
-import { parseSSEChunk } from "@/stage/useIllustration";
+import { parseSSEChunk } from "@/stage/sse";
 import { STUDIO_URL, type StudioEvent, type StudioSource } from "./events";
 
 export type TurnStage = "thinking" | "writing" | "drawing" | "done" | "error";

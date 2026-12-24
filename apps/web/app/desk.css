@@ -1,0 +1,368 @@
+/*
+ * Bàn học của Annie (spec 2026-12-24): /talk, màn đồng ý và /howto. Nạp sau app.css, app-v3.css, app-v4.css.
+ * Màn của bé chỉ có canvas và một câu của Annie khắc ở mép bàn; phần còn lại là nút trong suốt cho bàn phím,
+ * nút thường khi không có 3D, và "tờ giấy" cho ba mẹ. Chữ Baloo 2 (EduThemeProvider nạp sẵn).
+ */
+.dk {
+  --dk-paper: #fff8e9;
+  --dk-ink: #3b2718;
+  --dk-ink-soft: #6d5440;
+  --dk-line: #ead9b8;
+  --dk-wood: #74432d;
+  --dk-coral: #c2462f;
+  --dk-font: var(--ek-font-display, "Baloo 2", "Nunito", system-ui, sans-serif);
+  font-family: var(--dk-font);
+  color: var(--dk-ink);
+}
+.pa-talk.dk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #3f6a5c;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ------------------------------------------------------------ thế giới 3D */
+.dk-world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+.dk-spots {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.dk-spot {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: transparent;
+  pointer-events: none;
+}
+.dk-spot:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 10px rgb(59 39 24 / 0.75);
+}
+
+/* ------------------------------------------------------------ một chỗ chữ: mép bàn */
+.dk-caption {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  height: var(--desk-lip, 104px);
+  margin: 0;
+  padding: 4px max(18px, min(13vw, 164px)) env(safe-area-inset-bottom, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  font-size: clamp(18px, 2.5vmin + 6px, 30px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff3dc;
+  text-shadow:
+    0 2px 0 rgb(45 20 8 / 0.85),
+    0 0 12px rgb(45 20 8 / 0.55);
+  text-wrap: balance;
+}
+.dk-caption > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding-block: 2px;
+}
+
+/* ------------------------------------------------------------ nút chữ (ba mẹ, và khi không có 3D) */
+.dk-btn {
+  appearance: none;
+  min-height: 64px;
+  min-width: 64px;
+  padding: 10px 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid var(--dk-line);
+  border-radius: 20px;
+  background: #fffdf6;
+  box-shadow: 0 4px 0 var(--dk-line);
+  font: 700 19px/1.25 var(--dk-font);
+  color: var(--dk-ink);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dk-btn:active:not([disabled]) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--dk-line);
+}
+.dk-btn--main {
+  border-color: var(--dk-coral);
+  background: var(--dk-coral);
+  box-shadow: 0 4px 0 #8e2f1e;
+  color: #fff;
+}
+.dk-btn[disabled],
+.dk-link[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+.dk-link {
+  appearance: none;
+  min-height: 64px;
+  min-width: 64px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  font: 600 17px/1.3 var(--dk-font);
+  color: var(--dk-ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.dk .dk-btn:focus-visible,
+.dk .dk-link:focus-visible,
+.dk .dk-plain-annie:focus-visible,
+.dk-paper a:focus-visible,
+.dk-check input:focus-visible {
+  outline: 4px solid #2f5bea;
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------ không có WebGL */
+.dk-plain {
+  position: fixed;
+  inset: 0 0 var(--desk-lip, 104px) 0;
+  z-index: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: radial-gradient(120% 90% at 50% 0%, #f7e7c6, #d9a872);
+}
+.dk-plain > :first-child {
+  margin-top: auto;
+}
+.dk-plain > :last-child {
+  margin-bottom: auto;
+}
+.dk-plain-annie {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.dk-plain-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  max-width: 900px;
+}
+.dk-plain-board {
+  width: min(560px, 100%);
+  height: min(48vh, 420px);
+  flex: none;
+  display: flex;
+  border-radius: 24px;
+  background: var(--dk-paper);
+}
+.dk-plain-board .pa-lesson {
+  flex: 1;
+}
+.dk-plain .pa-draft {
+  font-size: 16px;
+  color: var(--dk-ink-soft);
+}
+
+/* ------------------------------------------------------------ tờ giấy cho ba mẹ */
+.dk-paper {
+  background: var(--dk-paper);
+  color: var(--dk-ink);
+  border-radius: 10px 14px 12px 16px;
+  box-shadow:
+    0 1px 0 var(--dk-line),
+    0 3px 0 #f3e6cb,
+    0 18px 44px rgb(45 20 8 / 0.34);
+  padding: clamp(20px, 3.4vw, 36px);
+}
+.dk-paper h1,
+.dk-paper h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+}
+.dk-paper p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.dk-paper p.dk-legal {
+  font-size: 16px;
+  color: var(--dk-ink-soft);
+}
+.dk-paper .dk-mock {
+  font-weight: 800;
+  color: var(--dk-coral);
+}
+.dk-check {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dk-check input {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  accent-color: var(--dk-coral);
+}
+.dk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(35 18 8 / 0.62);
+  user-select: text;
+}
+.dk-modal .dk-paper {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dk-paper-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.dk-paper-links a {
+  min-height: 64px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--dk-ink-soft);
+}
+
+/* ------------------------------------------------------------ cảnh "aside": Annie một bên, giấy một bên */
+.dk-aside {
+  min-height: 100dvh;
+}
+body:has(.dk-aside) {
+  background: #3f6a5c;
+}
+.dk-sheet {
+  position: fixed;
+  z-index: 3;
+  right: clamp(16px, 3vw, 48px);
+  top: 16px;
+  bottom: 16px;
+  width: min(560px, 50vw);
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin-block: auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@media (orientation: portrait), (max-width: 719px) {
+  .dk-sheet {
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: 10px;
+    width: auto;
+    margin: 0;
+    max-height: 70dvh;
+  }
+}
+
+/* ------------------------------------------------------------ /howto trên tờ giấy */
+body:has(.ht-app.dk) {
+  background: #3f6a5c;
+}
+.ht-app.dk {
+  --ht-surface: #fffdf6;
+  --ht-sunk: #f7ead0;
+  --ht-ink: #3b2718;
+  --ht-ink-soft: #6d5440;
+  --ht-line: #ead9b8;
+  --ht-primary: #c2462f;
+  --ht-primary-soft: #f8e0d4;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font-family: var(--dk-font);
+}
+.ht-app.dk .ht-top {
+  margin: 0;
+  justify-content: space-between;
+}
+.ht-app.dk .ht-chips {
+  margin: 0;
+}
+.ht-app.dk .ht-chips button {
+  min-height: 64px;
+}
+.ht-app.dk .ht-result {
+  display: flex;
+  flex-direction: column;
+}
+.ht-app.dk .ht-stagecard {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.ht-app.dk .ht-controls button,
+.ht-app.dk .ht-voice {
+  min-height: 64px;
+  min-width: 64px;
+}
+/* chữ tối thiểu 16px trên tờ giấy */
+.ht-app.dk .ht-chips button,
+.ht-app.dk .ht-stagehead p,
+.ht-app.dk .ht-source,
+.ht-app.dk .ht-phase,
+.ht-app.dk .ht-caption,
+.ht-app.dk .ht-step span,
+.ht-app.dk .ht-step em {
+  font-size: 16px;
+}
+.ht-app.dk .ht-step .ht-num {
+  font-size: 18px;
+}

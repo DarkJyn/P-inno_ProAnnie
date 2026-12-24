@@ -131,12 +131,23 @@ const MAX_STEPS = 5;
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const trimIfString = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+const MAX_CHOICES = 3;
+
+function shortList(v: unknown, max: number): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v
+    .map((x) => (typeof x === "number" ? String(x) : typeof x === "string" ? x.trim() : ""))
+    .filter(Boolean)
+    .slice(0, max);
+  return out.length ? out : undefined;
+}
 
 /**
  * Plan từ model hay lệch nhẹ; thà hiện hình thiếu phần phụ còn hơn không có hình (all-or-nothing):
  * - topic/keyIdea: trim (rỗng thì vẫn lỗi — đó là phần bắt buộc).
  * - steps: chỉ giữ chuỗi, trim, bỏ bước rỗng, cắt còn 5; không còn bước nào → bỏ steps.
  * - quiz: trim các trường; vẫn sai (kind lạ, thiếu đáp án, không phải object) → bỏ quiz.
+ * - things, quiz.choices: giữ chuỗi (số → chuỗi), cắt cho vừa; không còn gì → bỏ riêng trường đó.
  * - data: không phải object thường → bỏ.
  * - ageBand: thiếu/sai → "5-6"; "Lớp 1"/"lop 1" → "lop1".
  * - kind: chỉ sửa hoa/thường và gạch nối/khoảng trắng ("Number-Line" → "number_line"); không đoán nghĩa.
@@ -158,12 +169,18 @@ function normalizePlanArgs(args: Record<string, unknown> | undefined): unknown {
     else delete out.steps;
   } else if (out.steps !== undefined) delete out.steps;
 
+  // tên vật phải là chữ (khác với lựa chọn, có thể là số)
+  const things = shortList(Array.isArray(out.things) ? out.things.filter((x) => typeof x === "string") : undefined, MAX_STEPS);
+  if (things) out.things = things;
+  else delete out.things;
+
   if (out.quiz !== undefined) {
     const q = isPlainObject(out.quiz)
       ? quizSchema.safeParse({
           question: trimIfString(out.quiz.question),
           kind: typeof out.quiz.kind === "string" ? out.quiz.kind.trim().toLowerCase() : out.quiz.kind,
           answer: typeof out.quiz.answer === "number" ? String(out.quiz.answer) : trimIfString(out.quiz.answer),
+          choices: shortList(out.quiz.choices, MAX_CHOICES),
         })
       : null;
     if (q?.success) out.quiz = q.data;

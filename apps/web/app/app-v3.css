@@ -57,52 +57,8 @@ body .pa-modal .ek-root {
   opacity: 0.55;
   box-shadow: none;
 }
-.pa-chip,
-.pa-status {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard-sm);
-  color: var(--ek-color-ink);
-}
-.pa-chip--mock {
-  background: var(--ek-color-secondary);
-}
-.pa-status-dot {
-  border: 2px solid var(--ek-color-ink);
-  width: 14px;
-  height: 14px;
-}
 
 /* ------------------------------------------------------------------ Annie + bong bóng lời */
-.pa-annie .pa-annie-btn {
-  background: var(--ek-color-secondary);
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-  padding: 6px;
-}
-.pa-caption {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-  border-radius: 24px;
-}
-.pa-caption::before {
-  top: -14px;
-  margin-left: -12px;
-  border-width: 0 12px 14px;
-  border-color: transparent transparent var(--ek-color-ink);
-}
-.pa-caption::after {
-  content: "";
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  margin-left: -8px;
-  border: solid transparent;
-  border-width: 0 8px 10px;
-  border-bottom-color: var(--ek-color-surface);
-}
-.pa-caption--child::after {
-  border-bottom-color: var(--ek-color-primary-soft);
-}
 
 /* ------------------------------------------------------------------ sân khấu = trang sách trắng */
 .pa-stage {
@@ -121,83 +77,8 @@ body .pa-modal .ek-root {
 }
 
 /* màn trống: thẻ gợi ý như thẻ bài màu */
-.pa-empty-title {
-  font-size: clamp(28px, 3.4vw, 44px);
-}
-.pa-suggest {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-  font-size: var(--ek-font-size-md);
-  background: color-mix(in srgb, var(--pa-sg, var(--ek-color-cat-6)) 38%, var(--ek-color-surface));
-  transition:
-    transform var(--ek-motion-fast) var(--ek-motion-ease-out),
-    box-shadow var(--ek-motion-fast) var(--ek-motion-ease-out);
-}
-.pa-suggest:nth-child(6n + 1) {
-  --pa-sg: var(--ek-color-cat-6);
-}
-.pa-suggest:nth-child(6n + 2) {
-  --pa-sg: var(--ek-color-cat-4);
-}
-.pa-suggest:nth-child(6n + 3) {
-  --pa-sg: var(--ek-color-cat-2);
-}
-.pa-suggest:nth-child(6n + 4) {
-  --pa-sg: var(--ek-color-cat-8);
-}
-.pa-suggest:nth-child(6n + 5) {
-  --pa-sg: var(--ek-color-cat-7);
-}
-.pa-suggest:nth-child(6n + 6) {
-  --pa-sg: var(--ek-color-cat-3);
-}
-.pa-suggest:hover:not([disabled]) {
-  transform: translateY(-3px) rotate(-1deg);
-  box-shadow: var(--pa-hard-lg);
-}
-.pa-suggest:active:not([disabled]) {
-  transform: translateY(4px);
-  box-shadow: none;
-}
-.pa-alert {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-}
 
 /* ------------------------------------------------------------------ khay dưới + mic */
-.pa-dock {
-  background: var(--pa-dock-bg);
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-  border-radius: 32px;
-}
-.pa-input {
-  border: var(--pa-line);
-  box-shadow: inset 0 3px 0 rgb(31 42 68 / 0.12);
-}
-.pa-mic {
-  border: 4px solid var(--ek-color-ink);
-  box-shadow: 0 7px 0 var(--ek-color-ink);
-}
-.pa-mic:hover:not([disabled]) {
-  transform: translateY(-2px);
-  box-shadow: 0 9px 0 var(--ek-color-ink);
-}
-.pa-mic:active:not([disabled]) {
-  transform: translateY(6px);
-  box-shadow: 0 1px 0 var(--ek-color-ink);
-}
-.pa-mic[data-state="listening"],
-.pa-mic[data-state="speaking"],
-.pa-mic[data-state="busy"],
-.pa-mic[data-state="error"] {
-  border-color: var(--ek-color-ink);
-  box-shadow: 0 7px 0 var(--ek-color-ink);
-}
-.pa-mic[data-state="listening"]::before,
-.pa-mic[data-state="listening"]::after {
-  border-color: var(--ek-color-surface);
-}
 
 /* modal */
 .pa-modal-card {
@@ -206,31 +87,10 @@ body .pa-modal .ek-root {
 }
 
 /* ------------------------------------------------------------------ màn đồng ý */
-.pa-consent-hello {
-  font-size: clamp(30px, 4vw, 44px);
-  background: var(--ek-color-surface);
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard);
-  border-radius: 22px;
-  padding: 4px 24px 8px;
-}
 .pa-card {
   border: var(--pa-line);
   box-shadow: var(--pa-hard-lg);
   border-radius: 32px;
-}
-.pa-point-icon {
-  border: var(--pa-line);
-  background: var(--ek-color-secondary);
-  color: var(--ek-color-ink);
-}
-.pa-point-icon--no {
-  background: var(--ek-color-accent);
-  color: var(--ek-color-ink);
-}
-.pa-check {
-  border: var(--pa-line);
-  background: var(--ek-color-secondary-soft);
 }
 
 /* ------------------------------------------------------------------ gallery */
@@ -438,16 +298,6 @@ body .pa-modal .ek-root {
     max-height: none;
   }
   /* Điện thoại, chế độ gõ: ô gõ + mic trên MỘT hàng → khay thấp, sân khấu (và câu đố) có thêm chỗ */
-  .pa-talk[data-mode="mock"] .pa-dock {
-    flex-wrap: nowrap;
-    padding: var(--ek-space-2) var(--ek-space-3);
-  }
-  .pa-talk[data-mode="mock"] .pa-type {
-    flex: 1 1 0;
-  }
-  .pa-talk[data-mode="mock"] .pa-mic {
-    --pa-mic: 64px;
-  }
   /* câu đố 3 đáp án trên lưới 2 cột: thẻ thứ ba nằm giữa */
   .pa-stage [data-ek="quiz"] .ek-quiz-choices {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -459,8 +309,7 @@ body .pa-modal .ek-root {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pa-tab,
-  .pa-suggest {
+  .pa-tab {
     transition: none;
   }
 }

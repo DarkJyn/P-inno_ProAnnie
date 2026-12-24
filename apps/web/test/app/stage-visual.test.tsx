@@ -2,8 +2,7 @@
 import "./dom-setup";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { VisualStage } from "@/stage/VisualStage";
-import type { IllustrationState } from "@/stage/useIllustration";
+import { VisualStage, type IllustrationState } from "@/stage/VisualStage";
 
 afterEach(cleanup);
 

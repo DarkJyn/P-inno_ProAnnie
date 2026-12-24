@@ -1,0 +1,825 @@
+/**
+ * Lõi bàn học 3D: phòng, đèn, máy quay, vật điều khiển, chạm, và việc thay bộ cảnh. Từng bộ cảnh nằm ở file riêng, nạp động.
+ *
+ * Quy tắc giữ cho đổi cảnh dồn dập vẫn an toàn:
+ *  - `wanted` chỉ giữ cảnh MỚI NHẤT; đang nạp mà có cảnh khác tới thì cảnh cũ bị bỏ qua, không dựng.
+ *  - cảnh đã rời thì `ctx` của nó mất hiệu lực: gọi muộn vào Annie hay onDemoEnd đều không tác dụng.
+ *  - mỗi `cue` của bài làm luôn được báo xong đúng một lần, kể cả khi cảnh bị thay hoặc nạp lỗi.
+ */
+import * as THREE from "three";
+import type { AnnieState } from "@proannie/edukit";
+import { createDeskAnnie } from "./annie";
+import { CameraRig, SpringVec, cornersOf, fitCamera, screenPoints, type Insets } from "./camera";
+import { ANNIE_CUP, CUP, Controls, boxAt, findSpot, liftCup, seatCup, seatOnDesk, type CupSeat, type Seat } from "./controls";
+import { V, clamp, releaseShared, ss } from "./kit";
+import { GAP, boundsOf, grow, hull, layoutOf, lipHeight, overlapDepth, tidyHotspots, type Pt, type Rect } from "./layout";
+import { createQuality, type DeskQuality } from "./quality";
+import { createForeground, createRoom } from "./room";
+import type { DeskAnnie, DeskLayout, DeskSet, DeskSetContext, DeskSetFactory, DeskTouchable } from "./set";
+import type { CreateDesk, CupMode, DeskHandle, DeskHotspot, DeskShot, DeskTap } from "./types";
+
+type AnyFactory = DeskSetFactory<never>;
+
+/** Bảng nạp động: mỗi loại cảnh một gói riêng, chỉ tải khi cần. */
+const LOADERS: Record<DeskShot["type"], () => Promise<AnyFactory>> = {
+  home: () => import("./home").then((m) => m.createSet as AnyFactory),
+  aside: () => import("./home").then((m) => m.createAside as AnyFactory),
+  stage: () => import("./stages/index").then((m) => m.createSet as AnyFactory),
+  board: () => import("./board/index").then((m) => m.createSet as AnyFactory),
+  show: () => import("./board/index").then((m) => m.createSet as AnyFactory),
+};
+
+/** Cảnh dự phòng khi gói cảnh hỏng: Annie vẫn đứng đó nói chuyện. */
+const emptySet = (): DeskSet => ({
+  group: new THREE.Group(),
+  staging: { annie: { at: V(0, 0, 0), yaw: 0, scale: 1.1 }, frame: new THREE.Box3(V(-2.6, 0, -1), V(2.6, 3, 1.6)) },
+  touchables: () => [],
+  update: () => false,
+  tick: () => {},
+  dispose: () => {},
+});
+
+const LABEL = { cup: "Nói chuyện với Annie", bell: "Xong rồi", home: "Về bàn của Annie", key: "Ba mẹ (giữ một giây)", annie: "Annie" } as const;
+
+/** Bề ngang và cao của Annie ở cỡ 1, tính cả tay vẫy. */
+const ANNIE = { half: 1.4, height: 4.5, depth: 0.8 };
+const HOLD_MS = 1000;
+const BOUNCE_MS = 620;
+const GROW_S = 0.52;
+const SHRINK_S = 0.26;
+
+interface Active {
+  set: DeskSet;
+  shot: DeskShot;
+  /** Còn hiệu lực: chưa bị cảnh khác thay. */
+  alive: boolean;
+  born: number;
+  /** Vật bộ cảnh đưa cho Annie cầm. */
+  held: THREE.Object3D | null;
+}
+interface Leaving {
+  set: DeskSet;
+  since: number;
+}
+interface Press {
+  id: string;
+  tap: DeskTap | null;
+  pointer: number;
+  at: number;
+  x: number;
+  y: number;
+}
+interface Target {
+  id: string;
+  tap: DeskTap | null;
+  bounce: THREE.Object3D | null;
+  onTouch?(): void;
+}
+
+const backOut = (u: number) => 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+
+export const createDesk: CreateDesk = (canvas, opts) => {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.autoClear = false;
+  renderer.info.autoReset = false;
+
+  const quality = createQuality(applyQuality);
+  let grade: DeskQuality = quality.current();
+  const room = createRoom(renderer, grade.shadowSize);
+  const near = createForeground(room.environment);
+  const rig = new CameraRig();
+  const controls = new Controls();
+  const annie: DeskAnnie = createDeskAnnie();
+  room.scene.add(controls.world, annie.group);
+  near.scene.add(controls.near);
+
+  let W = 1;
+  let H = 1;
+  let lip = 64;
+  let layout: DeskLayout = "wide";
+  let nearRects: { house: Rect; key: Rect } = { house: { x: 0, y: 0, w: 0, h: 0 }, key: { x: 0, y: 0, w: 0, h: 0 } };
+
+  let current: Active | null = null;
+  const leaving: Leaving[] = [];
+  let latest: DeskShot | null = null;
+  let wanted: DeskShot | null = null;
+  let loading = false;
+  let pendingCue: number | null = null;
+
+  let dead = false;
+  let still = false;
+  let playing = false;
+  let playId = 0;
+  let clock = 0;
+  let frameNo = 0;
+  let raf = 0;
+  let last = 0;
+  let dim = 0;
+  let dimGoal = 0;
+  let framed = false;
+  let glanceUntil = 0;
+  const sunAt = new SpringVec();
+  const sunGoal = V(0, 1.2, 0);
+  let annieAt = "";
+  let annieHull: Pt[] = [];
+  let cupRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  let bellRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  let spots: DeskHotspot[] = [];
+  let spotsKey = "";
+  const bounces = new Map<THREE.Object3D, number>();
+  let press: Press | null = null;
+
+  // ------------------------------------------------------------ thay cảnh
+
+  function endCue(cue: number) {
+    if (pendingCue !== cue) return;
+    pendingCue = null;
+    opts.onDemoEnd(cue);
+  }
+
+  function contextFor(self: () => Active | null): DeskSetContext {
+    const alive = () => !dead && (self()?.alive ?? true);
+    const guarded: DeskAnnie = {
+      group: annie.group,
+      setState: (s) => alive() && annie.setState(s),
+      lookAt: (p) => alive() && annie.lookAt(p),
+      pointAt: (p) => alive() && annie.pointAt(p),
+      hold(o) {
+        if (!alive()) return;
+        const a = self();
+        if (a) a.held = o;
+        else heldEarly = o;
+        syncHands();
+      },
+      play: (a, slow, onEnd) => (alive() ? annie.play(a, slow, onEnd) : onEnd()),
+      moveTo: (p, yaw, scale, instant) => alive() && annie.moveTo(p, yaw, scale, instant),
+      setStill: () => {},
+      update: () => {},
+      dispose: () => {},
+    };
+    return {
+      layout,
+      annie: guarded,
+      get still() {
+        return still;
+      },
+      onDemoEnd: (cue) => alive() && endCue(cue),
+      invalidate: () => alive() && self() !== null && frameScene(false),
+    };
+  }
+
+  /** Vật bộ cảnh đưa cho Annie ngay trong lúc dựng, khi `Active` chưa có. */
+  let heldEarly: THREE.Object3D | null = null;
+
+  function retire(a: Active) {
+    a.alive = false;
+    annie.lookAt(null);
+    annie.pointAt(null);
+    if (a.held) annie.hold(null); // cốc của Annie thì để syncHands đặt xuống êm
+    bounces.clear();
+    tucked.clear();
+    press = null;
+    // bé chạm loạn: chỉ giữ một cảnh đang thu nhỏ, cảnh cũ hơn dọn ngay
+    while (leaving.length) dropSet(leaving.pop()!.set);
+    if (still) dropSet(a.set);
+    else leaving.push({ set: a.set, since: clock });
+  }
+
+  function dropSet(set: DeskSet) {
+    set.group.removeFromParent();
+    set.dispose();
+  }
+
+  function build(shot: DeskShot, factory: AnyFactory | null) {
+    const old = current;
+    current = null;
+    if (old) retire(old);
+    heldEarly = null;
+    let self: Active | null = null;
+    const ctx = contextFor(() => self);
+    let set: DeskSet;
+    try {
+      set = factory ? factory(shot as never, ctx) : emptySet();
+    } catch (e) {
+      console.error("[desk] không dựng được cảnh", shot.type, e);
+      set = emptySet();
+      factory = null;
+    }
+    self = { set, shot, alive: true, born: clock + (old && !still ? 0.16 : 0), held: heldEarly };
+    current = self;
+    room.scene.add(set.group);
+    if (!factory && pendingCue !== null) {
+      const cue = pendingCue;
+      setTimeout(() => !dead && endCue(cue), 400);
+    }
+    syncHands();
+    frameScene(!framed);
+  }
+
+  function tryUpdate(shot: DeskShot): boolean {
+    if (!current || LOADERS[current.shot.type] === undefined) return false;
+    const family = (t: DeskShot["type"]) => (t === "show" ? "board" : t);
+    if (family(current.shot.type) !== family(shot.type) || current.set.group.parent !== room.scene) return false;
+    let ok = false;
+    try {
+      ok = current.set.update(shot);
+    } catch (e) {
+      console.error("[desk] không cập nhật được cảnh", shot.type, e);
+    }
+    if (!ok) return false;
+    current.shot = shot;
+    frameScene(false);
+    return true;
+  }
+
+  async function settle() {
+    if (loading) return;
+    loading = true;
+    while (wanted && !dead) {
+      const shot: DeskShot = wanted;
+      wanted = null;
+      if (tryUpdate(shot)) continue;
+      let factory: AnyFactory | null = null;
+      try {
+        factory = await LOADERS[shot.type]();
+      } catch (e) {
+        console.error("[desk] không nạp được cảnh", shot.type, e);
+      }
+      if (dead || wanted) continue;
+      build(shot, factory);
+    }
+    loading = false;
+  }
+
+  function show(shot: DeskShot) {
+    if (dead) return;
+    const cue = shot.type === "board" ? shot.cue : null;
+    if (pendingCue !== null && pendingCue !== cue) {
+      const lost = pendingCue;
+      queueMicrotask(() => !dead && opts.onDemoEnd(lost));
+      pendingCue = null;
+    }
+    const before = latest?.type === "board" ? latest.cue : null;
+    if (cue !== null && cue !== before) pendingCue = cue;
+    latest = shot;
+    const lesson = shot.type === "board" || shot.type === "show";
+    controls.setVisible({
+      bell: lesson,
+      bellTurn: lesson && shot.turn === "child",
+      house: shot.type !== "home" && shot.type !== "aside",
+      key: shot.type !== "aside",
+    });
+    wanted = shot;
+    void settle();
+  }
+
+  /** Annie cầm cốc khi rảnh tay hoặc đang nghe; còn lại cốc úp cạnh chân, dây vẫn nối. */
+  function syncHands() {
+    if (!current) return;
+    const idle = current.shot.type === "home" || current.shot.type === "aside" || controls.cupMode === "listening";
+    const withCup = idle && !playing && !(current.held && controls.cupMode !== "listening");
+    if (withCup) {
+      controls.annieCup.position.set(0, 0, 0);
+      controls.annieCup.rotation.set(0, 0, 0);
+      controls.annieCup.scale.setScalar(1);
+      annie.hold(controls.annieCup);
+      return;
+    }
+    const cup = controls.annieCup;
+    if (cup.parent !== controls.world) {
+      // đặt cốc xuống: bay từ tay Annie tới chỗ nghỉ chứ không nhảy bụp
+      cup.updateWorldMatrix(true, false);
+      const from = cup.parent ? cup.matrixWorld.clone() : null;
+      annie.hold(current.held);
+      controls.world.add(cup);
+      restAnnieCup();
+      if (from && framed && !still) from.decompose(cup.position, cup.quaternion, cup.scale);
+      else settleAnnieCup(1);
+      return;
+    }
+    annie.hold(current.held);
+    restAnnieCup();
+  }
+
+  const cupRest = { position: V(), quaternion: new THREE.Quaternion(1, 0, 0, 0), scale: 1 };
+  function settleAnnieCup(k: number) {
+    const cup = controls.annieCup;
+    if (cup.parent !== controls.world) return;
+    cup.position.lerp(cupRest.position, k);
+    cup.quaternion.slerp(cupRest.quaternion, k);
+    cup.scale.setScalar(cup.scale.x + (cupRest.scale - cup.scale.x) * k);
+  }
+
+  function restAnnieCup() {
+    if (!current || controls.annieCup.parent !== controls.world) return;
+    const a = current.set.staging.annie;
+    const side = cupRect.x + cupRect.w / 2 < boundsOf(annieHull).x + boundsOf(annieHull).w / 2 ? -1 : 1;
+    const s = 1.15 * a.scale;
+    const raised = a.at.y > 0.3;
+    cupRest.position.set(a.at.x + side * (raised ? 1.95 : 1.12) * a.scale, CUP.height * ANNIE_CUP * s * 0.58, a.at.z + 0.35 * a.scale);
+    cupRest.scale = s;
+  }
+
+  // ------------------------------------------------------------ dàn khung
+
+  const hullOf = (points: THREE.Vector3[]) => hull(points.map((p) => rig.toScreen(p)));
+  const annieBox = (at: THREE.Vector3, s: number) =>
+    new THREE.Box3(V(at.x - ANNIE.half * s, at.y, at.z - ANNIE.depth * s), V(at.x + ANNIE.half * s, at.y + ANNIE.height * s, at.z + ANNIE.depth * s));
+  const rectPoly = (r: Rect): Pt[] => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
+
+  function frameScene(snap: boolean) {
+    if (!current || W < 2) return;
+    const { set, shot } = current;
+    const listening = controls.cupMode === "listening";
+    const closeUp = listening && shot.type === "home";
+    const st = set.staging;
+    const fov = layout === "wide" ? 28 : layout === "tall" ? 32 : 34;
+    rig.resize(W, H, fov);
+    const usable = H - lip;
+    const cupPx = (layout === "wide" ? clamp(H * 0.165, 84, 160) : clamp(W * 0.175, 92, 150)) * (shot.type === "aside" ? 0.8 : 1);
+    const bellPx = cupPx * 0.94;
+    const lesson = shot.type === "board" || shot.type === "show";
+    const cornerHouse = shot.type !== "home" && shot.type !== "aside";
+    let scale = st.annie.scale;
+    let box = annieBox(st.annie.at, scale);
+    let cup: CupSeat;
+    let bell: Seat | null = null;
+
+    if (closeUp) {
+      // máy quay ghé sát: Annie áp cốc vào tai, cốc của bé to ở phía trước
+      const insets: Insets =
+        layout === "wide"
+          ? { top: 34, bottom: lip + 26, left: W * 0.12, right: W * 0.36 }
+          : { top: Math.max(60, H * 0.07), bottom: lip + usable * (layout === "tall" ? 0.3 : 0.33), left: W * 0.05, right: W * 0.16 };
+      const podium = box.clone();
+      podium.min.y = -0.05;
+      const pose = fitCamera(cornersOf(podium), { width: W, height: H, fov, pitch: 0.14, yaw: layout === "wide" ? -0.1 : -0.05, insets, biasY: 0.9 });
+      rig.aim(pose, snap || still);
+      const px = layout === "wide" ? clamp(usable * 0.36, 130, 300) : clamp(W * 0.36, 140, 300);
+      const at: Pt = layout === "wide" ? [W * 0.73, usable * 0.68] : [W * 0.62, usable - px * 0.72];
+      const depth = rig.goal.position.distanceTo(V(st.annie.at.x, st.annie.at.y + 2 * scale, st.annie.at.z)) * 0.8;
+      cup = { ...liftCup(rig, at[0], at[1], px, depth), lifted: true };
+      cupRect = boxAt(at, px);
+      annieHull = hullOf(cornersOf(box));
+    } else {
+      const row = layout !== "wide" && shot.type !== "home" ? cupPx + GAP : 0;
+      const insets: Insets =
+        layout === "wide" ? { top: 18, bottom: lip + 14, left: 22, right: 22 } : { top: 26, bottom: lip + 14 + row, left: 14, right: 14 };
+      const solve = () => {
+        rig.aim(
+          fitCamera([...cornersOf(st.frame), ...cornersOf(box)], { width: W, height: H, fov, pitch: st.pitch ?? 0.3, insets, biasY: layout === "wide" ? 0.62 : 0.55 }),
+          false,
+        );
+      };
+      solve();
+      // Annie phải đủ lớn để làm bạn: bộ cảnh đặt quá nhỏ thì phóng thêm, tối đa một phần tư
+      const tall = ANNIE.height * scale * rig.pxPerUnit(st.annie.at);
+      const least = usable * (layout === "wide" ? 0.42 : 0.24);
+      if (tall < least) {
+        scale *= Math.min(1.25, least / tall);
+        box = annieBox(st.annie.at, scale);
+      }
+      const area: Rect = { x: 10, y: usable * 0.42, w: W - 20, h: usable * 0.58 - 6 };
+      let cupAt: Pt = [W / 2, usable - cupPx / 2];
+      let bellAt: Pt = cupAt;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        solve();
+        annieHull = hullOf(cornersOf(box));
+        const content =
+          shot.type === "home" || shot.type === "aside"
+            ? set.touchables().filter((x) => x.id !== "annie-house").map((x) => hull(screenPoints(x.object, rig)))
+            : [hullOf(cornersOf(st.frame))];
+        const blocks = [annieHull, ...content];
+        const a = boundsOf(annieHull);
+        const annieX = a.x + a.w / 2;
+        const onLeft = annieX <= W / 2 + 4;
+        const floor = usable - cupPx * 0.55;
+        const cupWant: Pt = [shot.type === "home" ? W / 2 : annieX, shot.type === "aside" ? Math.min(floor, a.y + a.h + cupPx * 1.1) : floor];
+        const c = findSpot(cupPx + GAP, area, cupWant, blocks);
+        cupAt = c.at;
+        const bellWant: Pt = [onLeft ? W - bellPx * 0.7 : bellPx * 0.7, usable - bellPx * 0.55];
+        const b = lesson ? findSpot(bellPx + GAP, area, bellWant, [...blocks, rectPoly(boxAt(cupAt, cupPx, GAP / 2))]) : { at: bellAt, depth: 0 };
+        bellAt = b.at;
+        const corner = (r: Rect) => Math.max(...blocks.map((p) => overlapDepth(grow(r, 4), p)));
+        const hitHouse = cornerHouse ? corner(nearRects.house) : 0;
+        const hitKey = corner(nearRects.key);
+        // chuông phải ở phía đối diện Annie, không chui ra sau lưng cốc
+        const bellBad = b.depth > 1 || (layout === "wide" && lesson && bellAt[0] < W / 2 === onLeft);
+        // cốc phải ở cạnh Annie để dây ngắn, không vắt ngang trước bài
+        const cupBad = c.depth > 1 || (layout === "wide" && shot.type !== "home" && Math.abs(cupAt[0] - annieX) > a.w / 2 + cupPx * 1.15);
+        if (!cupBad && !bellBad && hitHouse <= 0 && hitKey <= 0) break;
+        if (layout === "wide") {
+          if (cupBad) insets[onLeft ? "left" : "right"] += 22;
+          if (bellBad) insets[onLeft ? "right" : "left"] += 22;
+          if (hitHouse > 0) insets.left += 16;
+          if (hitKey > 0) insets.right += 12;
+          if (hitHouse > 0 || hitKey > 0) insets.top += 6;
+        } else {
+          if (cupBad || bellBad) insets.bottom += 20;
+          if (hitHouse > 0 || hitKey > 0) insets.top += 16;
+        }
+      }
+      const pose = { position: rig.goal.position.clone(), pitch: st.pitch ?? 0.3, yaw: 0 };
+      rig.aim(pose, snap || still);
+      cupRect = boxAt(cupAt, cupPx);
+      if (listening) {
+        const px = cupPx * 1.3;
+        const at: Pt = [clamp(cupAt[0], px / 2 + 16, W - px / 2 - 16), clamp(cupAt[1], 0, usable - px / 2 - 16)];
+        const ground = seatCup(rig, cupAt[0], cupAt[1], cupPx);
+        cup = { ...liftCup(rig, at[0], at[1], px, rig.goal.position.distanceTo(ground.position) * 0.86), lifted: true };
+        cupRect = boxAt(at, px);
+      } else {
+        cup = { ...seatCup(rig, cupAt[0], cupAt[1], cupPx), lifted: false };
+      }
+      if (lesson) bell = seatOnDesk(rig, bellAt[0], bellAt[1], bellPx, 1.64, 0.6);
+      bellRect = boxAt(bellAt, bellPx);
+    }
+    controls.seat(cup, bell);
+    tuckAway(closeUp);
+    if (snap) controls.snap();
+
+    // Annie chỉ di chuyển khi chỗ đứng thật sự đổi
+    const spot = [...st.annie.at.toArray(), st.annie.yaw, scale].map((n) => n.toFixed(3)).join();
+    if (spot !== annieAt) {
+      annieAt = spot;
+      annie.moveTo(st.annie.at, st.annie.yaw, scale, snap || still);
+    }
+    restAnnieCup();
+
+    st.frame.getCenter(sunGoal).lerp(st.annie.at, closeUp ? 0.9 : 0.35).setY(1.2);
+    near.setPools(boundsOf(annieHull), grow(cupRect, cupRect.w * 0.35));
+    dimGoal = Math.max(st.dim ?? 0, listening ? (closeUp ? 1 : 0.8) : controls.cupMode === "invite" && shot.type !== "home" ? 0.28 : 0);
+    framed = true;
+    reportHotspots();
+  }
+
+  /** Khi máy quay ghé sát, món nào sẽ bị mép màn hình cắt dở thì thu lại, xong việc lại mọc ra. */
+  const tucked = new Map<THREE.Object3D, { k: number; goal: number }>();
+  function tuckAway(on: boolean) {
+    if (!current) return;
+    const feet = current.set.staging.annie.at;
+    for (const o of current.set.group.children) {
+      let goal = 1;
+      if (on) {
+        const pts = screenPoints(o, rig);
+        const r = pts.length ? boundsOf(pts) : null;
+        const podium = Math.hypot(o.position.x - feet.x, o.position.z - feet.z) < 0.5; // bục dưới chân Annie thì luôn ở lại
+        const near = r && !podium && r.x < W && r.x + r.w > 0 && r.y < H - lip;
+        if (near && (r.x < 4 || r.x + r.w > W - 4 || r.y + r.h > H - lip - 2 || overlapDepth(grow(cupRect, 8), hull(pts)) > 0)) goal = 0;
+      }
+      const t = tucked.get(o);
+      if (t) t.goal = goal;
+      else if (goal === 0) tucked.set(o, { k: still ? 0 : 1, goal });
+    }
+  }
+
+  // ------------------------------------------------------------ vùng chạm
+
+  function touchables(): DeskTouchable[] {
+    return current?.set.touchables() ?? [];
+  }
+
+  function reportHotspots() {
+    if (!current) return;
+    const { shot } = current;
+    const list: DeskHotspot[] = [];
+    const add = (id: string, label: string, tap: DeskTap, r: Rect) => list.push({ id, label, tap, ...r });
+    if (shot.type !== "aside") {
+      add("key", LABEL.key, { on: "control", key: "key" }, nearRects.key);
+      if (shot.type !== "home") add("home", LABEL.home, { on: "control", key: "home" }, nearRects.house);
+      add("cup", LABEL.cup, { on: "control", key: "cup" }, cupRect);
+      if (shot.type === "board" || shot.type === "show") add("bell", LABEL.bell, { on: "control", key: "bell" }, bellRect);
+    }
+    for (const x of touchables()) {
+      if (!x.tap) continue;
+      const pts = screenPoints(x.object, rig);
+      if (pts.length) add(x.id, x.label, x.tap, boundsOf(pts));
+    }
+    if (shot.type !== "aside" && annieHull.length) {
+      const a = boundsOf(annieHull);
+      add("annie", LABEL.annie, { on: "annie" }, { x: a.x + a.w * 0.24, y: a.y, w: a.w * 0.52, h: a.h });
+    }
+    spots = tidyHotspots(list, { x: 0, y: 0, w: W, h: H - lip }).map((s) => ({ ...s, x: Math.round(s.x), y: Math.round(s.y), w: Math.floor(s.w), h: Math.floor(s.h) }));
+    const key = JSON.stringify(spots);
+    if (key === spotsKey) return;
+    spotsKey = key;
+    opts.onHotspots(spots);
+  }
+
+  const inside = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  const raycaster = new THREE.Raycaster();
+
+  function targetOf(id: string): Target | null {
+    const t = controls.touch;
+    if (id === "cup") return { id, tap: { on: "control", key: "cup" }, bounce: t.cup };
+    if (id === "bell") return { id, tap: { on: "control", key: "bell" }, bounce: t.bell };
+    if (id === "home") return { id, tap: { on: "control", key: "home" }, bounce: t.house };
+    if (id === "key") return { id, tap: { on: "control", key: "key" }, bounce: t.key };
+    if (id === "annie") return { id, tap: { on: "annie" }, bounce: annie.group };
+    const x = touchables().find((o) => o.id === id);
+    return x ? { id, tap: x.tap, bounce: x.object, onTouch: x.onTouch?.bind(x) } : null;
+  }
+
+  function pick(x: number, y: number): Target | null {
+    if (!current || y > H - lip) return null;
+    const { shot } = current;
+    const controlsOn = shot.type !== "aside";
+    if (controlsOn && inside(nearRects.key, x, y)) return targetOf("key");
+    if (controlsOn && shot.type !== "home" && inside(nearRects.house, x, y)) return targetOf("home");
+    // trúng đúng hình trước, rồi mới tới vùng chạm rộng hơn cho ngón tay bé
+    const roots = new Map<THREE.Object3D, string>();
+    for (const t of touchables()) roots.set(t.object, t.id);
+    if (controlsOn) roots.set(controls.cup, "cup");
+    if (controlsOn && controls.bell.visible) roots.set(controls.bell, "bell");
+    raycaster.set(rig.live.position, rig.ray(x, y, rig.live).direction);
+    raycaster.camera = rig.live;
+    for (const hit of raycaster.intersectObjects([...roots.keys()], true)) {
+      if (hit.object.userData.ghost) continue;
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+        const id = roots.get(o);
+        if (id) return targetOf(id);
+      }
+    }
+    const near = spots
+      .filter((s) => inside(s, x, y))
+      .sort((a, b) => Math.hypot(a.x + a.w / 2 - x, a.y + a.h / 2 - y) - Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y))[0];
+    return near ? targetOf(near.id) : null;
+  }
+
+  function local(e: PointerEvent): Pt {
+    const r = canvas.getBoundingClientRect();
+    return [((e.clientX - r.left) / Math.max(1, r.width)) * W, ((e.clientY - r.top) / Math.max(1, r.height)) * H];
+  }
+
+  function onDown(e: PointerEvent) {
+    if (dead || press || e.button > 0) return;
+    const [x, y] = local(e);
+    const hit = pick(x, y);
+    if (!hit) return;
+    // phản hồi nhìn thấy ngay ở khung hình kế tiếp
+    if (hit.bounce) bounces.set(hit.bounce, performance.now());
+    hit.onTouch?.();
+    if (current?.shot.type === "home" && hit.bounce && hit.id !== "annie") {
+      annie.lookAt(hit.bounce.getWorldPosition(V()).setY(1));
+      glanceUntil = clock + 1.4;
+    }
+    press = { id: hit.id, tap: hit.tap, pointer: e.pointerId, at: performance.now(), x, y };
+  }
+
+  function onUp(e: PointerEvent) {
+    if (!press || press.pointer !== e.pointerId) return;
+    const p = press;
+    press = null;
+    controls.keyHold = 0;
+    if (!p.tap || p.id === "key") return; // chìa khoá báo khi giữ đủ một giây
+    const [x, y] = local(e);
+    if (Math.hypot(x - p.x, y - p.y) < 80) opts.onTap(p.tap);
+  }
+
+  function onCancel(e: PointerEvent) {
+    if (press?.pointer !== e.pointerId) return;
+    press = null;
+    controls.keyHold = 0;
+  }
+
+  // ------------------------------------------------------------ vòng lặp
+
+  /** Co giãn chỉ trong lúc vẽ rồi trả lại: bộ cảnh tự do đổi scale của nó mà không bị lõi đè lên. */
+  const touched: { o: THREE.Object3D; s: THREE.Vector3 }[] = [];
+  function squash(o: THREE.Object3D, x: number, y: number, z: number) {
+    touched.push({ o, s: o.scale.clone() });
+    o.scale.set(Math.max(1e-3, o.scale.x * x), Math.max(1e-3, o.scale.y * y), Math.max(1e-3, o.scale.z * z));
+  }
+
+  function growAndShrink(now: number, dt: number) {
+    for (const [o, t] of tucked) {
+      t.k = still ? t.goal : t.k + (t.goal - t.k) * (1 - Math.exp(-dt * 9));
+      if (t.goal === 1 && t.k > 0.995) tucked.delete(o);
+      else squash(o, t.k, t.k, t.k);
+    }
+    if (current && !still) {
+      const kids = current.set.group.children;
+      const step = Math.min(0.06, 0.42 / Math.max(1, kids.length));
+      const age = clock - current.born;
+      if (age < GROW_S + step * kids.length) {
+        kids.forEach((o, i) => {
+          const u = clamp((age - i * step) / GROW_S);
+          const k = u <= 0 ? 0 : backOut(u);
+          squash(o, k, k, k);
+        });
+      }
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const l = leaving[i]!;
+      const kids = l.set.group.children;
+      const step = Math.min(0.03, 0.18 / Math.max(1, kids.length));
+      const age = clock - l.since;
+      if (age > SHRINK_S + step * kids.length) {
+        leaving.splice(i, 1);
+        dropSet(l.set);
+        continue;
+      }
+      kids.forEach((o, j) => {
+        const u = clamp((age - j * step) / SHRINK_S);
+        const k = 1 - u * u * (2.2 - 1.2 * u);
+        squash(o, k, k, k);
+      });
+    }
+    for (const [o, at] of bounces) {
+      const u = (now - at) / BOUNCE_MS;
+      if (u >= 1) {
+        bounces.delete(o);
+        continue;
+      }
+      // ấn lún xuống ngay, rồi nảy tắt dần
+      const wave = Math.cos(u * 13) * (1 - u) * (1 - u) * ss(0, 0.04, u + 0.03);
+      const amount = still ? 0.05 : 0.13;
+      squash(o, 1 + amount * 0.7 * wave, 1 - amount * wave, 1 + amount * 0.7 * wave);
+    }
+  }
+
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const gap = now - last;
+    last = now;
+    quality.sample(gap);
+    const dt = clamp(gap / 1000, 0, 0.05);
+    clock += dt;
+    const t = clock;
+    if (press?.id === "key") {
+      controls.keyHold = clamp((performance.now() - press.at) / HOLD_MS);
+      if (controls.keyHold >= 1) {
+        const tap = press.tap;
+        press = null;
+        controls.keyHold = 0;
+        if (tap) opts.onTap(tap);
+      }
+    }
+    if (glanceUntil && t > glanceUntil) {
+      glanceUntil = 0;
+      annie.lookAt(null);
+    }
+    current?.set.tick(t, dt);
+    annie.update(t, dt);
+    annie.group.updateWorldMatrix(true, true);
+    settleAnnieCup(still ? 1 : 1 - Math.exp(-dt * 8));
+    controls.tick(t, dt, still, H);
+    rig.update(t, dt, still);
+    room.aimSun(still ? sunGoal : sunAt.step(sunGoal, 0.5, dt));
+    dim += (dimGoal - dim) * (still ? 1 : 1 - Math.exp(-dt * 4.5));
+    room.setDim(dim);
+    near.setDim(dim);
+    growAndShrink(performance.now(), dt);
+
+    renderer.shadowMap.needsUpdate = frameNo++ % grade.shadowEvery === 0;
+    renderer.info.reset();
+    renderer.clear();
+    renderer.render(room.scene, rig.live);
+    renderer.clearDepth();
+    renderer.render(near.scene, near.camera);
+    while (touched.length) {
+      const { o, s } = touched.pop()!;
+      o.scale.copy(s);
+    }
+  }
+
+  function start() {
+    if (raf || dead) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  // ------------------------------------------------------------ máy và cửa sổ
+
+  function applyQuality(q: DeskQuality) {
+    const sharper = q.pixelRatio !== grade.pixelRatio;
+    grade = q;
+    room.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+    room.sun.shadow.map?.dispose();
+    room.sun.shadow.map = null;
+    if (!sharper) return;
+    renderer.setPixelRatio(q.pixelRatio);
+    renderer.setSize(W, H, false);
+    near.resize(W, H, lip, q.pixelRatio);
+  }
+
+  function resize() {
+    if (dead) return;
+    const w = Math.round(canvas.clientWidth || window.innerWidth);
+    const h = Math.round(canvas.clientHeight || window.innerHeight);
+    if (w < 2 || h < 2 || (w === W && h === H)) return;
+    W = w;
+    H = h;
+    lip = lipHeight(w, h);
+    document.documentElement.style.setProperty("--desk-lip", `${lip}px`);
+    grade = quality.current();
+    renderer.setPixelRatio(grade.pixelRatio);
+    renderer.setSize(w, h, false);
+    near.resize(w, h, lip, grade.pixelRatio);
+    nearRects = controls.layoutNear(w, h);
+    controls.snap();
+    const next = layoutOf(w, h);
+    const turned = next !== layout;
+    layout = next;
+    if (!current) return;
+    if (!turned) {
+      frameScene(true);
+      return;
+    }
+    // xoay máy: dựng lại cảnh theo bố cục mới, đúng chỗ bé đang làm; đoạn làm mẫu đã xong thì không diễn lại
+    framed = false;
+    const { shot } = current;
+    dropSet(current.set);
+    current.alive = false;
+    current = null;
+    annie.lookAt(null);
+    annie.pointAt(null);
+    annie.hold(null);
+    wanted ??= shot.type === "board" && shot.cue !== pendingCue ? { ...shot, cue: null } : shot;
+    void settle();
+  }
+
+  const onVisibility = () => (document.hidden ? stop() : start());
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    if (dead) return;
+    stop();
+    opts.onLost();
+  };
+  const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+  watch?.observe(canvas);
+  canvas.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  canvas.addEventListener("webglcontextlost", onLost);
+  document.addEventListener("visibilitychange", onVisibility);
+  sunAt.set(sunGoal);
+  resize();
+  if (!document.hidden) start();
+
+  // ------------------------------------------------------------ tay cầm cho React
+
+  const handle: DeskHandle & { info: THREE.WebGLInfo } = {
+    info: renderer.info,
+    show,
+    setAnnie: (state: AnnieState) => annie.setState(state),
+    setCup(mode: CupMode, level = 0) {
+      const changed = mode !== controls.cupMode;
+      controls.setCup(mode, level);
+      if (!changed) return;
+      syncHands();
+      frameScene(false);
+    },
+    play(action, slow, onEnd) {
+      const id = ++playId;
+      playing = action !== null;
+      syncHands();
+      annie.play(action, slow, () => {
+        if (id === playId) {
+          playing = false;
+          syncHands();
+        }
+        onEnd();
+      });
+    },
+    answer: (index, correct) => current?.set.answer?.(index, correct),
+    setStill(on) {
+      if (still === on) return;
+      still = on;
+      annie.setStill(on);
+      frameScene(on);
+    },
+    resize,
+    dispose() {
+      if (dead) return;
+      dead = true;
+      stop();
+      watch?.disconnect();
+      canvas.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.documentElement.style.removeProperty("--desk-lip");
+      annie.hold(null);
+      while (leaving.length) dropSet(leaving.pop()!.set);
+      if (current) dropSet(current.set);
+      current = null;
+      annie.dispose();
+      controls.dispose();
+      near.dispose();
+      room.dispose();
+      releaseShared();
+      renderer.dispose();
+    },
+  };
+  return handle;
+};

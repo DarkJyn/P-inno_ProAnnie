@@ -6,16 +6,18 @@
  *   thì không mint token (TalkScreen sẽ chuyển về trang đồng ý). `start()` chỉ gọi trong handler cú chạm.
  * - Nút mic: idle/error → start; speaking/thinking → interrupt (huỷ câu trả lời); connecting → stop (về idle);
  *   listening (live) → stop.
- * - showVisual → plan mới (useIllustration huỷ stream cũ) + reset focusStep.
+ * - showVisual → plan mới, dịch ngay trên máy thành kịch bản sân khấu (compileStage, không gọi AI lần hai).
+ * - Câu đố mở khi Annie nói xong; answerQuiz chỉ gửi một kết quả cho mỗi lượt chọn.
  * - VoiceState → AnnieState: connecting→thinking, error→idle; "happy" ~2 s sau khi bé chọn đúng.
- * - Annie đang nói → tắt "chạm để nghe" của EduKit (không chồng tiếng).
+ * - Annie đang nói → tắt "chạm để nghe" (không chồng tiếng).
  * - waitingForChild → gợi ý nhẹ "Annie đang chờ bé nói tiếp…"; safetyRedirect → tín hiệu trung tính
  *   (Annie mời hỏi chuyện khác, không báo lỗi).
  * - Mic bị từ chối → `typingFallback()` chuyển sang chế độ gõ chữ (phiên mock).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { VisualPlan } from "@proannie/contracts";
-import { isQuizAnswerEvent, setSpeaker, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
+import { quizResultMessage, type VisualPlan } from "@proannie/contracts";
+import { setSpeaker, setTapToHearSuppressed, type AnnieState } from "@proannie/edukit";
+import { compileStage, type StageChoice, type StageScript } from "@proannie/edukit/stage";
 import {
   HandsFreeController,
   VOICE_MODE,
@@ -30,13 +32,12 @@ import {
   type VoiceSession,
   type VoiceState,
 } from "@/voice";
-import { useIllustration, type IllustrationState } from "@/stage/useIllustration";
 import { consentGiven } from "./consent";
 
 export const HAPPY_MS = 2000;
 
 export interface TalkError {
-  code: VoiceErrorCode | "illustrate";
+  code: VoiceErrorCode;
   message: string;
 }
 
@@ -62,7 +63,12 @@ export interface Talk {
   annieState: AnnieState;
   plan: VisualPlan | null;
   focusStep: number | null;
-  illustration: IllustrationState;
+  /** Kịch bản dựng từ `plan`; null = Annie kể bằng cử chỉ. */
+  script: StageScript | null;
+  /** Đổi mỗi khi có kế hoạch mới (mã cảnh trên bàn). */
+  planId: number;
+  /** Annie đã nói xong → bé được chọn đáp án. */
+  quizOpen: boolean;
   /** Lời Annie gần nhất (ngắn gọn) cho phụ đề. */
   caption: string;
   childText: string;
@@ -79,7 +85,8 @@ export interface Talk {
   /** Chạm Annie: ngắt lời nếu Annie đang nói. */
   interrupt(): void;
   ask(text: string): void;
-  onStageAction(ev: unknown): void;
+  /** Bé chạm một đáp án. false = bỏ qua (chạm đúp, đã đúng rồi, Annie chưa phản hồi lượt trước). */
+  answerQuiz(choice: StageChoice): boolean;
   typingFallback(): void;
   dismissError(): void;
 }
@@ -103,7 +110,7 @@ export function mapAnnieState(v: VoiceState, happy: boolean, childTurn = false, 
 }
 
 /** Phụ đề ngắn: câu Annie đang nói (câu cuối; câu cuối quá ngắn thì kèm câu trước), tối đa ~`max` ký tự. */
-export function shortCaption(text: string, max = 66): string {
+export function shortCaption(text: string, max = 60): string {
   const t = text.replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   const sentences = (t.match(/[^.!?…]+[.!?…]*/g) ?? [t]).map((x) => x.trim()).filter(Boolean);
@@ -146,7 +153,12 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [hfState, setHfState] = useState<HandsFreeState>("off");
   const [hfUnavailable, setHfUnavailable] = useState(false);
   const wantHandsFree = opts.handsFree ?? VOICE_MODE === "handsfree";
-  const illustration = useIllustration(plan);
+  const [planId, setPlanId] = useState(0);
+  const [quizOpen, setQuizOpen] = useState(false);
+  /** Annie đã cất lời kể từ khi có hình mới. */
+  const spoke = useRef(false);
+  const quiz = useRef({ locked: false, reacted: false, solved: false, tried: new Set<string>() });
+  const script = useMemo(() => (plan ? compileStage(plan) : null), [plan]);
 
   useEffect(() => {
     let alive = true;
@@ -169,7 +181,14 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           voiceStateRef.current = st;
           setVoiceState(st);
           if (st === "idle" || st === "error") setChildTurn(false);
-          if (st === "speaking" || st === "thinking") setCue(null);
+          if (st === "speaking" || st === "thinking") {
+            setCue(null);
+            quiz.current.reacted = true;
+            if (st === "speaking") spoke.current = true;
+          } else if (st !== "connecting") {
+            if (spoke.current) setQuizOpen(true);
+            if (quiz.current.reacted) quiz.current.locked = false;
+          }
         }),
         s.on("waitingForChild", () => setCue("waiting")),
         s.on("childTurn", (on) => setChildTurn(on)),
@@ -177,6 +196,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         s.on("showVisual", (p) => {
           setFocusStep(null);
           setPlan(p);
+          setPlanId((n) => n + 1);
+          setQuizOpen(false);
+          spoke.current = voiceStateRef.current === "speaking";
+          quiz.current = { locked: false, reacted: false, solved: false, tried: new Set() };
         }),
         s.on("focusStep", (n) => setFocusStep(n)),
         s.on("transcript", (t) => {
@@ -187,7 +210,11 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
             setCaption("");
           }
         }),
-        s.on("error", (e) => setError({ code: e.code, message: e.message })),
+        s.on("error", (e) => {
+          setError({ code: e.code, message: e.message });
+          // Mic bị chặn: món trên bàn vẫn hỏi được, cùng giọng Annie, không xin mic nữa.
+          if (e.code === "mic_denied" && s.mode === "live") setTextOnly(true);
+        }),
       );
       // MỘT giọng: chạm-để-nghe dùng chính giọng Annie của phiên hiện tại.
       if (s.mode === "live") {
@@ -227,10 +254,6 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forceMock]);
 
-  useEffect(() => {
-    if (illustration.error) setError({ code: "illustrate", message: illustration.error });
-  }, [illustration.error]);
-
   useEffect(
     () => () => {
       if (happyTimer.current) clearTimeout(happyTimer.current);
@@ -251,6 +274,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     setHappy(false);
     setPlan(null);
     setFocusStep(null);
+    setQuizOpen(false);
     setCaption("");
     setChildText("");
     setCue(null);
@@ -310,17 +334,25 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     [voiceState, textOnly],
   );
 
-  const onStageAction = useCallback((ev: unknown) => {
-    if (!isQuizAnswerEvent(ev)) return;
+  const answerQuiz = useCallback((choice: StageChoice): boolean => {
+    const q = quiz.current;
+    const s = sessionRef.current;
+    if (!s || q.solved || q.locked || q.tried.has(choice.label)) return false;
+    q.tried.add(choice.label);
+    q.locked = true;
+    q.solved = choice.correct;
+    // Annie đang nói sẵn thì hết câu đó là mở khoá.
+    q.reacted = voiceStateRef.current === "speaking";
     hfRef.current?.setQuizPending(false);
     // Bé chạm đáp án khi Annie đang ngủ → đánh thức để Annie khen/gợi ý.
     if (hfRef.current?.state === "asleep") hfRef.current.wake();
-    sessionRef.current?.sendText(ev.humanFriendlyMessage);
-    if (ev.params.correct) {
+    s.sendText(quizResultMessage(choice.label, choice.correct));
+    if (choice.correct) {
       setHappy(true);
       if (happyTimer.current) clearTimeout(happyTimer.current);
       happyTimer.current = setTimeout(() => setHappy(false), HAPPY_MS);
     }
+    return true;
   }, []);
 
   const typingFallback = useCallback(() => {
@@ -359,7 +391,9 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     annieState,
     plan,
     focusStep,
-    illustration,
+    script,
+    planId,
+    quizOpen,
     caption,
     childText,
     error,
@@ -370,7 +404,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     suspend,
     interrupt,
     ask,
-    onStageAction,
+    answerQuiz,
     typingFallback,
     dismissError,
   };

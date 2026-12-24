@@ -5,20 +5,11 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { PictureGlyph } from "@proannie/edukit";
-import { finalizeGuide } from "@/howto/finalize";
-import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
 import { HowtoStage } from "@/howto/HowtoStage";
-import { STAR_GUIDE } from "@/howto/mockGuides";
 import type { HowtoGuide } from "@/howto/schema";
+import { guideById } from "@/world/deskShot";
 import type { PlayerState } from "./player";
 import type { LessonDemo } from "./useLesson";
-
-const RAW = { star: STAR_GUIDE, cat: CAT_GUIDE, house: HOUSE_GUIDE } as const;
-const cache = new Map<string, HowtoGuide | null>();
-function guideById(id: string): HowtoGuide | null {
-  if (!cache.has(id)) cache.set(id, id in RAW ? finalizeGuide(RAW[id as keyof typeof RAW]) : null);
-  return cache.get(id) ?? null;
-}
 
 const FOLD_MS = 1500;
 const FOLD_SLOW_MS = 2600;

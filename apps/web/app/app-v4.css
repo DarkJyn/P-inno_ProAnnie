@@ -80,115 +80,22 @@ body {
   opacity: 0.55;
 }
 .pa-btn:focus-visible,
-.pa-mic:focus-visible,
-.pa-annie-btn:focus-visible,
-.pa-suggest:focus-visible,
-.pa-input:focus-visible,
 .pa-tab:focus-visible,
 .pa-door:focus-visible {
   outline: none;
   box-shadow: var(--ek-focus-ring);
 }
-.pa-chip,
-.pa-status {
-  border: 0;
-  box-shadow: var(--pa-hard-sm);
-}
-.pa-status-dot {
-  border: 0;
-  box-shadow: inset 0 -2px 3px rgb(31 42 68 / 0.25);
-}
-.pa-parents {
-  border-radius: 999px;
-  padding: 0 var(--ek-space-4) 0 var(--ek-space-3);
-  font-family: var(--ek-font-display);
-  font-weight: var(--ek-font-weight-black);
-  font-size: var(--ek-font-size-sm);
-}
 
 /* ------------------------------------------------------------------ /talk: lớp 3D + bố cục hai cảnh */
-.pa-world {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  z-index: 0;
-  pointer-events: none;
-}
-.pa-talk {
-  position: relative;
-  isolation: isolate;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 64px minmax(0, 1fr) auto auto;
-  grid-template-areas: "top" "annie" "stage" "dock";
-}
-.pa-top,
-.pa-annie,
-.pa-stage,
-.pa-dock {
+.pa-stage {
   position: relative;
   z-index: 1;
 }
-.pa-top-annie,
 .pa-top-nav {
   display: none;
 }
-.pa-top .pa-chip--mock {
-  display: inline-flex;
-}
 
 /* Annie: khung neo cho nhân vật 3D (annieScene đọc khung này). Không có 3D → hiện Annie SVG ngay trong khung. */
-.pa-annie {
-  grid-area: annie;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--ek-space-2);
-  min-height: 0;
-  overflow: visible;
-  padding: 0;
-}
-.pa-annie .pa-annie-btn {
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: 46dvh;
-  aspect-ratio: 0.62;
-  border-radius: 28px;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-}
-.pa-annie .pa-annie-btn svg {
-  width: 100%;
-  height: 100%;
-}
-.pa-talk[data-world="on"] .pa-annie .pa-annie-btn svg {
-  opacity: 0;
-}
-.pa-status {
-  font-family: var(--ek-font-display);
-  flex: none;
-}
-.pa-caption {
-  border: 0;
-  width: auto;
-  max-width: min(92%, 420px);
-  border-radius: 30px 30px 30px 8px;
-  padding: 12px 22px 10px;
-  box-shadow: 0 8px 0 var(--pa-edge), 0 22px 30px rgb(31 42 68 / 0.22), var(--pa-hi);
-  font-family: var(--ek-font-display);
-  font-weight: var(--ek-font-weight-black);
-  font-size: clamp(18px, 2.9vh, 27px);
-  line-height: 1.22;
-  animation: pa-pop-in 0.3s var(--pa-pop);
-}
-.pa-caption::before,
-.pa-caption::after {
-  display: none;
-}
 @keyframes pa-pop-in {
   from {
     transform: scale(0.9) rotate(-2deg);
@@ -197,97 +104,6 @@ body {
 }
 
 /* --- cảnh "hero": Annie ở giữa, thẻ gợi ý nằm trên đồi cỏ --- */
-.pa-talk[data-scene="hero"] .pa-stage {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  overflow-x: visible;
-  overflow-y: auto;
-  max-height: 34dvh;
-  padding: 4px 4px 16px;
-}
-.pa-talk[data-scene="hero"] .pa-stage-inner {
-  padding: 0;
-}
-.pa-empty {
-  padding: 0;
-  gap: 0;
-  justify-content: flex-end;
-}
-.pa-empty-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-.pa-suggests {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 14px;
-  max-width: 1120px;
-}
-.pa-suggest,
-.pa-suggest:hover:not([disabled]),
-.pa-suggest:active:not([disabled]) {
-  --pa-sg: var(--ek-color-cat-6);
-  flex-direction: row;
-  justify-content: flex-start;
-  text-align: left;
-  text-decoration: none;
-  min-height: 76px;
-  padding: 8px 14px 8px 10px;
-  gap: 12px;
-  border: 0;
-  border-radius: 26px;
-  background: color-mix(in srgb, var(--pa-sg) 22%, #fff);
-  box-shadow: 0 8px 0 color-mix(in srgb, var(--pa-sg) 58%, #fff), 0 18px 22px rgb(31 42 68 / 0.24), var(--pa-hi);
-  font-family: var(--ek-font-display);
-  font-weight: var(--ek-font-weight-black);
-  font-size: clamp(16px, 2.4vh, 21px);
-  line-height: 1.15;
-  transform: none;
-  animation: pa-bob 4.2s ease-in-out infinite;
-  transition:
-    translate 0.18s var(--pa-pop),
-    rotate 0.18s var(--pa-pop),
-    box-shadow 0.12s;
-}
-.pa-suggest:nth-child(4n + 2) {
-  animation-delay: -1s;
-}
-.pa-suggest:nth-child(4n + 3) {
-  animation-delay: -2.1s;
-}
-.pa-suggest:nth-child(4n + 4) {
-  animation-delay: -3.2s;
-}
-.pa-suggest:nth-child(6n + 1) {
-  --pa-sg: var(--ek-color-cat-6);
-}
-.pa-suggest:nth-child(6n + 2) {
-  --pa-sg: var(--ek-color-cat-4);
-}
-.pa-suggest:nth-child(6n + 3) {
-  --pa-sg: var(--ek-color-cat-2);
-}
-.pa-suggest:nth-child(6n + 4) {
-  --pa-sg: var(--ek-color-cat-8);
-}
-.pa-suggest:nth-child(6n + 5) {
-  --pa-sg: var(--ek-color-cat-7);
-}
-.pa-suggest:nth-child(6n + 6) {
-  --pa-sg: var(--ek-color-cat-3);
-}
-.pa-suggest.pa-suggest--make {
-  --pa-sg: var(--ek-color-secondary);
-  color: var(--ek-color-ink);
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
 @keyframes pa-bob {
   0%,
   100% {
@@ -297,57 +113,8 @@ body {
     transform: translateY(-6px);
   }
 }
-.pa-suggest:hover:not([disabled]) {
-  translate: 0 -6px;
-  rotate: -1.5deg;
-}
-.pa-suggest:active:not([disabled]) {
-  translate: 0 7px;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--pa-sg) 58%, #fff), 0 4px 8px rgb(31 42 68 / 0.2), var(--pa-hi);
-}
-.pa-suggest-pic {
-  flex: none;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  box-shadow: inset 0 -5px 7px rgb(31 42 68 / 0.1), 0 4px 0 color-mix(in srgb, var(--pa-sg) 58%, #fff);
-}
 
 /* --- cảnh "lesson": tấm bảng giấy trượt vào, Annie nép sang bên --- */
-.pa-talk[data-scene="lesson"] {
-  grid-template-rows: 64px auto minmax(0, 1fr) auto;
-}
-.pa-talk[data-scene="lesson"] .pa-annie {
-  flex-direction: row;
-  align-items: flex-end;
-  justify-content: flex-start;
-  gap: var(--ek-space-3);
-  height: 108px;
-}
-.pa-talk[data-scene="lesson"] .pa-annie .pa-annie-btn {
-  flex: none;
-  height: 104px;
-}
-.pa-talk[data-scene="lesson"] .pa-annie .pa-status {
-  display: none;
-}
-.pa-talk[data-scene="lesson"] .pa-caption {
-  flex: 0 1 auto;
-  align-self: center;
-  max-width: none;
-  font-size: clamp(16px, 2.4vh, 22px);
-}
-.pa-talk[data-scene="lesson"] .pa-stage {
-  background: var(--pa-paper);
-  border: 0;
-  border-radius: 34px;
-  margin-bottom: 12px;
-  box-shadow: 0 12px 0 var(--pa-edge-paper), 0 30px 44px rgb(31 42 68 / 0.3), inset 0 8px 14px #fff;
-  animation: pa-board-in 0.7s cubic-bezier(0.2, 1.15, 0.3, 1) both;
-}
 @keyframes pa-board-in {
   from {
     transform: translateX(60%) rotate(4deg);
@@ -358,111 +125,9 @@ body {
   border: 0;
   box-shadow: 0 4px 0 #d9a520, 0 8px 14px rgb(31 42 68 / 0.16);
 }
-.pa-alert {
-  border: 0;
-  box-shadow: var(--pa-hard);
-}
-.pa-talk[data-scene="hero"] .pa-alert {
-  position: relative;
-  margin: 0 0 var(--ek-space-3);
-}
 
 /* ------------------------------------------------------------------ khay dưới + mic */
-.pa-dock {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  padding: 2px var(--ek-space-3) 10px;
-}
-.pa-input {
-  border: 0;
-  box-shadow: 0 6px 0 var(--pa-edge), 0 14px 20px rgb(31 42 68 / 0.18), inset 0 4px 6px rgb(31 42 68 / 0.06);
-  font-family: var(--ek-font-display);
-  font-weight: var(--ek-font-weight-bold);
-}
-.pa-mic,
-.pa-mic:hover:not([disabled]),
-.pa-mic:active:not([disabled]),
-.pa-mic[data-state="listening"],
-.pa-mic[data-state="speaking"],
-.pa-mic[data-state="busy"],
-.pa-mic[data-state="error"] {
-  --pa-mic-a: #9db8ff;
-  --pa-mic-b: #4f78f5;
-  --pa-mic-c: #2447cf;
-  --pa-mic-glow: rgb(36 71 207 / 0.45);
-  border: 0;
-  color: #fff;
-  background: radial-gradient(circle at 34% 26%, var(--pa-mic-a) 0 12%, var(--pa-mic-b) 38%, var(--pa-mic-c) 100%);
-  box-shadow:
-    0 0 0 7px #fff,
-    0 9px 0 7px var(--pa-edge),
-    0 26px 30px var(--pa-mic-glow),
-    inset 0 -12px 16px rgb(10 25 90 / 0.28),
-    inset 0 10px 14px rgb(255 255 255 / 0.45);
-  transition: transform var(--ek-motion-fast) var(--pa-pop);
-}
-.pa-mic:hover:not([disabled]) {
-  transform: translateY(-4px) scale(1.04);
-}
-.pa-mic:active:not([disabled]) {
-  transform: translateY(6px) scale(0.95);
-}
-.pa-mic svg {
-  filter: drop-shadow(0 3px 2px rgb(10 25 90 / 0.35));
-}
-.pa-mic[data-state="listening"] {
-  --pa-mic-a: #b9f5c6;
-  --pa-mic-b: #37c66a;
-  --pa-mic-c: #15803d;
-  --pa-mic-glow: rgb(21 128 61 / 0.45);
-}
-.pa-mic[data-state="speaking"] {
-  --pa-mic-a: #fff;
-  --pa-mic-b: #f2f6ff;
-  --pa-mic-c: #cfdcff;
-  --pa-mic-glow: rgb(36 71 207 / 0.3);
-  color: var(--ek-color-primary);
-}
-.pa-mic[data-state="busy"] {
-  --pa-mic-a: #fff;
-  --pa-mic-b: #dfe8ff;
-  --pa-mic-c: #b9cbff;
-  --pa-mic-glow: rgb(36 71 207 / 0.25);
-  color: var(--ek-color-primary);
-}
-.pa-mic[data-state="error"] {
-  --pa-mic-a: #fff;
-  --pa-mic-b: #ffe1de;
-  --pa-mic-c: #ffc2bc;
-  --pa-mic-glow: rgb(217 45 32 / 0.25);
-  color: var(--ek-color-danger);
-}
-.pa-mic[data-state="speaking"] svg,
-.pa-mic[data-state="busy"] svg,
-.pa-mic[data-state="error"] svg {
-  filter: none;
-}
 /* vòng sáng mời bấm (sẵn sàng) và vòng sóng (đang nghe) */
-.pa-mic[data-state="ready"]::before,
-.pa-mic[data-state="listening"]::before,
-.pa-mic[data-state="listening"]::after {
-  content: "";
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-  border: 5px solid rgb(255 255 255 / 0.9);
-  pointer-events: none;
-  opacity: 0;
-  animation: pa-ripple 1.5s var(--ek-motion-ease-out) infinite;
-}
-.pa-mic[data-state="ready"]::before {
-  animation-duration: 2.8s;
-}
-.pa-mic[data-state="listening"]::after {
-  animation-delay: 0.75s;
-}
 @keyframes pa-ripple {
   from {
     transform: scale(1);
@@ -487,153 +152,14 @@ body {
 }
 
 /* ------------------------------------------------------------------ tablet dọc / điện thoại to */
-@media (min-width: 600px) {
-  .pa-suggests {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .pa-talk[data-scene="lesson"] .pa-annie {
-    height: 128px;
-  }
-  .pa-talk[data-scene="lesson"] .pa-annie .pa-annie-btn {
-    height: 124px;
-  }
-}
 
 /* ------------------------------------------------------------------ tablet ngang (thiết kế chính) */
-@media (min-width: 900px) and (orientation: landscape) {
-  .pa-talk[data-scene="hero"] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 64px minmax(0, 1fr) auto 124px;
-    grid-template-areas: "top" "annie" "stage" "dock";
-    gap: var(--ek-space-3);
-  }
-  .pa-talk[data-scene="hero"] .pa-stage {
-    max-height: none;
-    overflow: visible;
-    padding: 0 var(--ek-space-4) 10px;
-  }
-  .pa-suggests {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin: 0 auto;
-  }
-  .pa-talk[data-scene="hero"] .pa-annie .pa-status {
-    position: absolute;
-    right: calc(50% + min(15dvh, 150px));
-    bottom: 22%;
-  }
-  .pa-talk[data-scene="hero"] .pa-caption {
-    position: absolute;
-    left: calc(50% + min(14dvh, 140px));
-    top: 4%;
-    max-width: min(30vw, 360px);
-  }
-
-  .pa-talk[data-scene="lesson"] {
-    grid-template-columns: clamp(210px, 23vw, 290px) minmax(0, 1fr);
-    grid-template-rows: 64px minmax(0, 1fr) 124px;
-    grid-template-areas:
-      "top top"
-      "annie stage"
-      "dock dock";
-    gap: var(--ek-space-3) var(--ek-space-4);
-  }
-  .pa-talk[data-scene="lesson"] .pa-annie {
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    height: auto;
-    gap: var(--ek-space-2);
-  }
-  .pa-talk[data-scene="lesson"] .pa-annie .pa-annie-btn {
-    flex: 0 1 auto;
-    height: min(42dvh, 340px);
-  }
-  .pa-talk[data-scene="lesson"] .pa-annie .pa-status {
-    display: inline-flex;
-    order: -1;
-  }
-  .pa-talk[data-scene="lesson"] .pa-caption {
-    order: -2;
-    align-self: stretch;
-    border-radius: 28px 28px 8px 28px;
-  }
-  .pa-dock {
-    padding: 0 var(--ek-space-5) 10px;
-  }
-}
 
 /* ------------------------------------------------------------------ màn đồng ý */
-.pa-consent {
-  position: relative;
-  isolation: isolate;
-}
-.pa-consent > :not(.pa-world) {
-  position: relative;
-  z-index: 1;
-}
-.pa-consent-annie {
-  height: min(30dvh, 260px);
-  aspect-ratio: 0.62;
-  flex: none;
-  display: grid;
-  place-items: center;
-}
-.pa-consent-annie svg {
-  height: 100%;
-  width: auto;
-}
-.pa-consent[data-world="on"] .pa-consent-annie svg {
-  opacity: 0;
-}
-.pa-consent-hello {
-  border-radius: 999px;
-  padding: 6px 28px 8px;
-}
 .pa-card {
   border-radius: 34px;
   background: var(--pa-paper);
   box-shadow: 0 12px 0 var(--pa-edge-paper), 0 30px 44px rgb(31 42 68 / 0.28), inset 0 8px 14px #fff;
-}
-.pa-point-icon {
-  border: 0;
-  border-radius: 14px;
-  box-shadow: inset 0 -4px 6px rgb(31 42 68 / 0.14), 0 3px 0 #d9a520;
-}
-.pa-point-icon--no {
-  box-shadow: inset 0 -4px 6px rgb(31 42 68 / 0.14), 0 3px 0 #e06a92;
-}
-.pa-check {
-  border: 0;
-  background: #fff3d1;
-  box-shadow: inset 0 0 0 3px #ffd98a;
-  border-radius: 20px;
-}
-@media (min-width: 900px) and (orientation: landscape) {
-  .pa-consent {
-    display: grid;
-    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 640px);
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      "annie hello"
-      "annie card";
-    justify-content: center;
-    align-content: center;
-    align-items: start;
-    column-gap: var(--ek-space-6);
-  }
-  .pa-consent-annie {
-    grid-area: annie;
-    align-self: center;
-    justify-self: center;
-    height: min(58dvh, 480px);
-  }
-  .pa-consent-hello {
-    grid-area: hello;
-    justify-self: start;
-  }
-  .pa-consent .pa-card {
-    grid-area: card;
-  }
 }
 
 /* ------------------------------------------------------------------ góc ba mẹ (/parents) */
@@ -763,28 +289,9 @@ body {
 .pa-kind select {
   border: 0;
 }
-
-@media (max-width: 599px) {
-  .pa-talk[data-scene="hero"] .pa-annie .pa-annie-btn {
-    max-height: 34dvh;
-  }
-  .pa-parents span {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .pa-suggest,
-  .pa-caption,
-  .pa-talk[data-scene="lesson"] .pa-stage,
-  .pa-mic[data-state="ready"]::before,
-  .pa-mic[data-state="listening"]::before,
-  .pa-mic[data-state="listening"]::after {
-    animation: none;
-  }
   .pa-btn,
-  .pa-mic,
-  .pa-door,
-  .pa-suggest {
+  .pa-door {
     transition: none;
   }
 }
@@ -792,64 +299,11 @@ body {
 /* ------------------------------------------------------------------ 2026-12-02: không ô gõ + bảng một mặt giấy
  * Bé mầm non chưa biết chữ → khay dưới chỉ còn mic. Bảng hình: giấy kem là nền duy nhất (EduKit v4 đã bỏ phông
  * cảnh và tấm trắng lồng bên trong), nên chỉ cần lề đều quanh nội dung. */
-.pa-home {
-  border-radius: 50%;
-  background: var(--ek-color-secondary);
-  box-shadow: 0 4px 0 #d9a520, 0 8px 14px rgb(31 42 68 / 0.16), inset 0 4px 6px rgb(255 255 255 / 0.6);
-}
-.pa-talk[data-scene="lesson"] .pa-stage-inner {
-  padding: clamp(14px, 2.4vw, 28px);
-}
-.pa-talk[data-scene="lesson"] .pa-stage .ek-scene-head {
-  margin-bottom: 2px;
-}
 
 /* ------------------------------------------------------------------ 2026-12-02 (2): mic nhỏ hơn + bảng tự co giãn
  * Bảng hình dàn trên "khổ giấy" cố định rồi phóng/thu bằng `zoom: var(--pa-fit)` (TalkScreen tính theo kích thước bảng).
  * Vì vậy trong bảng KHÔNG dùng đơn vị theo màn hình (dvh/vw) nữa: mọi số đo là của khổ giấy. */
-.pa-mic {
-  --pa-mic: clamp(68px, 10dvh, 92px);
-}
-.pa-talk[data-scene="lesson"] .pa-stage-inner {
-  zoom: var(--pa-fit, 1);
-  padding: 20px 24px;
-}
-.pa-talk[data-scene="lesson"] .pa-stage .ek-scene {
-  width: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
-}
-@media (min-width: 900px) and (orientation: landscape) {
-  .pa-talk[data-scene="hero"] {
-    grid-template-rows: 64px minmax(0, 1fr) auto auto;
-  }
-  .pa-talk[data-scene="lesson"] {
-    grid-template-rows: 64px minmax(0, 1fr) auto;
-  }
-  .pa-talk[data-scene="lesson"] .pa-stage {
-    --ek-cycle-max: 440px;
-    --ek-figure-max: 560px;
-    /* màn rất rộng (1920×1080…): bảng giữ tỉ lệ khổ giấy ~1.6:1 và nằm giữa, không kéo dài thành dải ngang trống */
-    width: 100%;
-    max-width: calc((100dvh - 210px) * 1.6);
-    justify-self: center;
-  }
-}
 /* nội dung nằm giữa bảng theo chiều dọc (bài ngắn như phép cộng không còn dồn lên trên, để trống nửa dưới) */
-.pa-talk[data-scene="lesson"] .pa-stage .ek-root,
-.pa-talk[data-scene="lesson"] .pa-stage .ek-scene {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.pa-talk[data-scene="lesson"] .pa-stage .ek-scene-body {
-  flex: 1;
-}
-@media (min-width: 900px) and (orientation: landscape) {
-  .pa-talk[data-scene="lesson"] .pa-stage .ek-scene-body {
-    align-items: center;
-  }
-}
 
 /* Thư viện hình: tiêu đề nhóm "Sa bàn 3D" */
 .pa-gallery-section {
@@ -861,63 +315,12 @@ body {
  * Khung sa bàn mặc định của EduKit giới hạn chiều cao theo màn hình (58vh). Trong bảng (đã dàn trên khổ giấy rồi
  * zoom) giới hạn đó làm khung thành một dải ngang thấp: sa bàn nhỏ xíu, nửa dưới bảng để trống.
  * Ở đây khung cao hết phần còn lại của bảng, nên sa bàn lớn theo. */
-.pa-talk[data-scene="lesson"] .pa-stage .ek-dio-view {
-  max-height: none;
-}
-@media (min-width: 900px) and (orientation: landscape) {
-  .pa-talk[data-scene="lesson"] .pa-stage .ek-scene-body > [data-ek="diorama"] {
-    align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"],
-  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"] > .ek-dio-frame {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .pa-talk[data-scene="lesson"] .pa-stage .ek-dio[data-mode="3d"] .ek-dio-view {
-    flex: 1;
-    aspect-ratio: auto;
-    min-height: 320px;
-  }
-}
 /* Chuỗi truyền chiều cao từ bảng xuống hình: bảng → .ek-root → khổ giấy → hai lớp bọc của Renderer → .ek-scene.
  * Thiếu một mắt là hình dồn lên trên và để trống nửa dưới bảng. */
-.pa-talk[data-scene="lesson"] .pa-stage {
-  display: flex;
-  flex-direction: column;
-}
-.pa-talk[data-scene="lesson"] .pa-stage-inner,
-.pa-talk[data-scene="lesson"] .pa-stage-inner > div:not(.pa-drawing),
-.pa-talk[data-scene="lesson"] .pa-stage-inner > div:not(.pa-drawing) > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
 
 /* ------------------------------------------------------------------ 2026-12-23: bài làm cùng Annie
  * "play": Annie đứng giữa làm mẫu, không có bảng. Bài gấp giấy dùng lại cảnh "lesson".
  * Khay dưới là hai hình thay cho mic: ngôi sao = xong, bàn tay = giúp (112px, spec yêu cầu ≥ 96px). */
-.pa-talk[data-scene="play"] {
-  grid-template-rows: 64px minmax(0, 1fr) auto;
-  grid-template-areas: "top" "annie" "dock";
-}
-.pa-talk[data-scene="play"] .pa-annie {
-  gap: 0;
-}
-.pa-talk[data-scene="play"] .pa-annie .pa-annie-btn {
-  max-height: 58dvh;
-  margin-bottom: 2dvh;
-}
-.pa-talk[data-scene="play"] .pa-caption {
-  order: -1;
-}
-.pa-talk[data-scene="play"] .pa-stage {
-  display: none;
-}
 .pa-lesson {
   --ht-glow: rgb(255 183 3 / 0.7);
   position: relative;
@@ -930,15 +333,6 @@ body {
   padding: 12px;
   overflow: hidden;
   border-radius: inherit;
-}
-.pa-lesson-tap {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 .pa-lesson[data-draw] .ht-shadow {
   display: none;
@@ -1009,65 +403,14 @@ body {
   color: #fff;
   font-size: 13px;
 }
-.pa-choices {
-  display: flex;
-  justify-content: center;
-  gap: clamp(28px, 7vw, 72px);
-  min-height: 124px;
-  align-items: center;
-}
-.pa-choice {
-  width: 112px;
-  height: 112px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform var(--ek-motion-fast) var(--pa-pop);
-}
-.pa-choices[data-ready="false"] .pa-choice {
-  opacity: 0.55;
-}
-.pa-choice--star {
-  background: #fff3c9;
-  box-shadow: 0 8px 0 #e6b32e, 0 18px 24px rgb(31 42 68 / 0.24), var(--pa-hi);
-}
-.pa-choice--hand {
-  background: #dfe9ff;
-  box-shadow: 0 8px 0 #93aef0, 0 18px 24px rgb(31 42 68 / 0.24), var(--pa-hi);
-}
-.pa-choice:active {
-  transform: translateY(7px);
-}
-.pa-choice:focus-visible {
-  outline: none;
-  box-shadow: var(--ek-focus-ring);
-}
-.pa-choices[data-invite] .pa-choice--star {
-  animation: pa-bob 2.4s ease-in-out infinite;
-}
 @media (min-width: 900px) and (orientation: landscape) {
   .pa-lesson > .ht-stage {
     transform: scale(1.3); /* hình chỉ chiếm phần giữa khung 4:3 */
   }
-  .pa-talk[data-scene="play"] .pa-caption {
-    position: absolute;
-    left: 3vw;
-    top: 4%;
-    max-width: min(28vw, 340px);
-    order: 0;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pa-lesson-pic,
-  .pa-lesson[data-draw] .ht-new path,
-  .pa-choices[data-invite] .pa-choice--star {
+  .pa-lesson[data-draw] .ht-new path {
     animation: none;
-  }
-  .pa-choice {
-    transition: none;
   }
 }

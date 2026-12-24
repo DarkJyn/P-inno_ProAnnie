@@ -33,6 +33,8 @@ export const quizSchema = z.object({
   question: z.string().min(1),
   kind: z.enum(QUIZ_KINDS),
   answer: z.string().min(1),
+  /** Các lựa chọn để bé chạm, gồm cả đáp án. */
+  choices: z.array(z.string().min(1)).max(3).optional(),
 });
 
 export const visualPlanSchema = z.object({
@@ -43,6 +45,8 @@ export const visualPlanSchema = z.object({
   steps: z.array(z.string().min(1)).min(1).max(5).optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   quiz: quizSchema.optional(),
+  /** Tên vật bằng tiếng Việt, theo đúng thứ tự các bước. */
+  things: z.array(z.string().min(1)).max(5).optional(),
 });
 export type VisualPlan = z.infer<typeof visualPlanSchema>;
 
@@ -78,13 +82,19 @@ export const liveFunctionDeclarations = [
         kind: { type: "STRING", enum: [...VISUAL_KINDS], description: "Dạng hình chính" },
         keyIdea: { type: "STRING", description: "Một câu ý chính, lời lẽ trẻ em" },
         steps: { type: "ARRAY", items: { type: "STRING" }, description: "2-5 bước nếu có" },
-        data: { type: "OBJECT", description: "Số liệu gợi ý, ví dụ {a:3,b:2,op:'+'}" },
+        things: { type: "ARRAY", items: { type: "STRING" }, description: "Tên vật, đúng thứ tự steps" },
+        data: {
+          type: "OBJECT",
+          description:
+            "counting/number_line {a,b,op}; part_whole {whole,parts}; equal_groups {groups,each}; fraction {parts,shaded}; clock {hour,minute}; sorting {groups:[[tên vật]]}; phonics {parts,tone,word}; timeline {count}",
+        },
         quiz: {
           type: "OBJECT",
           properties: {
             question: { type: "STRING" },
             kind: { type: "STRING", enum: [...QUIZ_KINDS] },
             answer: { type: "STRING" },
+            choices: { type: "ARRAY", items: { type: "STRING" }, description: "2-3 lựa chọn, gồm đáp án" },
           },
           required: ["question", "kind", "answer"],
         },

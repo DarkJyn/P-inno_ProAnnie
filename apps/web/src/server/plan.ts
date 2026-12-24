@@ -17,5 +17,12 @@ export const cappedPlanSchema = visualPlanSchema.extend({
       message: `JSON.stringify(data) must be ≤ ${MAX_DATA_JSON_CHARS} chars`,
     })
     .optional(),
-  quiz: quizSchema.extend({ question: z.string().min(1).max(120), answer: z.string().min(1).max(40) }).optional(),
+  quiz: quizSchema
+    .extend({
+      question: z.string().min(1).max(120),
+      answer: z.string().min(1).max(40),
+      choices: z.array(z.string().min(1).max(40)).max(3).optional(),
+    })
+    .optional(),
+  things: z.array(z.string().min(1).max(40)).max(5).optional(),
 });
