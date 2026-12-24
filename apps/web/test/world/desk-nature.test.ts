@@ -101,6 +101,18 @@ describe("chọn sai thì xem lại", () => {
     expect(asked()).toBe(0);
     run(3);
     expect(asked()).toBe(3);
+    // đúng: trả về chỗ đám mây để bắn pháo giấy, các vòng tan hết, không nhận thêm đáp án
+    const at = set.answer!(1, true);
+    expect(at!.y).toBeGreaterThan(1);
+    expect(set.answer!(1, true)).toBeNull();
+    run(1.2);
+    expect(asked()).toBe(0);
+    const hoops: THREE.Mesh[] = [];
+    set.group.traverse((o) => void ((o as THREE.Mesh).geometry?.type === "TubeGeometry" && o.renderOrder === 20 && hoops.push(o as THREE.Mesh)));
+    for (const h of hoops) {
+      const size = h.getWorldScale(new THREE.Vector3()).x;
+      expect(size < 0.01 || !h.parent!.parent!.visible).toBe(true);
+    }
     set.dispose();
   });
 });

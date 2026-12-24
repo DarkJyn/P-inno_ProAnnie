@@ -223,6 +223,12 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     if (t.answerQuiz(choice)) setAnswered({ id: ++answerSeq.current, index, correct: choice.correct });
   };
 
+  // Trả lời bằng lời thì vật trên bàn cũng phản ứng như khi chạm.
+  const { spokenAnswer } = t;
+  useEffect(() => {
+    if (spokenAnswer) setAnswered({ id: ++answerSeq.current, index: spokenAnswer.index, correct: spokenAnswer.correct });
+  }, [spokenAnswer]);
+
   const onTap = (tap: DeskTap) => {
     switch (tap.on) {
       case "menu": {

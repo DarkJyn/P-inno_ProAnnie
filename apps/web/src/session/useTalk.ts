@@ -38,6 +38,7 @@ import {
   type VoiceSession,
   type VoiceState,
 } from "@/voice";
+import { heardChoice, praisesAnswer } from "@/voice/heard";
 import { replayBeats } from "@/world/deskShot";
 import { consentGiven } from "./consent";
 
@@ -90,6 +91,8 @@ export interface Talk {
   planId: number;
   /** Annie đã nói xong → bé được chọn đáp án. */
   quizOpen: boolean;
+  /** Bé vừa trả lời câu đố bằng LỜI: hình phản ứng như khi chạm (Annie tự khen, không gửi thêm gì). */
+  spokenAnswer: { id: number; index: number; correct: boolean } | null;
   /** Lời Annie gần nhất (ngắn gọn) cho phụ đề. */
   caption: string;
   childText: string;
@@ -182,7 +185,15 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [hfUnavailable, setHfUnavailable] = useState(false);
   const wantHandsFree = opts.handsFree ?? VOICE_MODE === "handsfree";
   const [planId, setPlanId] = useState(0);
-  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizOpen, setQuizOpenState] = useState(false);
+  const quizOpenRef = useRef(false);
+  const setQuizOpen = useCallback((on: boolean) => {
+    quizOpenRef.current = on;
+    setQuizOpenState(on);
+  }, []);
+  const [spokenAnswer, setSpokenAnswer] = useState<Talk["spokenAnswer"]>(null);
+  /** Bé đang trả lời bằng lời khi câu đố mở: "open" = chưa rõ chọn gì, còn nghe lời Annie. */
+  const spokenTurn = useRef<"open" | null>(null);
   /** Annie đã cất lời kể từ khi có hình mới. */
   const spoke = useRef(false);
   const quiz = useRef({ locked: false, lockedAt: 0, reacted: false, solved: false });
@@ -210,6 +221,27 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [waiting, setWaiting] = useState(false);
   const askRef = useRef<(text: string) => void>(() => undefined);
   const thinkingAt = useRef(0);
+  /** Bé đúng rồi: Annie vui, hình về nhịp cuối. */
+  const celebrate = useCallback(() => {
+    setHappy(true);
+    if (happyTimer.current) clearTimeout(happyTimer.current);
+    happyTimer.current = setTimeout(() => setHappy(false), HAPPY_MS);
+    const last = scriptRef.current?.beats.length;
+    if (last) setFocusStep((n) => (n === null ? n : last));
+  }, []);
+  const answerBySpeech = useCallback(
+    (index: number) => {
+      const choice = scriptRef.current?.quiz?.choices[index];
+      if (!choice || quiz.current.solved) return;
+      spokenTurn.current = null;
+      hfRef.current?.setQuizPending(!choice.correct);
+      setSpokenAnswer((a) => ({ id: (a?.id ?? 0) + 1, index, correct: choice.correct }));
+      if (!choice.correct) return;
+      quiz.current.solved = true;
+      celebrate();
+    },
+    [celebrate],
+  );
   useEffect(() => stopReplay, [stopReplay]);
 
   useEffect(() => {
@@ -256,7 +288,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           }
         }),
         s.on("waitingForChild", () => setCue("waiting")),
-        s.on("childTurn", (on) => setChildTurn(on)),
+        s.on("childTurn", (on) => {
+          setChildTurn(on);
+          if (on) spokenTurn.current = quizOpenRef.current && !quiz.current.solved && !reviewRef.current ? "open" : null;
+        }),
         s.on("safetyRedirect", () => setCue("redirect")),
         s.on("showVisual", (p) => {
           stopReplay();
@@ -277,6 +312,13 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         }),
         s.on("transcript", (t) => {
           if (t.role === "child") setCue((c) => (c === "waiting" ? null : c));
+          if (spokenTurn.current && scriptRef.current?.quiz) {
+            const { choices } = scriptRef.current.quiz;
+            if (t.role === "child") {
+              const at = t.final ? heardChoice(t.text, choices) : -1;
+              if (at >= 0) answerBySpeech(at);
+            } else if (praisesAnswer(t.text)) answerBySpeech(choices.findIndex((c) => c.correct));
+          }
           if (t.role === "annie") setCaption(shortCaption(t.text));
           else {
             setChildText(t.text);
@@ -497,11 +539,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       send(s, quizResultMessage(choice.label, choice.correct));
       stopReplay();
       if (choice.correct) {
-        setHappy(true);
-        if (happyTimer.current) clearTimeout(happyTimer.current);
-        happyTimer.current = setTimeout(() => setHappy(false), HAPPY_MS);
-        const last = scriptRef.current?.beats.length;
-        if (last) setFocusStep((n) => (n === null ? n : last));
+        celebrate();
         return true;
       }
       // Sai: "mình cùng xem lại" thì phải thấy lại thật.
@@ -518,7 +556,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       }
       return true;
     },
-    [send, stopReplay, setReview],
+    [send, stopReplay, setReview, celebrate],
   );
 
   // Xem lại xong và Annie đã nói xong → đọc lại câu đố; đáp án mở khi Annie nói hết câu đó.
@@ -585,6 +623,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     script,
     planId,
     quizOpen,
+    spokenAnswer,
     caption,
     childText,
     error,

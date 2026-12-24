@@ -1,7 +1,7 @@
 /**
  * Hàng đáp án: 2–4 vật thật đứng trước mặt bé. Số là khối gỗ mỗi khối một màu có chấm đếm được,
  * vật là chính vật đó trên bục gỗ, chữ là khối chữ cái.
- * Đúng: khối nhảy lên, bạn khác lùi lại. Sai: lắc nhẹ, lùi một bước và tối đi tới hết câu đố; sai hai lần thì đáp án đúng nhún nhảy gợi ý.
+ * Đúng: khối nhảy lên, các khối kia thu lại rồi biến mất. Sai: lắc nhẹ, lùi một bước và tối đi tới hết câu đố; sai hai lần thì đáp án đúng nhún nhảy gợi ý.
  */
 import * as THREE from "three";
 import type { StageChoice, StageQuiz } from "@proannie/edukit/stage";
@@ -61,11 +61,12 @@ export class QuizRow {
   readonly box = new THREE.Box3();
   /** Khóa các vật làm đáp án. */
   readonly props: string[];
-  private readonly slots: { actor: Actor; holder: THREE.Group; home: THREE.Vector3; back: number; backGoal: number; tried?: Dimmer }[] = [];
+  private readonly slots: { actor: Actor; holder: THREE.Group; home: THREE.Vector3; back: number; backGoal: number; gone: number; tried?: Dimmer }[] = [];
   private readonly faces: LetterFace[] = [];
   private readonly spots: DeskTouchable[];
   private open = false;
   private solved = false;
+  private winner = -1;
   private wrong = 0;
   private hintAt = 0;
 
@@ -92,7 +93,7 @@ export class QuizRow {
       holder.add(actor.root);
       actor.hide();
       this.group.add(holder);
-      this.slots.push({ actor, holder, home: holder.position.clone(), back: 0, backGoal: 0 });
+      this.slots.push({ actor, holder, home: holder.position.clone(), back: 0, backGoal: 0, gone: 0 });
     });
     const widest = Math.max(w, ...this.slots.map((s) => s.actor.size.x));
     this.half = ((list.length - 1) * gap + widest) / 2 + 0.12;
@@ -178,7 +179,13 @@ export class QuizRow {
   touchables(): DeskTouchable[] {
     if (!this.open) return [];
     // đã đúng rồi: vẫn nhún khi chạm nhưng không gửi thêm kết quả
-    return this.solved ? this.spots.map((s) => ({ ...s, tap: null })) : this.spots;
+    return this.solved ? this.spots.filter((_, i) => i === this.winner).map((s) => ({ ...s, tap: null })) : this.spots;
+  }
+
+  /** Giữa thân khối đáp án, toạ độ thế giới. */
+  spot(index: number): THREE.Vector3 {
+    const s = this.slots[index]!;
+    return s.holder.getWorldPosition(V()).add(V(0, s.actor.size.y * 0.7, 0));
   }
 
   /** Trả về true nếu đây là lần trả lời đúng đầu tiên. */
@@ -187,6 +194,7 @@ export class QuizRow {
     if (!slot || this.solved) return false;
     if (correct) {
       this.solved = true;
+      this.winner = index;
       this.hintAt = 0;
       this.slots.forEach((s, i) => (s.backGoal = i === index ? -0.25 : 0.35));
       this.reel.push(slot.actor.hop(0.5, 0.85), slot.actor.hop(0.42, 0.5));
@@ -205,6 +213,11 @@ export class QuizRow {
       s.tried?.tick(dt, still);
       s.back = still ? s.backGoal : mix(s.back, s.backGoal, 1 - Math.exp(-dt * 6));
       s.holder.position.z = s.home.z - s.back;
+      if (this.solved && this.slots[this.winner] !== s && s.holder.visible) {
+        s.gone = still ? 1 : Math.min(1, s.gone + dt / 0.45);
+        s.holder.scale.setScalar(Math.max(0.001, 1 - s.gone * s.gone));
+        s.holder.visible = s.gone < 1;
+      }
     }
     if (this.hintAt > 0 && !still) {
       this.hintAt += dt;

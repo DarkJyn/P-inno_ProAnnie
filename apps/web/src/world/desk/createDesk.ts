@@ -10,6 +10,7 @@ import * as THREE from "three";
 import type { AnnieState } from "@proannie/edukit";
 import { HELD_AT, HELD_HOP, createDeskAnnie } from "./annie";
 import type { GripShape } from "./annieParts/bodyShape";
+import { createCheer } from "./cheer";
 import { CameraRig, SpringVec, cornersOf, fitCamera, screenPoints, type Insets } from "./camera";
 import { ANNIE_CUP, CUP, Controls, boxAt, REST_LEAN, findSpot, liftCup, seatCup, seatOnDesk, type CupSeat, type Seat } from "./controls";
 import { V, clamp, releaseShared, ss, thinShadows } from "./kit";
@@ -124,7 +125,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   const rig = new CameraRig();
   const controls = new Controls();
   const annie: DeskAnnie = createDeskAnnie();
-  room.scene.add(controls.world, annie.group);
+  const cheer = createCheer();
+  room.scene.add(controls.world, annie.group, cheer.group);
   near.scene.add(controls.near);
 
   let W = 1;
@@ -244,6 +246,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
 
   function build(shot: DeskShot, factory: AnyFactory | null) {
     const old = current;
+    cheer.stop();
     current = null;
     if (old) retire(old);
     heldEarly = null;
@@ -943,6 +946,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       annie.lookAt(null);
     }
     current?.set.tick(t, dt);
+    cheer.tick(dt);
     annie.update(t, dt);
     annie.group.updateWorldMatrix(true, true);
     settleAnnieCup(still ? 1 : 1 - Math.exp(-dt * 8));
@@ -950,7 +954,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     rig.update(t, dt, still);
     spread += (spreadGoal - spread) * (still ? 1 : 1 - Math.exp(-dt * 5));
     room.aimSun(still ? sunGoal : sunAt.step(sunGoal, 0.5, dt), spread);
-    glow += (glowGoal - glow) * (still ? 1 : 1 - Math.exp(-dt * 3));
+    // cả phòng bừng lên cùng bé
+    glow += ((cheer.active ? 1 : glowGoal) - glow) * (still ? 1 : 1 - Math.exp(-dt * 3));
     room.setGlow(glow);
     near.setGlow(glow, still ? 0 : t);
     hover(performance.now());
@@ -1078,7 +1083,11 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       });
     },
     ringBell: () => controls.ringBell(),
-    answer: (index, correct) => current?.set.answer?.(index, correct),
+    answer(index, correct) {
+      const at = current?.set.answer?.(index, correct);
+      // giảm chuyển động: vòng và khối sai vẫn biến mất, Annie vẫn vui, chỉ không bắn pháo
+      if (at && !still) cheer.burst(at);
+    },
     setStill(on) {
       if (still === on) return;
       still = on;
@@ -1091,6 +1100,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       dead = true;
       stop();
       watch?.disconnect();
+      cheer.dispose();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);

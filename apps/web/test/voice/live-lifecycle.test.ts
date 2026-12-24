@@ -24,7 +24,7 @@ vi.mock("@/voice/capture", async (orig) => ({
 }));
 
 import { MicDeniedError } from "@/voice/capture";
-import { LiveVoiceSession, STALE_TURN_MS } from "@/voice/liveSession";
+import { LiveVoiceSession, STALE_TURN_MS, STORY_GAP_MS } from "@/voice/liveSession";
 
 const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
 
@@ -528,5 +528,74 @@ describe("câu chữ chờ kết nối", () => {
     release();
     await p;
     expect(texts(sockets[0]!)).toEqual([]);
+  });
+});
+
+describe("bài giới thiệu: kể liền một mạch, xong câu đố mới nghe bé", () => {
+  const plan = { topic: "mưa", ageBand: "5-6", kind: "cycle", keyIdea: "Mưa rơi từ mây", steps: ["Nước bốc hơi", "Mây mang mưa"], quiz: { question: "Mưa rơi từ đâu xuống?", kind: "choose", answer: "đám mây", choices: ["đám mây", "biển"] } };
+  const tool = (name: string, args: unknown) => ({ toolCall: { functionCalls: [{ id: name, name, args }] } });
+  const done = { serverContent: { generationComplete: true, turnComplete: true } };
+  const says = (text: string) => ({ serverContent: { outputTranscription: { text } } });
+  const texts = (k: FakeSocket) => k.sendRealtimeInput.mock.calls.flatMap(([m]) => ((m as { text?: string }).text ? [(m as { text: string }).text] : []));
+  const loud = new Int16Array(320).fill(9000);
+
+  async function telling() {
+    const r = await started();
+    r.s.setAutoTurn(true);
+    r.s.sendText("Vì sao trời mưa?");
+    r.sock().cb.onmessage(tool("show_visual", plan));
+    r.sock().cb.onmessage(done);
+    r.ev.states.length = 0;
+    return r;
+  }
+
+  it("giữa hai đoạn kể: không về listening, tiếng ồn không mở lượt; hỏi xong câu đố thì nghe", async () => {
+    const { ev, mic, sock } = await telling();
+    const turns = () => sock().sendRealtimeInput.mock.calls.filter(([m]) => (m as { activityStart?: unknown }).activityStart).length;
+    for (const step of [1, 2]) {
+      sock().cb.onmessage(tool("focus_step", { step }));
+      sock().cb.onmessage(done);
+      for (let i = 0; i < 40; i++) mic(loud);
+    }
+    expect(ev.states).toEqual([]);
+    expect(turns()).toBe(0);
+    sock().cb.onmessage(says("Mưa rơi từ đâu xuống nhỉ?"));
+    sock().cb.onmessage(done);
+    expect(ev.states).toEqual(["listening"]);
+    expect(texts(sock())).toEqual(["Vì sao trời mưa?"]);
+  });
+
+  it("Annie im luôn giữa bài → nhắc kể tiếp, không trả lượt cho bé", async () => {
+    const { ev, sock } = await telling();
+    sock().cb.onmessage(tool("focus_step", { step: 1 }));
+    sock().cb.onmessage(done);
+    sock().cb.onmessage(says("Nước bốc hơi lên trời."));
+    sock().cb.onmessage(done);
+    expect(texts(sock()).at(-1)).toBe("[Kể tiếp từ bước 2: Mây mang mưa]");
+    expect(ev.states).toEqual([]);
+  });
+
+  it("loa còn phát thì không nhắc; im hẳn lâu quá mới nhắc", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { s, sock } = await telling();
+      sock().cb.onmessage(audioMsg);
+      sock().cb.onmessage(tool("focus_step", { step: 1 }));
+      vi.advanceTimersByTime(20_000);
+      expect(texts(sock())).toHaveLength(1);
+      (s as unknown as { playback: { clear(): void } }).playback.clear(); // hết tiếng
+      vi.advanceTimersByTime(STORY_GAP_MS + 10);
+      expect(texts(sock()).at(-1)).toContain("[Kể tiếp từ bước 2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("bé chạm để ngắt giữa bài → nghe bé ngay, không nhắc kể nữa", async () => {
+    const { s, ev, sock } = await telling();
+    s.beginChildTurn();
+    expect(ev.states.at(-1)).toBe("listening");
+    sock().cb.onmessage(done);
+    expect(texts(sock())).toEqual(["Vì sao trời mưa?"]);
   });
 });

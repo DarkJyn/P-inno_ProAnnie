@@ -115,6 +115,7 @@ export function direct(shot: StageShot & { script: StageScript }, ctx: DeskSetCo
         reel.push({ dur: 0, end: () => focus(null) });
       }
       if (first) ctx.invalidate();
+      return first ? quiz!.spot(index) : null;
     },
     tick(t, dt) {
       since += dt;

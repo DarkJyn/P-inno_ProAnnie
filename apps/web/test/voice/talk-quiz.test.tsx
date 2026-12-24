@@ -68,6 +68,33 @@ describe("useTalk: kế hoạch thành kịch bản trên bàn", () => {
   });
 });
 
+describe("useTalk: bé trả lời câu đố bằng lời", () => {
+  const say = (s: FakeSession, role: "child" | "annie", text: string, final = true) => act(() => s.em.emit("transcript", { role, text, final }));
+  async function asked() {
+    const a = await answered();
+    a.s.setState("speaking");
+    a.s.setState("listening");
+    act(() => a.s.em.emit("childTurn", true));
+    act(() => a.s.em.emit("childTurn", false));
+    const { choices } = a.r.result.current.script!.quiz!;
+    return { ...a, choices, at: choices.findIndex((c) => c.correct) };
+  }
+  it("nói đúng → hình mừng, không gửi thêm tin nào; chạm sau đó không tính nữa", async () => {
+    const { s, r, choices, at, answer } = await asked();
+    say(s, "child", choices[at]!.label + " ạ");
+    expect(r.result.current.spokenAnswer).toMatchObject({ index: at, correct: true });
+    answer(right);
+    expect(s.sendText).not.toHaveBeenCalled();
+  });
+  it("chép lời không rõ nhưng Annie khen → vẫn mừng", async () => {
+    const { s, r, at } = await asked();
+    say(s, "child", "ừm");
+    expect(r.result.current.spokenAnswer).toBeNull();
+    say(s, "annie", "Đúng rồi!", false);
+    expect(r.result.current.spokenAnswer).toMatchObject({ index: at, correct: true });
+  });
+});
+
 describe("useTalk: answerQuiz chỉ gửi một kết quả", () => {
   it("chạm hai lần liền (kể cả khi Annie còn nói) → một tin nhắn", async () => {
     const { s, answer } = await answered();

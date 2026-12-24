@@ -709,7 +709,9 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     const fade = (x: number, goal: number) => (ctx.still ? goal : x + (goal - x) * (1 - Math.exp(-dt * 4)));
     tucked = ctx.still ? +watching() : tucked + (+watching() - tucked) * (1 - Math.exp(-dt * 9));
     const out = ss(0.98, 0.1, tucked);
-    hush = fade(hush, asks() ? (solved ? 0.45 : 1) : 0);
+    // vòng của đáp án: nở bung một cái rồi tan, trả lại cảnh sáng như thường (giảm chuyển động thì giữ vòng làm dấu)
+    const freed = solved && !ctx.still ? ss(0.35, 0.8, t - solvedAt) : 0;
+    hush = fade(hush, asks() ? (solved ? 0 : 1) : 0);
     air.uHush.value = hush;
     const joy = solved ? Math.exp(-(t - solvedAt) * 0.9) : 0;
     let steam = 0;
@@ -739,7 +741,8 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
           if (m.spot.body) m.spot.body.scale.setScalar(m.bodyScale * (1 + 0.2 * Math.exp(-u * 1.8) * Math.abs(Math.sin(u * 6))));
         } else shake = 0.09 * Math.exp(-u * 4.5) * Math.sin(u * 30);
       }
-      const shown = solved && !right ? size : out;
+      const shown = solved && !right ? size : out * (1 - freed);
+      if (right) m.ring.scale.setScalar(Math.max(0.001, (1 + 0.5 * ss(0, 0.45, t - solvedAt)) * (1 - freed)));
       if (m.key === "steam") steam = shown;
       m.group.position.x += shake;
       // vật đang trôi hay to nhỏ thì vòng co giãn theo
@@ -833,11 +836,12 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
           replay = { at: clock, begun: false, moved: false, step, stepAt: clock };
         }
       }
-      if (!first) return;
+      if (!first) return null;
       solved = true;
       solvedAt = clock;
       ctx.annie.play("cheer", false, () => undefined);
       ctx.invalidate();
+      return m ? toWorld(m.spot.at) : row!.spot(index);
     },
     tick(t, dt) {
       const still = ctx.still;

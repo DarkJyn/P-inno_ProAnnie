@@ -69,7 +69,8 @@ export interface DeskSet {
   touchables(): DeskTouchable[];
   /** Cùng loại cảnh, dữ liệu mới (đổi nhịp, mở câu đố, đổi bước). Trả false nếu phải dựng lại. */
   update(shot: DeskShot): boolean;
-  answer?(index: number, correct: boolean): void;
+  /** Trả về chỗ của vật đúng (toạ độ thế giới) khi bé vừa trả lời đúng lần đầu, để lõi bắn pháo giấy ở đó. */
+  answer?(index: number, correct: boolean): THREE.Vector3 | null;
   tick(t: number, dt: number): void;
   /** Phải giải phóng mọi geometry, material, texture tự tạo. */
   dispose(): void;
