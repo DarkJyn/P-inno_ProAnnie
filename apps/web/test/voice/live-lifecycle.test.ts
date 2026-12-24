@@ -25,6 +25,7 @@ vi.mock("@/voice/capture", async (orig) => ({
 
 import { MicDeniedError } from "@/voice/capture";
 import { LiveVoiceSession, STALE_TURN_MS, STORY_GAP_MS, TURN_CLOSE_MS } from "@/voice/liveSession";
+import { NOT_HEARD_MESSAGE, NOT_HEARD_WAIT_MS } from "@/voice/config";
 import { BRIDGE_REST_MS, QUIZ_REST_MS } from "@/voice/story";
 
 const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
@@ -634,5 +635,79 @@ describe("bài giới thiệu: kể liền một mạch, xong câu đố mới n
     expect(ev.states.at(-1)).toBe("listening");
     sock().cb.onmessage(done);
     expect(texts(sock())).toEqual(["Vì sao trời mưa?"]);
+  });
+});
+
+describe("Gemini đóng lượt mà không nói gì: Annie không được im luôn", () => {
+  const empty = { serverContent: { generationComplete: true, turnComplete: true } };
+  const heard = (text: string) => ({ serverContent: { inputTranscription: { text } } });
+  const texts = (k: FakeSocket) => k.sendRealtimeInput.mock.calls.flatMap(([m]) => ((m as { text?: string }).text ? [(m as { text: string }).text] : []));
+  async function asked(said = "Tây lớn lên như thế nào?") {
+    const r = await started();
+    r.s.beginChildTurn();
+    r.s.endChildTurn();
+    if (said) r.sock().cb.onmessage(heard(said));
+    return r;
+  }
+
+  it("bé nói → xin bé nói lại, một lần thôi", async () => {
+    const { ev, sock } = await asked();
+    sock().cb.onmessage(empty);
+    expect(texts(sock())).toEqual([NOT_HEARD_MESSAGE]);
+    expect(ev.states.at(-1)).toBe("thinking");
+    sock().cb.onmessage(empty);
+    expect(texts(sock())).toHaveLength(1);
+    expect(ev.states.at(-1)).toBe("listening");
+  });
+
+  it("chỉ là tiếng ồn (không ra chữ nào) → không nói gì, nghe tiếp", async () => {
+    const { ev, sock } = await asked("");
+    sock().cb.onmessage(empty);
+    expect(texts(sock())).toEqual([]);
+    expect(ev.states.at(-1)).toBe("listening");
+  });
+
+  it("câu chạm trên bàn → gửi lại một lần, vẫn trống mới xin nói lại", async () => {
+    const { s, sock } = await started();
+    s.sendText("Vì sao trời mưa?");
+    for (let i = 0; i < 3; i++) sock().cb.onmessage(empty);
+    expect(texts(sock())).toEqual(["Vì sao trời mưa?", "Vì sao trời mưa?", NOT_HEARD_MESSAGE]);
+  });
+
+  it("Annie có đáp, hoặc đã gọi vẽ → không xin nói lại", async () => {
+    const a = await asked();
+    a.sock().cb.onmessage({ serverContent: { outputTranscription: { text: "Chào bé!" } } });
+    a.sock().cb.onmessage(empty);
+    expect(texts(a.sock())).toEqual([]);
+    const b = await asked();
+    b.sock().cb.onmessage({ toolCall: { functionCalls: [{ id: "x", name: "show_visual", args: { topic: "a", ageBand: "5-6", kind: "cycle", keyIdea: "b" } }] } });
+    b.sock().cb.onmessage(empty);
+    expect(texts(b.sock())).toEqual([]);
+  });
+
+  it("Gemini đoán bé chưa nói hết → đợi; bé nói nốt thì thôi, im thì xin nói lại", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const more = { serverContent: { turnComplete: true, waitingForInput: true } };
+      const a = await asked();
+      a.sock().cb.onmessage(more);
+      expect(texts(a.sock())).toEqual([]);
+      a.s.beginChildTurn();
+      vi.advanceTimersByTime(NOT_HEARD_WAIT_MS * 2);
+      expect(texts(a.sock())).toEqual([]);
+      const b = await asked();
+      b.sock().cb.onmessage(more);
+      vi.advanceTimersByTime(NOT_HEARD_WAIT_MS);
+      expect(texts(b.sock())).toEqual([NOT_HEARD_MESSAGE]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("bé về nhà → không xin nói lại nữa", async () => {
+    const { s, sock } = await asked();
+    s.interrupt();
+    sock().cb.onmessage(empty);
+    expect(texts(sock())).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import type { LiveTokenResponse } from "@proannie/contracts";
 import { MicDeniedError, requestMic, startCapture, type MicCapture } from "./capture";
-import { CHILD_NO_SPEECH_MS, CHILD_SILENCE_END_MS, CHILD_TURN_MAX_MS, INPUT_MIME_TYPE, LIVE_API_VERSION, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
+import { CHILD_NO_SPEECH_MS, CHILD_SILENCE_END_MS, CHILD_TURN_MAX_MS, INPUT_MIME_TYPE, LIVE_API_VERSION, NOT_HEARD_MESSAGE, NOT_HEARD_WAIT_MS, OUTPUT_SAMPLE_RATE, buildLiveConnectConfig } from "./config";
 import { VoiceEmitter } from "./emitter";
 import { base64ToPcm16, pcm16ToBase64, pcm16ToFloat32 } from "./pcm";
 import { createAnnieOutput, type AnnieOutput } from "./output";
@@ -153,6 +153,14 @@ export class LiveVoiceSession implements VoiceSession {
   private preroll: Int16Array[] = [];
   private pendingTexts: string[] = [];
 
+  /**
+   * Bé đang chờ Annie đáp: `text` = câu gửi bằng chữ (chạm món trên bàn), null = bé vừa nói.
+   * Gemini có khi đóng lượt mà không nói gì; không để ý thì Annie im luôn, bé không biết phải làm gì.
+   */
+  private owed: { text: string | null; retried: boolean } | null = null;
+  private owedTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Lượt vừa rồi của bé có ra chữ không (tiếng ồn thì không). */
+  private childHeard = false;
   private childText = "";
   private childFinal = true;
   private readonly spoken = new SpokenText();
@@ -274,6 +282,7 @@ export class LiveVoiceSession implements VoiceSession {
     // Đang kết nối (hay nối lại): câu chữ còn chờ cũng là thứ bé vừa bỏ. sendText() gọi vào đây trước khi
     // xếp hàng, nên lúc chờ chỉ còn câu mới nhất (không bao giờ hai câu trả lời).
     this.pendingTexts = [];
+    this.settle();
     this.endStory();
     const m = this.machine;
     this.hushed = m.state !== "idle" && m.state !== "connecting" && m.state !== "error";
@@ -297,6 +306,7 @@ export class LiveVoiceSession implements VoiceSession {
     this.hushed = false;
     // Đã phát hết tiếng nhưng server chưa gửi turnComplete: tin đóng muộn đó không được tính cho câu mới.
     if (this.machine.state === "listening" && !this.machine.turnDone) this.abandonTurn();
+    this.owed = { text: t, retried: false };
     if (this.session && this.open) {
       // Còn lượt cũ chưa đóng: sendClientContent(turnComplete) chắc chắn ngắt nó; lúc rảnh thì đường nhanh.
       if (this.staleTurns() > 0) this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text: t }] }], turnComplete: true });
@@ -332,6 +342,8 @@ export class LiveVoiceSession implements VoiceSession {
   beginChildTurn(): void {
     if (this.childTurn || this.stopped) return;
     if (this.micError) return this.fail(this.micError);
+    this.settle();
+    this.childHeard = false;
     this.endStory();
     this.unhush();
     if (this.machine.state === "speaking" || this.machine.state === "thinking") this.interrupt();
@@ -359,6 +371,7 @@ export class LiveVoiceSession implements VoiceSession {
     this.clearTurnTimer();
     if (this.session && this.open) this.sendActivity("activityEnd");
     else this.turnEndPending = true;
+    this.owed = { text: null, retried: false };
     this.em.emit("childTurn", false);
     this.signal("childSpoke");
   }
@@ -660,7 +673,10 @@ export class LiveVoiceSession implements VoiceSession {
     if (m.toolCall) {
       const old = this.hushed || this.staleTurns() > 0;
       if (old) this.staleSeen = Date.now();
-      else this.staleTail = false;
+      else {
+        this.staleTail = false;
+        this.settle();
+      }
       handleToolCall(
         m.toolCall,
         {
@@ -723,6 +739,7 @@ export class LiveVoiceSession implements VoiceSession {
 
     const inText = sc.inputTranscription?.text;
     if (inText) {
+      this.childHeard ||= !!inText.trim();
       if (this.childFinal) {
         this.childText = "";
         this.childFinal = false;
@@ -787,6 +804,8 @@ export class LiveVoiceSession implements VoiceSession {
       this.em.emit("safetyRedirect", undefined);
     }
 
+    if (sc.turnComplete && this.owed && !(reason && SAFETY_REASONS.has(reason)) && this.answerEmpty(needMore)) return;
+
     if (sc.turnComplete) {
       if (!needMore) this.finalizeChild();
       this.finalizeAnnie();
@@ -802,6 +821,45 @@ export class LiveVoiceSession implements VoiceSession {
     }
   }
 
+  /** Annie đã đáp, hoặc bé đã làm việc khác: không còn nợ câu trả lời. */
+  private settle() {
+    this.owed = null;
+    if (this.owedTimer) clearTimeout(this.owedTimer);
+    this.owedTimer = null;
+  }
+
+  /** Lượt trống: câu chạm thì gửi lại một lần, câu nói thì xin bé nói lại. false = cứ kết thúc lượt như thường. */
+  private answerEmpty(needMore: boolean): boolean {
+    const owed = this.owed;
+    if (!owed || !this.session || !this.open || this.childTurn) return false;
+    const send = (text: string) => {
+      voiceDebug({ kind: "turn", status: `lượt trống → ${text}` });
+      this.session?.sendRealtimeInput({ text });
+      this.signal("childSpoke");
+    };
+    if (owed.text !== null && !owed.retried) {
+      owed.retried = true;
+      send(owed.text);
+      return true;
+    }
+    this.settle();
+    if (owed.text === null && !this.childHeard) return false; // chỉ là tiếng ồn
+    if (!needMore) {
+      this.finalizeChild();
+      send(NOT_HEARD_MESSAGE);
+      return true;
+    }
+    // Có thể bé đang ngập ngừng: nhường bé nói nốt. Bé nói hay chạm gì thì settle() huỷ hẹn này.
+    this.owedTimer = setTimeout(() => {
+      this.owedTimer = null;
+      if (!this.childTurn && this.machine.state === "listening" && this.session && this.open) {
+        this.finalizeChild();
+        send(NOT_HEARD_MESSAGE);
+      }
+    }, NOT_HEARD_WAIT_MS);
+    return false;
+  }
+
   private finalizeChild() {
     if (this.childFinal) return;
     this.childFinal = true;
@@ -810,6 +868,7 @@ export class LiveVoiceSession implements VoiceSession {
 
   /** Có nội dung mới của Annie: mở phụ đề mới nếu lượt trước đã đóng. */
   private openAnnie() {
+    this.settle();
     if (this.annieClosing) this.closeAnnie(this.spoken.text);
     if (this.annieFinal) {
       this.spoken.reset();
@@ -894,6 +953,7 @@ export class LiveVoiceSession implements VoiceSession {
     this.flushedWholeTurn = false;
     this.childTurn = this.turnStartPending = this.turnEndPending = false;
     this.clearTurnTimer();
+    this.settle();
     this.childText = "";
     this.childFinal = this.annieFinal = true;
     this.annieClosing = false;

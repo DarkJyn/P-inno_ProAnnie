@@ -96,4 +96,8 @@ export const GREET_AFTER_WAKE_MS = 1500;
 /** Bỏ qua wakeword nếu chính Annie vừa nói chữ "Annie" trong khoảng này (tiếng vọng). */
 export const SELF_MENTION_WINDOW_MS = 2000;
 /** Tin nhắn điều khiển khi bé gọi Annie mà chưa hỏi gì (persona biết cách chào). */
+/** Gemini trả về lượt trống sau khi bé nói: nhờ Annie xin bé nói lại (persona biết cách nói). */
+export const NOT_HEARD_MESSAGE = "[Chưa nghe rõ]";
+/** Gemini cho rằng bé chưa nói hết: đợi bé nói nốt bấy lâu rồi mới xin nói lại. */
+export const NOT_HEARD_WAIT_MS = 3000;
 export const WAKE_GREETING_MESSAGE = "[Bé gọi Annie]";
