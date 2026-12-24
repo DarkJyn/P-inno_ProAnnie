@@ -1,7 +1,7 @@
 /**
  * Một bài giới thiệu của Annie (có hình): từ lúc gọi show_visual tới khi hỏi xong câu đố, Annie giữ lượt nói.
- * Ứng dụng cầm nhịp chứ không phải Gemini: mời kể TỪNG bước, loa đọc hết bước này mới mời bước sau, nghỉ một
- * nhịp rồi mới đố. Nhờ vậy hình, tiếng và chữ luôn ở cùng một bước (để Gemini tự gọi focus_step thì lúc báo
+ * Ứng dụng cầm nhịp chứ không phải Gemini: mời kể TỪNG bước, loa đọc hết bước này mới mời bước sau, nói một
+ * câu đệm rồi mới đố. Nhờ vậy hình, tiếng và chữ luôn ở cùng một bước (để Gemini tự gọi focus_step thì lúc báo
  * trước, lúc báo sau, có khi im hẳn hơn mười giây).
  * Hàm thuần: phiên live gọi `follow()` với phần lời bé ĐÃ nghe, và `next()` khi một đoạn đã phát hết.
  */
@@ -11,12 +11,17 @@ import { quizRepeatMessage } from "./mockScript";
 
 /** Mời Annie kể một bước (persona biết cách làm theo). */
 export const storyStepMessage = (step: number, text: string) => `[Kể bước ${step}: ${text}]`;
-/** Kể xong, im một nhịp cho bé ngấm rồi mới đố. Cộng thêm chừng 1 s Gemini cần để mở lời. */
-export const QUIZ_REST_MS = 800;
+/** Câu đệm báo cho bé biết đã kể xong và sắp tới câu đố. */
+export const storyBridgeMessage = (text: string) => `[Báo đố: ${text}]`;
+const BRIDGES = ["Kể xong rồi! Giờ Annie đố bé nhé!", "Hay quá phải không nào! Giờ mình chơi đố vui nhé!", "Vậy là xong rồi! Bé nghe Annie đố nhé!"] as const;
+/** Kể xong, im một nhịp cho bé ngấm rồi mới nói câu đệm. Cộng thêm chừng 1 s Gemini cần để mở lời. */
+export const BRIDGE_REST_MS = 800;
+/** Từ câu đệm tới câu đố: đủ để bé quay sang nghe. */
+export const QUIZ_REST_MS = 500;
 
 export interface StoryCue {
   message: string;
-  /** Bước cần chỉ vào trên hình; null = câu đố. */
+  /** Bước cần chỉ vào trên hình; null = câu đệm hoặc câu đố. */
   step: number | null;
   restMs: number;
 }
@@ -24,6 +29,7 @@ export interface StoryCue {
 export class Story {
   /** Bước xa nhất đã kể. */
   private told = 0;
+  private bridged = false;
   private asked: boolean;
   private last = "";
   private readonly steps: readonly string[];
@@ -67,6 +73,10 @@ export class Story {
       return { message: storyStepMessage(step, this.steps[step - 1]!), step, restMs: 0 };
     }
     if (this.asked) return null;
+    if (!this.bridged) {
+      this.bridged = true;
+      return { message: storyBridgeMessage(BRIDGES[this.quiz!.length % BRIDGES.length]!), step: null, restMs: BRIDGE_REST_MS };
+    }
     this.asked = true;
     return { message: quizRepeatMessage(this.quiz!), step: null, restMs: QUIZ_REST_MS };
   }

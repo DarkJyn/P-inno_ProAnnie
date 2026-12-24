@@ -19,14 +19,18 @@ describe("Story: ứng dụng cầm nhịp", () => {
     for (let c = s.next(); c; c = s.next()) out.push(c.step);
     return out;
   };
-  it("mời từng bước, nghỉ một nhịp rồi đố, rồi thôi", () => {
+  it("mời từng bước, nói câu đệm, rồi đố, rồi thôi", () => {
     const s = new Story(plan);
     expect(s.next()).toEqual({ step: 1, message: "[Kể bước 1: Nắng làm nước bốc hơi]", restMs: 0 });
     expect(s.next()!.step).toBe(2);
     expect(s.next()!.step).toBe(3);
+    const bridge = s.next()!;
+    expect(bridge.message).toMatch(/^\[Báo đố: .*đố.*!\]$/);
+    expect(bridge.step).toBeNull();
+    expect(bridge.restMs).toBeGreaterThan(500);
     const quiz = s.next()!;
     expect(quiz).toMatchObject({ step: null, message: "[Hỏi lại: Mưa rơi từ đâu xuống?]" });
-    expect(quiz.restMs).toBeGreaterThan(500);
+    expect(quiz.restMs).toBeGreaterThan(0);
     expect(s.next()).toBeNull();
   });
   it("Annie lỡ kể sang bước sau → hình theo, không mời lại bước đó", () => {
@@ -34,7 +38,7 @@ describe("Story: ứng dụng cầm nhịp", () => {
     s.next();
     expect(s.follow("Nắng làm nước bốc hơi lên trời.")).toBeNull();
     expect(s.follow("Nắng làm nước bốc hơi lên trời. Rồi hơi nước tụ thành mây.")).toBe(2);
-    expect(all(s)).toEqual([3, null]);
+    expect(all(s)).toEqual([3, null, null]);
   });
   it("Annie tự đố luôn → không đố lần hai; hỏi cho vui thì vẫn kể tiếp", () => {
     const s = new Story(plan);

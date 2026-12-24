@@ -25,7 +25,7 @@ vi.mock("@/voice/capture", async (orig) => ({
 
 import { MicDeniedError } from "@/voice/capture";
 import { LiveVoiceSession, STALE_TURN_MS, STORY_GAP_MS, TURN_CLOSE_MS } from "@/voice/liveSession";
-import { QUIZ_REST_MS } from "@/voice/story";
+import { BRIDGE_REST_MS, QUIZ_REST_MS } from "@/voice/story";
 
 const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
 
@@ -569,6 +569,11 @@ describe("bài giới thiệu: kể liền một mạch, xong câu đố mới n
       segment("Rồi mây chở đầy nước.");
       expect(steps).toEqual([1, 2]);
       expect(texts(sock()).at(-1)).toContain("[Kể bước 2"); // nghỉ một nhịp đã
+      vi.advanceTimersByTime(BRIDGE_REST_MS);
+      expect(texts(sock()).at(-1)).toContain("[Báo đố:");
+      segment("Giờ Annie đố bé nhé!");
+      expect(texts(sock()).at(-1)).toContain("[Báo đố:");
+      expect(ev.states).toEqual([]); // câu đệm chưa phải lượt bé
       vi.advanceTimersByTime(QUIZ_REST_MS);
       expect(texts(sock()).at(-1)).toBe("[Hỏi lại: Mưa rơi từ đâu xuống?]");
       expect(ev.states).toEqual([]);

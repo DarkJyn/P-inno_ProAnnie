@@ -102,7 +102,7 @@ describe("/studio — giọng Annie", () => {
     fireEvent.click(screen.getByRole("switch", { name: /Annie đọc to/ }));
     expect(window.localStorage.getItem("proannie.studio.voice")).toBe("off");
     ask("Vì sao trời mưa?");
-    await screen.findByRole("button", { name: /Chạy từng bước/ }, { timeout: 14000 });
+    await screen.findByRole("button", { name: /Chạy từng bước/ }, { timeout: 22_000 });
     expect(spoken).toHaveLength(0);
     fireEvent.click(screen.getByRole("switch", { name: /Annie đọc to/ }));
     await new Promise((r) => setTimeout(r, 100));
