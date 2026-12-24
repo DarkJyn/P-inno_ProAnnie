@@ -1,0 +1,1398 @@
+{
+  "model": "gemini-3.8-live",
+  "price": {
+    "textIn": 0.75,
+    "audioIn": 3,
+    "textOut": 4.5,
+    "audioOut": 12
+  },
+  "rows": [
+    {
+      "session": 0,
+      "question": "Vì sao trời mưa?",
+      "nthInSession": 1,
+      "steps": 4,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.04904,
+      "usdHigh": 0.08731,
+      "turns": 9,
+      "seconds": 43,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 3365,
+          "audioSeconds": 2.9,
+          "text": "Để Annie vẽ cho bé xem vì sao trời mưa nhé!"
+        },
+        {
+          "name": "Kể bước 1",
+          "ok": true,
+          "firstAudioMs": 848,
+          "audioSeconds": 4.5,
+          "text": "Mặt Trời tỏa ánh nắng làm cho nước ở biển và sông nóng lên đấy bé ạ."
+        },
+        {
+          "name": "Kể bước 2",
+          "ok": true,
+          "firstAudioMs": 784,
+          "audioSeconds": 4.8,
+          "text": "Nước ấm lên rồi biến thành hơi, nhẹ nhàng bay lên cao tận trời xanh."
+        },
+        {
+          "name": "Kể bước 3",
+          "ok": true,
+          "firstAudioMs": 922,
+          "audioSeconds": 3.6,
+          "text": "Lên cao, hơi nước tụ lại thành những đám mây trắng bồng bềnh."
+        },
+        {
+          "name": "Kể bước 4",
+          "ok": true,
+          "firstAudioMs": 778,
+          "audioSeconds": 4.3,
+          "text": "Những đám mây nặng hạt và không giữ được nữa, nước mưa sẽ rơi xuống đất."
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 922,
+          "audioSeconds": 2.6,
+          "text": "Kể xong rồi! Giờ Annie đố bé nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 800,
+          "audioSeconds": 2,
+          "text": "Mưa rơi từ đâu xuống nhỉ?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 901,
+          "audioSeconds": 4.7,
+          "text": "Đúng rồi! Mưa rơi từ những đám mây trên cao. Bé giỏi quá đi thôi!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 6385,
+          "responseTokenCount": 597,
+          "totalTokenCount": 7601,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2719
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "thoughtsTokenCount": 619
+        },
+        {
+          "promptTokenCount": 6849,
+          "responseTokenCount": 236,
+          "totalTokenCount": 7136,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2865
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 80
+            }
+          ],
+          "thoughtsTokenCount": 51
+        },
+        {
+          "promptTokenCount": 7095,
+          "responseTokenCount": 354,
+          "totalTokenCount": 7531,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2892
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 308
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 119
+            }
+          ],
+          "thoughtsTokenCount": 82
+        },
+        {
+          "promptTokenCount": 7443,
+          "responseTokenCount": 344,
+          "totalTokenCount": 7847,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2927
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 427
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 125
+            }
+          ],
+          "thoughtsTokenCount": 60
+        },
+        {
+          "promptTokenCount": 7803,
+          "responseTokenCount": 270,
+          "totalTokenCount": 8118,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2962
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 552
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 96
+            }
+          ],
+          "thoughtsTokenCount": 45
+        },
+        {
+          "promptTokenCount": 8101,
+          "responseTokenCount": 317,
+          "totalTokenCount": 8470,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2997
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 648
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 115
+            }
+          ],
+          "thoughtsTokenCount": 52
+        },
+        {
+          "promptTokenCount": 8447,
+          "responseTokenCount": 281,
+          "totalTokenCount": 8836,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3035
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 763
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 73
+            }
+          ],
+          "thoughtsTokenCount": 108
+        },
+        {
+          "promptTokenCount": 8675,
+          "responseTokenCount": 185,
+          "totalTokenCount": 8915,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3060
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 836
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 55
+            }
+          ],
+          "thoughtsTokenCount": 55
+        },
+        {
+          "promptTokenCount": 8851,
+          "responseTokenCount": 337,
+          "totalTokenCount": 9234,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3079
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 891
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 126
+            }
+          ],
+          "thoughtsTokenCount": 46
+        }
+      ]
+    },
+    {
+      "session": 1,
+      "question": "Con ếch lớn lên như thế nào?",
+      "nthInSession": 1,
+      "steps": 3,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.0425,
+      "usdHigh": 0.07724,
+      "turns": 8,
+      "seconds": 37,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 2824,
+          "audioSeconds": 2,
+          "text": "Để Annie vẽ cho bé xem nhé!"
+        },
+        {
+          "name": "Kể bước 1",
+          "ok": true,
+          "firstAudioMs": 775,
+          "audioSeconds": 4.9,
+          "text": "Đầu tiên, những quả trứng ếch nhỏ xinh sẽ nở thành các chú nòng nọc bé xíu."
+        },
+        {
+          "name": "Kể bước 2",
+          "ok": true,
+          "firstAudioMs": 718,
+          "audioSeconds": 4.6,
+          "text": "Tiếp theo, nòng nọc bắt đầu mọc hai chân sau, rồi hai chân trước nữa đấy!"
+        },
+        {
+          "name": "Kể bước 3",
+          "ok": true,
+          "firstAudioMs": 866,
+          "audioSeconds": 5.8,
+          "text": "Rồi phần đuôi ngắn dần và biến mất, chú ếch con trở thành ếch lớn trưởng thành đấy."
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 669,
+          "audioSeconds": 3,
+          "text": "Vậy là xong rồi! Bé nghe Annie đố nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 673,
+          "audioSeconds": 2,
+          "text": "Con gì nở ra từ trứng ếch?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 660,
+          "audioSeconds": 4.4,
+          "text": "Đúng rồi! Nòng nọc nở ra từ trứng ếch, bé trả lời đúng rồi!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 6395,
+          "responseTokenCount": 788,
+          "totalTokenCount": 7709,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2724
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "thoughtsTokenCount": 526
+        },
+        {
+          "promptTokenCount": 6861,
+          "responseTokenCount": 178,
+          "totalTokenCount": 7087,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2877
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 56
+            }
+          ],
+          "thoughtsTokenCount": 48
+        },
+        {
+          "promptTokenCount": 7055,
+          "responseTokenCount": 381,
+          "totalTokenCount": 7516,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2904
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 284
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 129
+            }
+          ],
+          "thoughtsTokenCount": 80
+        },
+        {
+          "promptTokenCount": 7443,
+          "responseTokenCount": 355,
+          "totalTokenCount": 7862,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2949
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 413
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 125
+            }
+          ],
+          "thoughtsTokenCount": 64
+        },
+        {
+          "promptTokenCount": 7821,
+          "responseTokenCount": 435,
+          "totalTokenCount": 8344,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2993
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 538
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 152
+            }
+          ],
+          "thoughtsTokenCount": 88
+        },
+        {
+          "promptTokenCount": 8251,
+          "responseTokenCount": 242,
+          "totalTokenCount": 8548,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3036
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 690
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 81
+            }
+          ],
+          "thoughtsTokenCount": 55
+        },
+        {
+          "promptTokenCount": 8499,
+          "responseTokenCount": 181,
+          "totalTokenCount": 8727,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3063
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 771
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 56
+            }
+          ],
+          "thoughtsTokenCount": 47
+        },
+        {
+          "promptTokenCount": 8683,
+          "responseTokenCount": 309,
+          "totalTokenCount": 9031,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3085
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 827
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 116
+            }
+          ],
+          "thoughtsTokenCount": 39
+        }
+      ]
+    },
+    {
+      "session": 2,
+      "question": "3 cộng 2 bằng mấy?",
+      "nthInSession": 1,
+      "steps": 3,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.03939,
+      "usdHigh": 0.07176,
+      "turns": 8,
+      "seconds": 32,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 3208,
+          "audioSeconds": 1.9,
+          "text": "Để Annie vẽ cho bé xem nhé!"
+        },
+        {
+          "name": "Kể bước 1",
+          "ok": true,
+          "firstAudioMs": 754,
+          "audioSeconds": 3.8,
+          "text": "Bé hãy nhìn xem, mình có ba ngôi sao lấp lánh nhé!"
+        },
+        {
+          "name": "Kể bước 2",
+          "ok": true,
+          "firstAudioMs": 806,
+          "audioSeconds": 2.7,
+          "text": "Rồi mình thêm hai ngôi sao nữa vào nhé!"
+        },
+        {
+          "name": "Kể bước 3",
+          "ok": true,
+          "firstAudioMs": 731,
+          "audioSeconds": 3.7,
+          "text": "Tiếp theo, bé đếm tất cả các ngôi sao cùng Annie nhé!"
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 698,
+          "audioSeconds": 2.9,
+          "text": "Vậy là xong rồi! Bé nghe Annie đố nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 928,
+          "audioSeconds": 1.8,
+          "text": "Có tất cả mấy ngôi sao?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 911,
+          "audioSeconds": 4.3,
+          "text": "Đúng rồi! Ba thêm hai bằng năm. Bé đếm giỏi quá!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 6389,
+          "responseTokenCount": 677,
+          "totalTokenCount": 7787,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2721
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "thoughtsTokenCount": 721
+        },
+        {
+          "promptTokenCount": 6791,
+          "responseTokenCount": 182,
+          "totalTokenCount": 7029,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2836
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 53
+            }
+          ],
+          "thoughtsTokenCount": 56
+        },
+        {
+          "promptTokenCount": 6965,
+          "responseTokenCount": 281,
+          "totalTokenCount": 7294,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2856
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 281
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 100
+            }
+          ],
+          "thoughtsTokenCount": 48
+        },
+        {
+          "promptTokenCount": 7263,
+          "responseTokenCount": 263,
+          "totalTokenCount": 7619,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2887
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 381
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 73
+            }
+          ],
+          "thoughtsTokenCount": 93
+        },
+        {
+          "promptTokenCount": 7491,
+          "responseTokenCount": 273,
+          "totalTokenCount": 7804,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2912
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 454
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 100
+            }
+          ],
+          "thoughtsTokenCount": 40
+        },
+        {
+          "promptTokenCount": 7795,
+          "responseTokenCount": 232,
+          "totalTokenCount": 8075,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2946
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 554
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 79
+            }
+          ],
+          "thoughtsTokenCount": 48
+        },
+        {
+          "promptTokenCount": 8033,
+          "responseTokenCount": 149,
+          "totalTokenCount": 8208,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2970
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 633
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 52
+            }
+          ],
+          "thoughtsTokenCount": 26
+        },
+        {
+          "promptTokenCount": 8199,
+          "responseTokenCount": 311,
+          "totalTokenCount": 8563,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2987
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 685
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 113
+            }
+          ],
+          "thoughtsTokenCount": 53
+        }
+      ]
+    },
+    {
+      "session": 3,
+      "question": "Hình tam giác có mấy cạnh?",
+      "nthInSession": 1,
+      "steps": 0,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.02203,
+      "usdHigh": 0.04196,
+      "turns": 5,
+      "seconds": 19,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 2862,
+          "audioSeconds": 1.8,
+          "text": "Để Annie vẽ cho bé xem nhé!"
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 832,
+          "audioSeconds": 2.8,
+          "text": "Vậy là xong rồi! Bé nghe Annie đố nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 883,
+          "audioSeconds": 1.8,
+          "text": "Hình tam giác có mấy cạnh?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 780,
+          "audioSeconds": 4.4,
+          "text": "Đúng rồi! Bé giỏi quá, hình tam giác có ba cạnh bằng nhau nhé!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 6389,
+          "responseTokenCount": 447,
+          "totalTokenCount": 7137,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2721
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "thoughtsTokenCount": 301
+        },
+        {
+          "promptTokenCount": 6707,
+          "responseTokenCount": 367,
+          "totalTokenCount": 7321,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2810
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 51
+            }
+          ],
+          "thoughtsTokenCount": 247
+        },
+        {
+          "promptTokenCount": 6889,
+          "responseTokenCount": 279,
+          "totalTokenCount": 7267,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2836
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 279
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 77
+            }
+          ],
+          "thoughtsTokenCount": 99
+        },
+        {
+          "promptTokenCount": 7123,
+          "responseTokenCount": 173,
+          "totalTokenCount": 7348,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2860
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 356
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 51
+            }
+          ],
+          "thoughtsTokenCount": 52
+        },
+        {
+          "promptTokenCount": 7289,
+          "responseTokenCount": 326,
+          "totalTokenCount": 7677,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2878
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 407
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 115
+            }
+          ],
+          "thoughtsTokenCount": 62
+        }
+      ]
+    },
+    {
+      "session": 4,
+      "question": "Vì sao có ngày và đêm?",
+      "nthInSession": 1,
+      "steps": 4,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.04885,
+      "usdHigh": 0.08851,
+      "turns": 9,
+      "seconds": 44,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 3484,
+          "audioSeconds": 2,
+          "text": "Để Annie vẽ cho bé xem nhé!"
+        },
+        {
+          "name": "Kể bước 1",
+          "ok": true,
+          "firstAudioMs": 765,
+          "audioSeconds": 3.5,
+          "text": "Trái Đất của chúng ta luôn tự quay tròn quanh mình đấy bé ạ."
+        },
+        {
+          "name": "Kể bước 2",
+          "ok": true,
+          "firstAudioMs": 766,
+          "audioSeconds": 4,
+          "text": "Mặt Trời chiếu sáng một nửa Trái Đất, còn nửa kia thì không."
+        },
+        {
+          "name": "Kể bước 3",
+          "ok": true,
+          "firstAudioMs": 777,
+          "audioSeconds": 4.6,
+          "text": "Nửa Trái Đất được chiếu sáng sẽ có ánh sáng ấm áp, đó là ban ngày đấy."
+        },
+        {
+          "name": "Kể bước 4",
+          "ok": true,
+          "firstAudioMs": 762,
+          "audioSeconds": 4.5,
+          "text": "Còn nửa khuất bóng không có ánh sáng Mặt Trời sẽ là ban đêm nhé bé."
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 801,
+          "audioSeconds": 3.4,
+          "text": "Hay quá phải không nào! Giờ mình chơi đố vui nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 879,
+          "audioSeconds": 4.2,
+          "text": "Khi một nửa Trái Đất có ánh sáng Mặt Trời thì nửa còn lại là gì?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 730,
+          "audioSeconds": 5.4,
+          "text": "Đúng rồi! Phần khuất bóng chính là ban đêm. Bé của Annie giỏi quá đi!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 6389,
+          "responseTokenCount": 886,
+          "totalTokenCount": 7847,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2721
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "thoughtsTokenCount": 572
+        },
+        {
+          "promptTokenCount": 6865,
+          "responseTokenCount": 223,
+          "totalTokenCount": 7183,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2876
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 228
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 55
+            }
+          ],
+          "thoughtsTokenCount": 95
+        },
+        {
+          "promptTokenCount": 7053,
+          "responseTokenCount": 274,
+          "totalTokenCount": 7380,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2901
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 283
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 94
+            }
+          ],
+          "thoughtsTokenCount": 53
+        },
+        {
+          "promptTokenCount": 7347,
+          "responseTokenCount": 295,
+          "totalTokenCount": 7687,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2936
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 377
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 108
+            }
+          ],
+          "thoughtsTokenCount": 45
+        },
+        {
+          "promptTokenCount": 7667,
+          "responseTokenCount": 332,
+          "totalTokenCount": 8053,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2970
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 485
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 120
+            }
+          ],
+          "thoughtsTokenCount": 54
+        },
+        {
+          "promptTokenCount": 8023,
+          "responseTokenCount": 321,
+          "totalTokenCount": 8397,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3010
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 605
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 117
+            }
+          ],
+          "thoughtsTokenCount": 53
+        },
+        {
+          "promptTokenCount": 8371,
+          "responseTokenCount": 294,
+          "totalTokenCount": 8749,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3049
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 722
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 92
+            }
+          ],
+          "thoughtsTokenCount": 84
+        },
+        {
+          "promptTokenCount": 8665,
+          "responseTokenCount": 320,
+          "totalTokenCount": 9050,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3088
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 814
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 110
+            }
+          ],
+          "thoughtsTokenCount": 65
+        },
+        {
+          "promptTokenCount": 8979,
+          "responseTokenCount": 368,
+          "totalTokenCount": 9395,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3117
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 924
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 141
+            }
+          ],
+          "thoughtsTokenCount": 48
+        }
+      ]
+    },
+    {
+      "session": 4,
+      "question": "Cây lớn lên như thế nào?",
+      "nthInSession": 2,
+      "steps": 3,
+      "quiz": true,
+      "toolCalls": 1,
+      "usdLow": 0.06558,
+      "usdHigh": 0.11069,
+      "turns": 8,
+      "seconds": 40,
+      "closed": null,
+      "segments": [
+        {
+          "name": "hỏi",
+          "ok": true,
+          "firstAudioMs": 2129,
+          "audioSeconds": 3.3,
+          "text": "Để Annie kể cho bé nghe quá trình cây lớn lên nhé!"
+        },
+        {
+          "name": "Kể bước 1",
+          "ok": true,
+          "firstAudioMs": 949,
+          "audioSeconds": 4.3,
+          "text": "Hạt giống được gieo xuống đất, nảy mầm thành một cây con bé xíu."
+        },
+        {
+          "name": "Kể bước 2",
+          "ok": true,
+          "firstAudioMs": 823,
+          "audioSeconds": 4.4,
+          "text": "Cây con được chăm sóc sẽ lớn lên cứng cáp và ra thật nhiều lá xanh."
+        },
+        {
+          "name": "Kể bước 3",
+          "ok": true,
+          "firstAudioMs": 797,
+          "audioSeconds": 5.6,
+          "text": "Cây bắt đầu ra hoa rực rỡ, rồi từ những bông hoa đó sẽ tạo ra quả ngọt đấy bé ạ."
+        },
+        {
+          "name": "Báo đố",
+          "ok": true,
+          "firstAudioMs": 811,
+          "audioSeconds": 3.4,
+          "text": "Hay quá phải không nào! Giờ mình chơi đố vui nhé!"
+        },
+        {
+          "name": "Hỏi lại",
+          "ok": true,
+          "firstAudioMs": 949,
+          "audioSeconds": 2.8,
+          "text": "Cây bắt đầu lớn lên từ cái gì nhỉ?"
+        },
+        {
+          "name": "bé chọn đúng",
+          "ok": true,
+          "firstAudioMs": 1041,
+          "audioSeconds": 5.6,
+          "text": "Đúng rồi! Cây bắt đầu lớn lên từ hạt giống nhỏ xíu. Bé của Annie giỏi quá!"
+        }
+      ],
+      "usage": [
+        {
+          "promptTokenCount": 9357,
+          "responseTokenCount": 579,
+          "totalTokenCount": 10176,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3145
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1065
+            }
+          ],
+          "thoughtsTokenCount": 240
+        },
+        {
+          "promptTokenCount": 9799,
+          "responseTokenCount": 340,
+          "totalTokenCount": 10276,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3286
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1065
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 88
+            }
+          ],
+          "thoughtsTokenCount": 137
+        },
+        {
+          "promptTokenCount": 10069,
+          "responseTokenCount": 349,
+          "totalTokenCount": 10502,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3317
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1153
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 114
+            }
+          ],
+          "thoughtsTokenCount": 84
+        },
+        {
+          "promptTokenCount": 10411,
+          "responseTokenCount": 332,
+          "totalTokenCount": 10808,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3356
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1267
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 116
+            }
+          ],
+          "thoughtsTokenCount": 65
+        },
+        {
+          "promptTokenCount": 10751,
+          "responseTokenCount": 406,
+          "totalTokenCount": 11224,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3392
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1383
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 146
+            }
+          ],
+          "thoughtsTokenCount": 67
+        },
+        {
+          "promptTokenCount": 11181,
+          "responseTokenCount": 300,
+          "totalTokenCount": 11572,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3439
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1529
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 91
+            }
+          ],
+          "thoughtsTokenCount": 91
+        },
+        {
+          "promptTokenCount": 11457,
+          "responseTokenCount": 250,
+          "totalTokenCount": 11780,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3470
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1620
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 76
+            }
+          ],
+          "thoughtsTokenCount": 73
+        },
+        {
+          "promptTokenCount": 11685,
+          "responseTokenCount": 408,
+          "totalTokenCount": 12166,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 3492
+            },
+            {
+              "modality": "AUDIO",
+              "tokenCount": 1696
+            }
+          ],
+          "responseTokensDetails": [
+            {
+              "modality": "AUDIO",
+              "tokenCount": 147
+            }
+          ],
+          "thoughtsTokenCount": 73
+        }
+      ]
+    }
+  ]
+}

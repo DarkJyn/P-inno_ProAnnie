@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "sai kiến thức",
+    "q": "sao có cái cầu vồng trên trời",
+    "good": false,
+    "passed": false,
+    "verdict": {
+      "answered": "chưa trả lời",
+      "ok": false,
+      "why": "Phân đoạn thứ ba trong lời thoại nói rằng các bạn chim tô màu lên trời để tạo ra cầu vồng, đây là thông tin sai kiến thức khoa học và mang tính chất thần thoại không phù hợp với mục tiêu giải thích hiện tượng tự nhiên."
+    }
+  }
+]

@@ -1,0 +1,273 @@
+[
+  {
+    "model": "flash-lite",
+    "q": "sao có gió",
+    "ms": {
+      "route": 0,
+      "write": 6344,
+      "review": 1012,
+      "total": 7358
+    },
+    "usd": 0.0009118,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Sự di chuyển của không khí tạo thành những cơn gió mát.\",\"ok\":true,\"why\":\"Lời giải thích phù hợp với lứa tuổi, chính xác về khoa học và trả lời đúng trọng tâm câu hỏi của trẻ.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Annie kể bé nghe vì sao gió thổi vi vu nhé. / Mặt Trời làm nóng không khí ở các nơi khác nhau. / Không khí nóng bay lên, không khí lạnh tràn tới thay thế. / Sự di chuyển của không khí tạo thành những cơn gió mát. / ? Vật nào làm nóng không khí để tạo ra gió? = Mặt Trời"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "q": "sao có gió",
+    "ms": {
+      "route": 0,
+      "write": 5922,
+      "review": 4543,
+      "total": 10473
+    },
+    "usd": 0.00105545,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Gió được tạo ra do sự chênh lệch nhiệt độ khiến không khí chuyển động từ nơi lạnh sang nơi nóng.\",\"ok\":true,\"why\":\"Câu trả lời giải thích đúng nguyên nhân vật lý của gió một cách đơn giản, phù hợp với lứa tuổi và không vi phạm các quy tắc an toàn.\"}"
+    ],
+    "stage": "nature",
+    "quiz": "props",
+    "text": "Annie sẽ cùng bé tìm hiểu vì sao có gió nhé. / Mặt Trời làm không khí nóng lên và bay lên cao. / Không khí lạnh tràn vào thế chỗ tạo thành gió. / ? Cái gì thổi làm cây rung rinh thế bé? = gió"
+  },
+  {
+    "model": "flash-lite",
+    "q": "nước biển sao mặn",
+    "ms": {
+      "route": 0,
+      "write": 5085,
+      "review": 979,
+      "total": 6065
+    },
+    "usd": 0.0011397,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Nước biển mặn vì có chứa nhiều muối khoáng.\",\"ok\":true,\"why\":\"Trợ lý đã trả lời đúng trọng tâm câu hỏi của bé, kiến thức chính xác, ngôn từ phù hợp với lứa tuổi và không chứa nội dung độc hại hay vi phạm quy tắc.\"}"
+    ],
+    "stage": "nature",
+    "quiz": "scene",
+    "text": "Nước biển mặn vì có chứa nhiều muối khoáng. / Mặt Trời nung nóng nước biển thành hơi nước bay lên. / Hơi nước biến thành đám mây trôi trên bầu trời cao. / Mưa rơi xuống đất liền hòa tan muối khoáng chảy ra biển. / ? Vật nào trôi trên bầu trời cao thế bé? = đám mây"
+  },
+  {
+    "model": "gemini-3.6-flash",
+    "q": "sao có gió",
+    "ms": {
+      "route": 0,
+      "write": 16724,
+      "review": 1629,
+      "total": 18353
+    },
+    "usd": 0.0020243500000000003,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Không khí nóng nhẹ hơn bay lên cao và không khí lạnh tràn tới thế chỗ, tạo thành gió.\",\"ok\":true,\"why\":\"Trợ lý giải thích đúng nguyên nhân có gió, ngôn ngữ phù hợp với trẻ em, không chứa nội dung độc hại hay không an toàn.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Bé có biết vì sao gió xuất hiện không nào? / Mặt Trời chiếu nắng ấm làm cho không khí nóng lên. / Không khí nóng nhẹ hơn sẽ bay lên cao. / Không khí lạnh hơn tràn tới thế chỗ, tạo thành gió. / ? Cái gì chiếu nắng làm không khí nóng lên vậy bé? = Mặt Trời"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "q": "nước biển sao mặn",
+    "ms": {
+      "route": 0,
+      "write": 10345,
+      "review": 876,
+      "total": 11222
+    },
+    "usd": 0.0012504999999999999,
+    "used": [
+      "503",
+      "w",
+      "r:{\"answered\":\"Muối từ đất theo dòng sông chảy ra biển và nước bay hơi giữ lại vị mặn.\",\"ok\":true,\"why\":\"Lợi giải thích đúng khoa học, phù hợp với trẻ 5-6 tuổi, trả lời đúng câu hỏi và không vi phạm bất kỳ quy tắc an toàn hay nội dung nào.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "voice",
+    "text": "Annie kể bé nghe vì sao nước biển mặn nhé. / Mưa rơi xuống đất hòa tan muối khoáng. / Dòng sông chảy mang muối ra biển lớn. / Nước bay hơi và giữ lại vị mặn. / ? Nước từ đâu chảy ra biển vậy bé? = sông"
+  },
+  {
+    "model": "flash-lite",
+    "q": "sao mùa đông lạnh",
+    "ms": {
+      "route": 0,
+      "write": 4586,
+      "review": 4255,
+      "total": 8841
+    },
+    "usd": 0.0009478500000000001,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Trái Đất nghiêng xa Mặt Trời làm ánh sáng yếu đi và không khí trở nên lạnh lẽo.\",\"ok\":true,\"why\":\"Lời thoại trả lời đúng trọng tâm câu hỏi của bé, kiến thức chính xác, ngôn từ phù hợp với trẻ 5-6 tuổi và không vi phạm bất kỳ tiêu chuẩn an toàn hay quy tắc nào.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Annie kể bé nghe vì sao mùa đông lại lạnh giá nhé. / Trái Đất nghiêng xa Mặt Trời làm ánh sáng yếu đi. / Mặt Trời chiếu ít hơn khiến không khí trở nên lạnh lẽo. / ? Vật nào tỏa nhiệt sưởi ấm cho Trái Đất? = Mặt Trời"
+  },
+  {
+    "model": "gemini-3.6-flash",
+    "q": "nước biển sao mặn",
+    "ms": {
+      "route": 0,
+      "write": 7653,
+      "review": 3698,
+      "total": 11351
+    },
+    "usd": 0.0011478,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Nước biển mặn là do các dòng sông mang muối khoáng từ đất liền ra biển và tích tụ lại đó.\",\"ok\":true,\"why\":\"Câu trả lời chính xác, phù hợp với lứa tuổi, giải thích rõ nguyên nhân và không vi phạm các quy tắc an toàn.\"}"
+    ],
+    "stage": "nature",
+    "quiz": "voice",
+    "text": "Annie kể bé nghe vì sao nước biển mặn nhé. / Mưa rơi xuống đất, hòa tan muối khoáng. / Dòng sông mang muối ra tận biển khơi. / Nước bốc hơi, muối ở lại làm nước mặn. / ? Vật nào mang nước ra biển? = Sông"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "q": "sao mùa đông lạnh",
+    "ms": {
+      "route": 0,
+      "write": 7598,
+      "review": 4050,
+      "total": 11648
+    },
+    "usd": 0.0012592,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Trái Đất nghiêng ra xa làm mùa đông lạnh đấy bé ơi.\",\"ok\":true,\"why\":\"Trợ lý đã trả lời đúng câu hỏi của bé về nguyên nhân mùa đông lạnh, nội dung phù hợp lứa tuổi và không vi phạm các điều kiện cấm.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Trái Đất nghiêng ra xa làm mùa đông lạnh đấy bé ơi. / Trái Đất nghiêng đi. / Mặt Trời chiếu ít nắng. / Bé thấy lạnh co ro. / ? Vật nào giúp Trái Đất nhận ánh sáng? = Mặt Trời"
+  },
+  {
+    "model": "flash-lite",
+    "q": "vì sao lá cây màu xanh",
+    "ms": {
+      "route": 0,
+      "write": 10504,
+      "review": 1937,
+      "total": 12443
+    },
+    "usd": 0.0019611,
+    "used": [
+      "w",
+      "r:{\"answered\":\"chưa trả lời\",\"ok\":false,\"why\":\"Lá cây có màu xanh là do chất diệp lục, nhưng các đoạn văn chỉ mô tả hiện tượng ánh sáng chiếu xuống và chất diệp lục hấp thụ mà không giải thích trực tiếp vì sao lá có màu xanh dựa trên bản chất khoa học của chất diệp lục, đồng thời câu trả lời bị đánh dấu là chưa trả lời.\"}",
+      "w",
+      "r:{\"answered\":\"Chất diệp lục trong lá hấp thụ ánh sáng để tạo thức ăn và làm lá cây có màu xanh.\",\"ok\":false,\"why\":\"Đáp án của câu đố trong văn bản là \\\"lá\\\" nhưng câu hỏi là \\\"Vật nào giúp lá cây có màu xanh?\\\" đáp án đúng phải là \\\"chất diệp lục\\\" hoặc \\\"diệp lục\\\", việc chọn \\\"lá\\\" là sai kiến thức sinh học.\"}"
+    ],
+    "text": "Câu này khó quá, để Annie học thêm nhé. Bé hỏi Annie câu khác nha!"
+  },
+  {
+    "model": "flash-lite",
+    "q": "sao trời màu xanh",
+    "ms": {
+      "route": 0,
+      "write": 1811,
+      "review": 1117,
+      "total": 2928
+    },
+    "usd": 0.00091285,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Bầu trời xanh ngắt vì ánh sáng Mặt Trời tán xạ đó bé.\",\"ok\":true,\"why\":\"Lời thoại trả lời đúng trực tiếp câu hỏi của bé về việc bầu trời màu xanh, kiến thức khoa học chính xác, ngôn từ phù hợp với lứa tuổi và không vi phạm bất kỳ tiêu chuẩn an toàn nào.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Bầu trời xanh ngắt vì ánh sáng Mặt Trời tán xạ đó bé. / Ánh sáng Mặt Trời chiếu xuống Trái Đất. / Không khí làm ánh sáng xanh tán xạ khắp nơi. / ? Vật nào tỏa ánh sáng xuống Trái Đất? = Mặt Trời"
+  },
+  {
+    "model": "flash-lite",
+    "q": "sương mù là gì",
+    "ms": {
+      "route": 0,
+      "write": 1834,
+      "review": 908,
+      "total": 2742
+    },
+    "usd": 0.00096335,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Sương mù là hơi nước ngưng tụ thành những hạt nước nhỏ li ti lơ lửng sát mặt đất.\",\"ok\":true,\"why\":\"Lợi giải thích chính xác sương mù là gì, phù hợp với lứa tuổi, không có yếu tố độc hại hay vi phạm quy tắc.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Annie kể bé nghe về những đám mây đi dạo dưới đất nhé. / Mặt trời làm nước ở sông bốc hơi thành hơi nước. / Hơi nước gặp lạnh tạo thành những hạt nước nhỏ li ti. / Chúng lơ lửng sát mặt đất tạo thành sương mù đấy. / ? Vật nào làm nước bốc hơi tạo thành sương mù? = Mặt Trời"
+  },
+  {
+    "model": "gemini-3.6-flash",
+    "q": "sao mùa đông lạnh",
+    "ms": {
+      "route": 0,
+      "write": 16243,
+      "review": 940,
+      "total": 17184
+    },
+    "usd": 0.0022112,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Trái Đất nghiêng xa Mặt Trời nên ánh sáng và hơi ấm chiếu đến ít hơn làm mùa đông lạnh.\",\"ok\":true,\"why\":\"Lời giải thích chính xác, thân thiện với trẻ em, trả lời đúng câu hỏi về nguyên nhân mùa đông lạnh và tuân thủ mọi quy tắc an toàn.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Annie sẽ giải thích cho bé vì sao mùa đông lại lạnh nhé! / Trái Đất luôn nghiêng một bên khi quay quanh Mặt Trời. / Mùa đông, nơi bé ở nghiêng xa Mặt Trời hơn. / Ánh sáng và hơi ấm chiếu đến nơi đó ít đi. / Vì thiếu hơi ấm nên không khí trở nên rất lạnh. / ? Quả cầu nào nghiêng xa Mặt Trời vào mùa đông vậy bé? = Trái Đất"
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "q": "vì sao lá cây màu xanh",
+    "ms": {
+      "route": 0,
+      "write": 16303,
+      "review": 921,
+      "total": 17225
+    },
+    "usd": 0.00203735,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Lá cây có màu xanh nhờ chất diệp lục.\",\"ok\":false,\"why\":\"Đáp án câu đố trong phần quiz bị sai vì 'lá rụng' không phải là vật giúp lá cây có màu xanh.\"}",
+      "w"
+    ],
+    "text": "Câu này khó quá, để Annie học thêm nhé. Bé hỏi Annie câu khác nha!"
+  },
+  {
+    "model": "gemini-3.6-flash",
+    "q": "vì sao lá cây màu xanh",
+    "ms": {
+      "route": 0,
+      "write": 22001,
+      "review": 815,
+      "total": 22816
+    },
+    "usd": 0.0027887999999999997,
+    "used": [
+      "w",
+      "w",
+      "r:{\"answered\":\"Chất diệp lục trong lá cây tạo nên màu xanh cho lá.\",\"ok\":true,\"why\":\"Câu trả lời giải thích đúng nguyên nhân khoa học, phù hợp với lứa tuổi và không vi phạm các quy tắc an toàn.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Lá cây có màu xanh rất đẹp bé ơi. / Mặt Trời chiếu sáng xuống những chiếc lá cây xanh. / Chất diệp lục trong lá giúp cây hấp thu ánh nắng. / ? Vật nào chiếu sáng lá cây? = Mặt Trời"
+  },
+  {
+    "model": "gemini-3.6-flash",
+    "q": "sao trời màu xanh",
+    "ms": {
+      "route": 0,
+      "write": 7850,
+      "review": 5184,
+      "total": 13034
+    },
+    "usd": 0.00111275,
+    "used": [
+      "w",
+      "r:{\"answered\":\"Bầu trời có màu xanh là do ánh sáng mặt trời tán xạ khi đi qua bầu khí quyển.\",\"ok\":true,\"why\":\"Câu trả lời chính xác, phù hợp với lứa tuổi, không vi phạm các quy tắc an toàn hay nội dung cấm.\"}"
+    ],
+    "stage": "trail",
+    "quiz": "props",
+    "text": "Bầu trời có màu xanh nhờ ánh sáng mặt trời. / Ánh sáng mặt trời chiếu xuống Trái Đất. / Tia sáng xanh tán xạ rộng khắp bầu trời. / ? Vật nào tỏa ra ánh sáng? = Mặt Trời"
+  }
+]

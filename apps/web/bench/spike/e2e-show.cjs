@@ -1,0 +1,3 @@
+const {limited,out}=require('./e2e.json');console.log('limited',limited,'n',out.length);
+for(const r of out)console.log(r.got===r.want&&!r.trouble?'  ':'XX',r.want,'->',r.got,r.trouble?'TROUBLE':'','|',r.say,'|',r.stats.via,r.clean?JSON.stringify(r.stats.ms):'(429)','$'+r.stats.usd.toFixed(5),r.stage??'',r.quiz??'',(r.gaps??[])+'','\n      ',r.reply);
+const m=a=>a.length?a.sort((x,y)=>x-y)[a.length>>1]:null;for(const v of ['library','written','follow','fixed'])console.log(v,'n',out.filter(r=>r.stats.via===v).length,'median ms',m(out.filter(r=>r.stats.via===v&&r.clean).map(r=>r.stats.ms.total)),'avg usd',(out.filter(r=>r.stats.via===v).reduce((a,r)=>a+r.stats.usd,0)/out.filter(r=>r.stats.via===v).length).toFixed(5));

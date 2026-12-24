@@ -1,0 +1,150 @@
+[
+  {
+    "i": 0,
+    "q": "Vì sao trời mưa?",
+    "via": "library",
+    "label": "in_pack",
+    "ms": 1,
+    "usd": 0,
+    "liveLow": 0.04904,
+    "liveHigh": 0.08731,
+    "newIsA": true,
+    "neu": [
+      "Mình cùng xem nước đi du lịch nhé!",
+      "Mặt Trời chiếu nắng, làm nước biển ấm lên.",
+      "Nước hóa thành hơi, bay lên tít trên cao.",
+      "Trên cao rất lạnh. Hơi nước gom lại thành đám mây.",
+      "Mây nặng quá rồi. Thế là mưa rơi lộp độp!",
+      "[đố] Mưa rơi từ đâu xuống?",
+      "[đúng] Đúng rồi! Mưa rơi từ đám mây xuống đấy."
+    ],
+    "old": [
+      "Để Annie vẽ cho bé xem vì sao trời mưa nhé!",
+      "Mặt Trời tỏa ánh nắng làm cho nước ở biển và sông nóng lên đấy bé ạ.",
+      "Nước ấm lên rồi biến thành hơi, nhẹ nhàng bay lên cao tận trời xanh.",
+      "Lên cao, hơi nước tụ lại thành những đám mây trắng bồng bềnh.",
+      "Những đám mây nặng hạt và không giữ được nữa, nước mưa sẽ rơi xuống đất.",
+      "[đố] Mưa rơi từ đâu xuống nhỉ?",
+      "[đúng] Đúng rồi! Mưa rơi từ những đám mây trên cao. Bé giỏi quá đi thôi!"
+    ]
+  },
+  {
+    "i": 1,
+    "q": "Con ếch lớn lên như thế nào?",
+    "via": "fixed",
+    "label": "off_pack",
+    "ms": 6110,
+    "usd": 0.0001585,
+    "liveLow": 0.0425,
+    "liveHigh": 0.07724,
+    "newIsA": true,
+    "neu": [
+      "Cái này Annie chưa học. Bé thử hỏi Annie vì sao có cầu vồng nhé!"
+    ],
+    "old": [
+      "Để Annie vẽ cho bé xem nhé!",
+      "Đầu tiên, những quả trứng ếch nhỏ xinh sẽ nở thành các chú nòng nọc bé xíu.",
+      "Tiếp theo, nòng nọc bắt đầu mọc hai chân sau, rồi hai chân trước nữa đấy!",
+      "Rồi phần đuôi ngắn dần và biến mất, chú ếch con trở thành ếch lớn trưởng thành đấy.",
+      "[đố] Con gì nở ra từ trứng ếch?",
+      "[đúng] Đúng rồi! Nòng nọc nở ra từ trứng ếch, bé trả lời đúng rồi!"
+    ]
+  },
+  {
+    "i": 2,
+    "q": "3 cộng 2 bằng mấy?",
+    "via": "fixed",
+    "label": "off_pack",
+    "ms": 950,
+    "usd": 0.00015775,
+    "liveLow": 0.03939,
+    "liveHigh": 0.07176,
+    "newIsA": false,
+    "neu": [
+      "Cái này Annie chưa học. Bé thử hỏi Annie vì sao có cầu vồng nhé!"
+    ],
+    "old": [
+      "Để Annie vẽ cho bé xem nhé!",
+      "Bé hãy nhìn xem, mình có ba ngôi sao lấp lánh nhé!",
+      "Rồi mình thêm hai ngôi sao nữa vào nhé!",
+      "Tiếp theo, bé đếm tất cả các ngôi sao cùng Annie nhé!",
+      "[đố] Có tất cả mấy ngôi sao?",
+      "[đúng] Đúng rồi! Ba thêm hai bằng năm. Bé đếm giỏi quá!"
+    ]
+  },
+  {
+    "i": 3,
+    "q": "Hình tam giác có mấy cạnh?",
+    "via": "fixed",
+    "label": "off_pack",
+    "ms": 1083,
+    "usd": 0.0001916,
+    "liveLow": 0.02203,
+    "liveHigh": 0.04196,
+    "newIsA": false,
+    "neu": [
+      "Cái này Annie chưa học. Bé thử hỏi Annie vì sao có cầu vồng nhé!"
+    ],
+    "old": [
+      "Để Annie vẽ cho bé xem nhé!",
+      "[đố] Hình tam giác có mấy cạnh?",
+      "[đúng] Đúng rồi! Bé giỏi quá, hình tam giác có ba cạnh bằng nhau nhé!"
+    ]
+  },
+  {
+    "i": 4,
+    "q": "Vì sao có ngày và đêm?",
+    "via": "library",
+    "label": "in_pack",
+    "ms": 0,
+    "usd": 0,
+    "liveLow": 0.04885,
+    "liveHigh": 0.08851,
+    "newIsA": false,
+    "neu": [
+      "Trái Đất của mình biết quay tròn đấy, bé xem nhé!",
+      "Mặt Trời chiếu sáng một nửa Trái Đất.",
+      "Trái Đất tự quay tròn, chậm thật chậm.",
+      "Phía có nắng là ban ngày. Phía bị khuất thì tối, là ban đêm.",
+      "[đố] Cái gì chiếu sáng cho ban ngày?",
+      "[đúng] Đúng rồi! Mặt Trời cho mình ánh sáng ban ngày."
+    ],
+    "old": [
+      "Để Annie vẽ cho bé xem nhé!",
+      "Trái Đất của chúng ta luôn tự quay tròn quanh mình đấy bé ạ.",
+      "Mặt Trời chiếu sáng một nửa Trái Đất, còn nửa kia thì không.",
+      "Nửa Trái Đất được chiếu sáng sẽ có ánh sáng ấm áp, đó là ban ngày đấy.",
+      "Còn nửa khuất bóng không có ánh sáng Mặt Trời sẽ là ban đêm nhé bé.",
+      "[đố] Khi một nửa Trái Đất có ánh sáng Mặt Trời thì nửa còn lại là gì?",
+      "[đúng] Đúng rồi! Phần khuất bóng chính là ban đêm. Bé của Annie giỏi quá đi!"
+    ]
+  },
+  {
+    "i": 5,
+    "q": "Cây lớn lên như thế nào?",
+    "via": "library",
+    "label": "in_pack",
+    "ms": 0,
+    "usd": 0,
+    "liveLow": 0.06558,
+    "liveHigh": 0.11069,
+    "newIsA": false,
+    "neu": [
+      "Mình cùng xem một hạt giống bé xíu nhé!",
+      "Hạt giống nằm ngủ trong lòng đất.",
+      "Hạt uống nước rồi nảy mầm. Rễ mọc xuống dưới.",
+      "Có nước và có nắng, cây lớn lên từng ngày.",
+      "Rồi cây nở một bông hoa thật xinh!",
+      "[đố] Cái gì hút nước cho cây?",
+      "[đúng] Đúng rồi! Rễ cây hút nước từ trong đất."
+    ],
+    "old": [
+      "Để Annie kể cho bé nghe quá trình cây lớn lên nhé!",
+      "Hạt giống được gieo xuống đất, nảy mầm thành một cây con bé xíu.",
+      "Cây con được chăm sóc sẽ lớn lên cứng cáp và ra thật nhiều lá xanh.",
+      "Cây bắt đầu ra hoa rực rỡ, rồi từ những bông hoa đó sẽ tạo ra quả ngọt đấy bé ạ.",
+      "[đố] Cây bắt đầu lớn lên từ cái gì nhỉ?",
+      "[đúng] Đúng rồi! Cây bắt đầu lớn lên từ hạt giống nhỏ xíu. Bé của Annie giỏi quá!"
+    ]
+  }
+]

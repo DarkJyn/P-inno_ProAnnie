@@ -1,0 +1,5 @@
+const o=require('./'+(process.argv[2]||'jev')+'.json');const TH=+(process.argv[3]||.5);const P=['mua','ngaydem','cauvong','cay','tuyet','sam'];
+for(const by of [...new Set(o.map(r=>r.by))])for(const set of [...new Set(o.map(r=>r.set))]){const R=o.filter(r=>r.by===by&&r.set===set);let ok=0;const bad=[];for(const r of R){let got=r.got;if(!got&&r.items){const [id,p]=Object.entries(r.items).sort((a,b)=>b[1]-a[1])[0];r.top=id+' '+p.toFixed(2);got=(r.label==='in_pack')&&p>=TH?id:r.label;}r.g=got;got===r.want?ok++:bad.push(r)}
+const ms=R.map(r=>r.ms).filter(Boolean).sort((a,b)=>a-b);console.log('\n==',by,set,ok+'/'+R.length,'ms p50',ms[ms.length>>1],'max',ms.at(-1),'usd',(R.reduce((a,r)=>a+(r.usd||0),0)/R.length).toFixed(6));
+for(const r of bad)console.log('  XX',r.want,'->',r.error||r.g,'|',r.say,'|',r.top||'',r.labels?Object.entries(r.labels).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>k+' '+v.toFixed(2)).join(', '):'')
+if(process.argv[4]&&R[0].items)for(const r of R.filter(r=>P.includes(r.want)||r.want==='in_pack'))console.log('   ',r.want,'|',r.say,'|',Object.entries(r.items).map(([k,v])=>k+' '+v.toFixed(2)).join(' '))}

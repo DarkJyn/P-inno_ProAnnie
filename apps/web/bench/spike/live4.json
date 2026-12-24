@@ -1,0 +1,150 @@
+[
+  {
+    "question": "Vì sao trời mưa?",
+    "steps": [
+      "Nước bốc hơi lên cao",
+      "Hơi nước tụ thành mây",
+      "Hạt nước nặng rơi xuống",
+      "Tạo thành những cơn mưa"
+    ],
+    "followed": [],
+    "turns": 5,
+    "tools": 2,
+    "low": 0.0241,
+    "high": 0.0478,
+    "told": {
+      "text": "Để Annie kể cho bé nghe vì sao trời mưa nhé!",
+      "firstMs": 2853,
+      "sec": 2.9
+    },
+    "quiz": {
+      "text": "Mưa rơi từ đâu xuống nhỉ? Bé chọn đám mây, Mặt Trời hay biển nào?",
+      "firstMs": 830,
+      "sec": 5.5
+    },
+    "praise": {
+      "text": "Chính xác! Mưa bắt nguồn từ những đám mây tụ lại đó, bé giỏi quá đi!",
+      "firstMs": 773,
+      "sec": 5
+    },
+    "closed": ""
+  },
+  {
+    "question": "Con ếch lớn lên như thế nào?",
+    "steps": [
+      "Trứng ếch nở trong nước",
+      "Nòng nọc bơi tung tăng",
+      "Ếch con mọc hai chân sau",
+      "Ếch lớn nhảy trên bờ"
+    ],
+    "followed": [],
+    "turns": 4,
+    "tools": 1,
+    "low": 0.0185,
+    "high": 0.036,
+    "told": {
+      "text": "Bé cùng xem vòng đời của ếch nhé!",
+      "firstMs": 3036,
+      "sec": 2.1
+    },
+    "quiz": {
+      "text": "Con vật nào bơi dưới nước và có đuôi?",
+      "firstMs": 695,
+      "sec": 2.5
+    },
+    "praise": {
+      "text": "Đúng rồi! Nòng nọc bơi dưới nước rất giỏi. Tiếp theo, trứng ếch nở trong nước.",
+      "firstMs": 865,
+      "sec": 5.5
+    },
+    "closed": ""
+  },
+  {
+    "question": "3 cộng 2 bằng mấy?",
+    "steps": [
+      "Có ba quả táo màu đỏ.",
+      "Thêm hai quả táo màu xanh.",
+      "Tất cả có năm quả táo."
+    ],
+    "followed": [],
+    "turns": 4,
+    "tools": 2,
+    "low": 0.0177,
+    "high": 0.0379,
+    "told": {
+      "text": "Bé cùng xem Annie làm phép tính cộng nhé.",
+      "firstMs": 2936,
+      "sec": 2.6
+    },
+    "quiz": {
+      "text": "Có tất cả mấy quả táo?",
+      "firstMs": 834,
+      "sec": 2.1
+    },
+    "praise": {
+      "text": "Đúng rồi! Ba thêm hai là năm. Bé đếm giỏi quá!",
+      "firstMs": 818,
+      "sec": 3.9
+    },
+    "closed": ""
+  },
+  {
+    "question": "Hình tam giác có mấy cạnh?",
+    "steps": [
+      "Hình tam giác có ba cạnh.",
+      "Ba cạnh nối với nhau.",
+      "Tạo thành hình tam giác."
+    ],
+    "followed": [],
+    "turns": 4,
+    "tools": 1,
+    "low": 0.0177,
+    "high": 0.0335,
+    "told": {
+      "text": "Cùng Annie tìm hiểu về hình tam giác nhé!",
+      "firstMs": 2761,
+      "sec": 2.5
+    },
+    "quiz": {
+      "text": "Hình tam giác có mấy cạnh?",
+      "firstMs": 697,
+      "sec": 1.7
+    },
+    "praise": {
+      "text": "Đúng rồi! Hình tam giác có ba cạnh nối lại với nhau. Bé giỏi quá!",
+      "firstMs": 900,
+      "sec": 4.7
+    },
+    "closed": ""
+  },
+  {
+    "question": "Vì sao có ngày và đêm?",
+    "steps": [
+      "Trái Đất luôn quay tròn.",
+      "Mặt Trời chiếu sáng một nửa.",
+      "Nửa được chiếu sáng là ban ngày.",
+      "Nửa khuất bóng là ban đêm."
+    ],
+    "followed": [],
+    "turns": 4,
+    "tools": 1,
+    "low": 0.0217,
+    "high": 0.0406,
+    "told": {
+      "text": "Bé cùng Annie tìm hiểu vì sao có ngày và đêm nhé!",
+      "firstMs": 3830,
+      "sec": 3.3
+    },
+    "quiz": {
+      "text": "Khi nửa này là ban ngày, nửa kia là gì?",
+      "firstMs": 800,
+      "sec": 3.7
+    },
+    "praise": {
+      "text": "Đúng rồi! Khi nửa này là ban ngày thì nửa kia là ban đêm, bé giỏi quá!",
+      "firstMs": 732,
+      "sec": 5.8
+    },
+    "closed": ""
+  }
+]

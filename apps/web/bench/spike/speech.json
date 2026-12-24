@@ -1,0 +1,79 @@
+{
+  "tts": [
+    {
+      "text": "Vì sao trời mưa?",
+      "status": 200,
+      "ms": 4307,
+      "sec": 1.4,
+      "usage": {
+        "total_tokens": 38,
+        "total_input_tokens": 6,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 6
+          }
+        ],
+        "total_cached_tokens": 0,
+        "total_output_tokens": 32,
+        "output_tokens_by_modality": [
+          {
+            "modality": "audio",
+            "tokens": 32
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 0,
+        "initial_input_tokens": 6
+      }
+    },
+    {
+      "text": "Mặt Trời làm nước nóng lên. Hơi nước bay lên cao rồi gom lại thành mây.",
+      "status": 200,
+      "ms": 5258,
+      "sec": 6.3,
+      "usage": {
+        "total_tokens": 176,
+        "total_input_tokens": 22,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 22
+          }
+        ],
+        "total_cached_tokens": 0,
+        "total_output_tokens": 154,
+        "output_tokens_by_modality": [
+          {
+            "modality": "audio",
+            "tokens": 154
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 0,
+        "initial_input_tokens": 22
+      }
+    }
+  ],
+  "hear": {
+    "status": 200,
+    "ms": 1652,
+    "text": "vì sao trời mưa",
+    "usage": {
+      "promptTokenCount": 51,
+      "candidatesTokenCount": 4,
+      "totalTokenCount": 55,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 19
+        },
+        {
+          "modality": "AUDIO",
+          "tokenCount": 32
+        }
+      ],
+      "serviceTier": "standard"
+    }
+  }
+}

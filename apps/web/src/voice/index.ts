@@ -30,6 +30,11 @@ export interface CreateVoiceSessionOptions {
  */
 export async function createVoiceSession(opts: CreateVoiceSessionOptions = {}): Promise<VoiceSession> {
   if (opts.forceMock) return new MockLiveSession();
+  // [THỬ NGHIỆM] /talk?turn=1 khi dev: nghe → phân loại → kịch bản, không dùng Gemini Live.
+  if (process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("turn") === "1") {
+    const { TurnVoiceSession } = await import("@/turn/turnSession");
+    return new TurnVoiceSession();
+  }
   const res = await fetchTokenOnce();
   if (res?.mock === true) return new MockLiveSession();
   const { LiveVoiceSession } = await import("./liveSession");

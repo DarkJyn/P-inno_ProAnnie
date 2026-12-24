@@ -1,0 +1,182 @@
+[
+  {
+    "say": "sao hôm nay ông trời lại khóc thế",
+    "want": "mua",
+    "got": "mua",
+    "be_thac_mac": "tại sao trời mưa",
+    "ly_do": "câu trả lời giải thích đúng hiện tượng mưa",
+    "ok": "yes",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 1123
+  },
+  {
+    "say": "annie ơi nước ở trên trời rơi xuống là vì sao ạ",
+    "want": "mua",
+    "got": "mua",
+    "be_thac_mac": "tại sao trời mưa",
+    "ly_do": "câu trả lời giải thích đúng quy trình tạo ra mưa",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 891
+  },
+  {
+    "say": "tại sao lại mưa hả annie",
+    "want": "mua",
+    "got": "mua",
+    "be_thac_mac": "tại sao lại có mưa",
+    "ly_do": "câu trả lời đã giải thích rõ quá trình hình thành mưa",
+    "ok": "yes",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 784
+  },
+  {
+    "say": "ờ ờ cái cái mây ý nó làm bằng bông à",
+    "want": "may",
+    "got": "may",
+    "be_thac_mac": "Mây có phải làm bằng bông không",
+    "ly_do": "Câu trả lời giải thích bản chất của mây thay vì bông",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 950
+  },
+  {
+    "say": "sao buổi tối trời lại tối thui",
+    "want": "ngaydem",
+    "got": "ngaydem",
+    "be_thac_mac": "sao buoi toi troi lai toi thui",
+    "ly_do": "cau tra loi giai thich dung nguyen nhan ban dem do Trai Dat quay khuat Mat Troi",
+    "ok": "yes",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 957
+  },
+  {
+    "say": "ông mặt trời đi ngủ ở đâu mà tối",
+    "want": "ngaydem",
+    "got": "ngaydem",
+    "be_thac_mac": "ông mặt trời đi đâu vào ban đêm",
+    "ly_do": "câu trả lời giải thích cơ chế khoa học thay vì trả lời trực tiếp nơi ông mặt trời đi ngủ",
+    "ok": "no",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 4138
+  },
+  {
+    "say": "sao trăng hôm nay bị ai cắn mất một miếng",
+    "want": "trang",
+    "got": "trang",
+    "be_thac_mac": "tai sao trang bi khuyet",
+    "ly_do": "giai thich khoa hoc ve pha cua mat trang nhung be hoi theo cach tuong tuong bi can",
+    "ok": "no",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 653
+  },
+  {
+    "say": "cái tiếng đùng đùng trên trời là gì",
+    "want": "sam",
+    "got": "sam",
+    "be_thac_mac": "nguyên nhân gây ra tiếng sấm",
+    "ly_do": "câu trả lời giải thích rõ cơ chế tạo ra tiếng nổ",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 3426
+  },
+  {
+    "say": "cái hạt bé tí sao thành cây to được",
+    "want": "cay",
+    "got": "cay",
+    "be_thac_mac": "làm sao hạt nhỏ xíu biến thành cây to",
+    "ly_do": "câu trả lời giải thích đúng quá trình phát triển từ hạt thành cây",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 2195
+  },
+  {
+    "say": "cây có ăn cơm không",
+    "want": "cayan",
+    "got": "cayan",
+    "be_thac_mac": "cây có ăn cơm như người không",
+    "ly_do": "câu trả lời đã giải thích cách cây tự tạo thức ăn thay vì ăn cơm",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 504
+  },
+  {
+    "say": "sao lá nó rơi hết xuống đất rồi",
+    "want": "larung",
+    "got": "larung",
+    "be_thac_mac": "tại sao lá rụng xuống đất",
+    "ly_do": "Câu trả lời đã giải thích rõ nguyên nhân cây rụng lá là do trời lạnh và để giữ nước.",
+    "ok": "yes",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 898
+  },
+  {
+    "say": "nước biển sao uống nó mặn thế",
+    "want": "bien",
+    "got": "bien",
+    "be_thac_mac": "tại sao nước biển lại mặn",
+    "ly_do": "câu trả lời giải thích đúng nguồn gốc muối trong nước biển",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 4106
+  },
+  {
+    "say": "cái vòng bảy màu trên trời ở đâu ra",
+    "want": "cauvong",
+    "got": "cauvong",
+    "be_thac_mac": "cái vòng bảy màu trên trời ở đâu ra",
+    "ly_do": "câu trả lời đã giải thích rõ nguyên nhân xuất hiện cầu vồng",
+    "ok": "yes",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 1177
+  },
+  {
+    "say": "vì sao chời mưa",
+    "want": "mua",
+    "got": "mua",
+    "be_thac_mac": "vì sao trời mưa",
+    "ly_do": "câu trả lời giải thích đúng quá trình hình thành mưa",
+    "ok": "yes",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 878
+  },
+  {
+    "say": "sao mưa xong đường lại trơn",
+    "want": null,
+    "got": "mua",
+    "be_thac_mac": "tại sao sau khi mưa xong thì đường lại trơn",
+    "ly_do": "câu trả lời chỉ giải thích quá trình tạo ra mưa mà không giải thích vì sao đường trơn sau mưa",
+    "ok": "no",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 1909
+  },
+  {
+    "say": "sao mây lại bay được mà không rơi",
+    "want": null,
+    "got": "may",
+    "be_thac_mac": "tại sao mây bay được mà không rơi",
+    "ly_do": "câu trả lời chỉ giải thích mây là gì chứ không giải thích cơ chế tại sao nó bay được",
+    "ok": "no",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 3713
+  },
+  {
+    "say": "cá sao sống được ở nước mặn",
+    "want": null,
+    "got": "bien",
+    "be_thac_mac": "cá sao sống được ở nước mặn",
+    "ly_do": "câu trả lời mới giải thích vì sao nước biển mặn chứ chưa giải thích vì sao cá sống được",
+    "ok": "no",
+    "model": "gemini-3.5-flash-lite",
+    "ms": 842
+  },
+  {
+    "say": "vì sao mặt trời nóng",
+    "want": null,
+    "got": "mattroi",
+    "be_thac_mac": "tại sao mặt trời lại nóng",
+    "ly_do": "câu trả lời chỉ nói về công dụng chứ không giải thích nguyên nhân tạo ra nhiệt",
+    "ok": "no",
+    "model": "gemini-3.1-flash-lite",
+    "ms": 900
+  }
+]

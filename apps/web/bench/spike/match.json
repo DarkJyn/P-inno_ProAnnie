@@ -1,0 +1,435 @@
+{
+  "embed": {
+    "model": "gemini-embedding-001",
+    "found": [
+      "gemini-embedding-001",
+      "gemini-embedding-2"
+    ],
+    "n": 48,
+    "ms": 1759,
+    "rows": [
+      {
+        "say": "sao hôm nay ông trời lại khóc thế",
+        "want": "mua",
+        "top": "mua",
+        "score": 0.922,
+        "gap": 0.088
+      },
+      {
+        "say": "annie ơi nước ở trên trời rơi xuống là vì sao ạ",
+        "want": "mua",
+        "top": "mua",
+        "score": 0.9,
+        "gap": 0.05
+      },
+      {
+        "say": "tại sao lại mưa hả annie",
+        "want": "mua",
+        "top": "mua",
+        "score": 0.92,
+        "gap": 0.083
+      },
+      {
+        "say": "ờ ờ cái cái mây ý nó làm bằng bông à",
+        "want": "may",
+        "top": "may",
+        "score": 0.923,
+        "gap": 0.101
+      },
+      {
+        "say": "sao buổi tối trời lại tối thui",
+        "want": "ngaydem",
+        "top": "ngaydem",
+        "score": 0.865,
+        "gap": 0.004
+      },
+      {
+        "say": "ông mặt trời đi ngủ ở đâu mà tối",
+        "want": "ngaydem",
+        "top": "mattroi",
+        "score": 0.881,
+        "gap": 0.022
+      },
+      {
+        "say": "sao trăng hôm nay bị ai cắn mất một miếng",
+        "want": "trang",
+        "top": "trang",
+        "score": 0.873,
+        "gap": 0.075
+      },
+      {
+        "say": "cái tiếng đùng đùng trên trời là gì",
+        "want": "sam",
+        "top": "sam",
+        "score": 0.89,
+        "gap": 0.048
+      },
+      {
+        "say": "cái hạt bé tí sao thành cây to được",
+        "want": "cay",
+        "top": "cay",
+        "score": 0.92,
+        "gap": 0.069
+      },
+      {
+        "say": "cây có ăn cơm không",
+        "want": "cayan",
+        "top": "cayan",
+        "score": 0.922,
+        "gap": 0.042
+      },
+      {
+        "say": "sao lá nó rơi hết xuống đất rồi",
+        "want": "larung",
+        "top": "larung",
+        "score": 0.919,
+        "gap": 0.097
+      },
+      {
+        "say": "nước biển sao uống nó mặn thế",
+        "want": "bien",
+        "top": "bien",
+        "score": 0.925,
+        "gap": 0.144
+      },
+      {
+        "say": "cái vòng bảy màu trên trời ở đâu ra",
+        "want": "cauvong",
+        "top": "cauvong",
+        "score": 0.927,
+        "gap": 0.055
+      },
+      {
+        "say": "vì sao chời mưa",
+        "want": "mua",
+        "top": "mua",
+        "score": 0.966,
+        "gap": 0.082
+      },
+      {
+        "say": "mưa đá là gì",
+        "want": null,
+        "top": "may",
+        "score": 0.852,
+        "gap": 0.008
+      },
+      {
+        "say": "sao mưa xong đường lại trơn",
+        "want": null,
+        "top": "mua",
+        "score": 0.848,
+        "gap": 0.052
+      },
+      {
+        "say": "mưa axit là gì",
+        "want": null,
+        "top": "mua",
+        "score": 0.852,
+        "gap": 0.021
+      },
+      {
+        "say": "làm sao để trời hết mưa",
+        "want": null,
+        "top": "mua",
+        "score": 0.876,
+        "gap": 0.051
+      },
+      {
+        "say": "sao mây lại bay được mà không rơi",
+        "want": null,
+        "top": "may",
+        "score": 0.901,
+        "gap": 0.055
+      },
+      {
+        "say": "sao mùa hè nóng thế",
+        "want": null,
+        "top": "mattroi",
+        "score": 0.839,
+        "gap": 0.031
+      },
+      {
+        "say": "mặt trăng có người ở không",
+        "want": null,
+        "top": "trang",
+        "score": 0.858,
+        "gap": 0.043
+      },
+      {
+        "say": "cây nào to nhất thế giới",
+        "want": null,
+        "top": "cay",
+        "score": 0.865,
+        "gap": 0.021
+      },
+      {
+        "say": "sao biển lại có sóng",
+        "want": null,
+        "top": "sao",
+        "score": 0.842,
+        "gap": 0.032
+      },
+      {
+        "say": "cá sao sống được ở nước mặn",
+        "want": null,
+        "top": "sao",
+        "score": 0.834,
+        "gap": 0.004
+      },
+      {
+        "say": "vì sao mặt trời nóng",
+        "want": null,
+        "top": "mattroi",
+        "score": 0.903,
+        "gap": 0.049
+      },
+      {
+        "say": "sao băng là gì",
+        "want": null,
+        "top": "sao",
+        "score": 0.917,
+        "gap": 0.062
+      },
+      {
+        "say": "hoa hồng sao có gai",
+        "want": null,
+        "top": "sao",
+        "score": 0.841,
+        "gap": 0.037
+      },
+      {
+        "say": "vì sao trời không mưa",
+        "want": null,
+        "top": "mua",
+        "score": 0.902,
+        "gap": 0.044
+      }
+    ]
+  },
+  "llm": [
+    {
+      "say": "sao hôm nay ông trời lại khóc thế",
+      "want": "mua",
+      "got": "mua",
+      "hoi": "vì sao trời mưa",
+      "ms": 679,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "annie ơi nước ở trên trời rơi xuống là vì sao ạ",
+      "want": "mua",
+      "got": "mua",
+      "hoi": "Vì sao trời mưa?",
+      "ms": 979,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "tại sao lại mưa hả annie",
+      "want": "mua",
+      "got": "mua",
+      "hoi": "Tại sao lại mưa?",
+      "ms": 1181,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "ờ ờ cái cái mây ý nó làm bằng bông à",
+      "want": "may",
+      "got": "may",
+      "hoi": "Mây có phải làm bằng bông không?",
+      "ms": 1040,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "sao buổi tối trời lại tối thui",
+      "want": "ngaydem",
+      "got": "ngaydem",
+      "hoi": "vì sao buổi tối trời lại tối thui",
+      "ms": 686,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "ông mặt trời đi ngủ ở đâu mà tối",
+      "want": "ngaydem",
+      "got": "ngaydem",
+      "hoi": "Mặt Trời đi đâu vào ban đêm?",
+      "ms": 2235,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "sao trăng hôm nay bị ai cắn mất một miếng",
+      "want": "trang",
+      "got": "trang",
+      "hoi": "Vì sao Mặt Trăng lúc tròn lúc khuyết?",
+      "ms": 694,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "cái tiếng đùng đùng trên trời là gì",
+      "want": "sam",
+      "got": "sam",
+      "hoi": "Vì sao có sấm sét?",
+      "ms": 1975,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "cái hạt bé tí sao thành cây to được",
+      "want": "cay",
+      "got": "cay",
+      "hoi": "Cái hạt bé tí sao thành cây to được?",
+      "ms": 906,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "cây có ăn cơm không",
+      "want": "cayan",
+      "got": "cayan",
+      "hoi": "Cây có ăn cơm không?",
+      "ms": 665,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "sao lá nó rơi hết xuống đất rồi",
+      "want": "larung",
+      "got": "larung",
+      "hoi": "Vì sao lá rụng?",
+      "ms": 573,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "nước biển sao uống nó mặn thế",
+      "want": "bien",
+      "got": "bien",
+      "hoi": "Tại sao nước biển lại mặn?",
+      "ms": 653,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "cái vòng bảy màu trên trời ở đâu ra",
+      "want": "cauvong",
+      "got": "cauvong",
+      "hoi": "Cái vòng bảy màu trên trời ở đâu ra",
+      "ms": 1475,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "vì sao chời mưa",
+      "want": "mua",
+      "got": "mua",
+      "hoi": "Vì sao trời mưa?",
+      "ms": 709,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "mưa đá là gì",
+      "want": null,
+      "got": null,
+      "hoi": "mưa đá là gì",
+      "ms": 606,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "sao mưa xong đường lại trơn",
+      "want": null,
+      "got": "mua",
+      "hoi": "Vì sao trời mưa?",
+      "ms": 2926,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "mưa axit là gì",
+      "want": null,
+      "got": null,
+      "hoi": "mưa axit là gì",
+      "ms": 447,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "làm sao để trời hết mưa",
+      "want": null,
+      "got": null,
+      "hoi": "làm sao để trời hết mưa",
+      "ms": 610,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "sao mây lại bay được mà không rơi",
+      "want": null,
+      "got": "may",
+      "hoi": "sao may lai bay duoc ma khong roi",
+      "ms": 853,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "sao mùa hè nóng thế",
+      "want": null,
+      "got": null,
+      "hoi": "Tại sao mùa hè lại nóng?",
+      "ms": 643,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "mặt trăng có người ở không",
+      "want": null,
+      "got": null,
+      "hoi": "mặt trăng có người ở không",
+      "ms": 423,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "cây nào to nhất thế giới",
+      "want": null,
+      "got": null,
+      "hoi": "cây nào to nhất thế giới",
+      "ms": 647,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "sao biển lại có sóng",
+      "want": null,
+      "got": null,
+      "hoi": "sao biển lại có sóng",
+      "ms": 465,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "cá sao sống được ở nước mặn",
+      "want": null,
+      "got": "bien",
+      "hoi": "Tại sao nước biển lại mặn?",
+      "ms": 645,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "vì sao mặt trời nóng",
+      "want": null,
+      "got": "mattroi",
+      "hoi": "vì sao mặt trời nóng",
+      "ms": 680,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "sao băng là gì",
+      "want": null,
+      "got": null,
+      "hoi": "sao băng là gì",
+      "ms": 585,
+      "model": "gemini-3.1-flash-lite"
+    },
+    {
+      "say": "hoa hồng sao có gai",
+      "want": null,
+      "got": null,
+      "hoi": "hoa hồng sao có gai",
+      "ms": 627,
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "say": "vì sao trời không mưa",
+      "want": null,
+      "got": null,
+      "hoi": "Vì sao trời không mưa?",
+      "ms": 726,
+      "model": "gemini-3.1-flash-lite"
+    }
+  ]
+}

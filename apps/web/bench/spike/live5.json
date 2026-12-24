@@ -1,0 +1,154 @@
+[
+  {
+    "question": "Vì sao trời mưa?",
+    "steps": [
+      "Nắng làm nước bốc hơi",
+      "Hơi nước tụ thành mây",
+      "Mây nặng tạo thành mưa"
+    ],
+    "followed": [
+      1,
+      2,
+      3
+    ],
+    "turns": 5,
+    "tools": 1,
+    "low": 0.0253,
+    "high": 0.0466,
+    "told": {
+      "text": "Nắng làm nước bốc hơi. Hơi nước tụ thành mây. Mây nặng tạo thành mưa.",
+      "firstMs": 874,
+      "sec": 5.4
+    },
+    "quiz": {
+      "text": "Mưa rơi từ đâu xuống?",
+      "firstMs": 783,
+      "sec": 1.7
+    },
+    "praise": {
+      "text": "Đúng rồi! Mưa rơi ra từ đám mây đấy. Bé giỏi lắm!",
+      "firstMs": 757,
+      "sec": 3.8
+    },
+    "closed": ""
+  },
+  {
+    "question": "Con ếch lớn lên như thế nào?",
+    "steps": [
+      "Trứng nở thành nòng nọc.",
+      "Nòng nọc mọc hai chân sau.",
+      "Nòng nọc mọc tiếp hai chân trước.",
+      "Đuôi rụng dần thành ếch con."
+    ],
+    "followed": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "turns": 5,
+    "tools": 1,
+    "low": 0.0264,
+    "high": 0.0498,
+    "told": {
+      "text": "Trứng nở thành nòng nọc. Nòng nọc mọc hai chân sau. Nòng nọc mọc tiếp hai chân trước. Đuôi rụng dần thành ếch con.",
+      "firstMs": 920,
+      "sec": 8.5
+    },
+    "quiz": {
+      "text": "Con gì nở ra từ trứng ếch?",
+      "firstMs": 757,
+      "sec": 1.9
+    },
+    "praise": {
+      "text": "Đúng rồi! Nòng nọc nở ra từ trứng ếch đấy. Bé giỏi quá đi!",
+      "firstMs": 774,
+      "sec": 4.6
+    },
+    "closed": ""
+  },
+  {
+    "question": "3 cộng 2 bằng mấy?",
+    "steps": [],
+    "followed": [],
+    "turns": 4,
+    "tools": 1,
+    "low": 0.0209,
+    "high": 0.0364,
+    "told": {
+      "text": "Để Annie vẽ cho bé xem nhé!",
+      "firstMs": 5404,
+      "sec": 1.9
+    },
+    "quiz": {
+      "text": "Có tất cả mấy quả táo?",
+      "firstMs": 695,
+      "sec": 2
+    },
+    "praise": {
+      "text": "Đúng rồi! Ba thêm hai là năm. Bé đếm giỏi quá!",
+      "firstMs": 736,
+      "sec": 3.6
+    },
+    "closed": ""
+  },
+  {
+    "question": "Hình tam giác có mấy cạnh?",
+    "steps": [],
+    "followed": [],
+    "turns": 4,
+    "tools": 1,
+    "low": 0.0166,
+    "high": 0.0321,
+    "told": {
+      "text": "Để Annie chỉ cho bé xem nhé!",
+      "firstMs": 2037,
+      "sec": 1.9
+    },
+    "quiz": {
+      "text": "Hình tam giác có mấy cạnh nhỉ?",
+      "firstMs": 806,
+      "sec": 2.3
+    },
+    "praise": {
+      "text": "Đúng rồi! Hình tam giác có ba cạnh. Bé giỏi quá!",
+      "firstMs": 944,
+      "sec": 3.5
+    },
+    "closed": ""
+  },
+  {
+    "question": "Vì sao có ngày và đêm?",
+    "steps": [
+      "Trái Đất tự quay tròn quanh mình.",
+      "Mặt Trời chiếu sáng một nửa Trái Đất.",
+      "Nửa có ánh sáng là ban ngày.",
+      "Nửa không có ánh sáng là ban đêm."
+    ],
+    "followed": [
+      1,
+      2,
+      4
+    ],
+    "turns": 5,
+    "tools": 1,
+    "low": 0.0275,
+    "high": 0.0513,
+    "told": {
+      "text": "Trái Đất tự quay tròn quanh mình. Mặt Trời chiếu sáng một nửa Trái Đất. Nửa có ánh sáng là ban ngày. Nửa không có ánh sáng là ban đêm.",
+      "firstMs": 1026,
+      "sec": 10.3
+    },
+    "quiz": {
+      "text": "Khi một nửa Trái Đất là ban ngày, nửa kia là gì?",
+      "firstMs": 744,
+      "sec": 3.9
+    },
+    "praise": {
+      "text": "Đúng rồi! Khi một mặt là ban ngày thì mặt kia sẽ là ban đêm. Bé giỏi quá!",
+      "firstMs": 760,
+      "sec": 5.4
+    },
+    "closed": ""
+  }
+]

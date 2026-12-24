@@ -122,7 +122,8 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   // QA/chụp màn hình: /talk?mock=1&q=… tự hỏi một câu (chỉ ở chế độ thử nghiệm, không tốn lượt Gemini).
   const autoAsked = useRef(false);
   useEffect(() => {
-    if (!t.ready || t.mode !== "mock" || autoAsked.current) return;
+    const turnTrial = process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("turn") === "1";
+    if (!t.ready || (t.mode !== "mock" && !turnTrial) || autoAsked.current) return;
     autoAsked.current = true;
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) t.ask(q);
