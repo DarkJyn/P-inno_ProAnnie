@@ -92,6 +92,13 @@ export class LiveVoiceSession implements VoiceSession {
   private staleSeen = 0;
   /** Vừa đóng lượt cũ bằng `interrupted`: `turnComplete` trống theo sau vẫn là của nó. */
   private staleTail = false;
+  /**
+   * Bé đã bảo thôi (về nhà, chạm Annie): im tới khi bé hỏi tiếp. Sau mỗi lời gọi tool, Gemini mở thêm một lượt
+   * kể tiếp; không chặn thì Annie im một nhịp rồi lại nói phần cũ.
+   */
+  private hushed = false;
+  /** Trong lúc im vẫn có lượt cũ đang chảy dở. */
+  private hushOpen = false;
   /** id của lời gọi show_visual đang hiện trên sân khấu (để khớp toolCallCancellation). */
   private visualCallId: string | null = null;
   /** Server gửi goAway → nối lại ở ranh giới lượt kế tiếp (khi về "listening"). */
@@ -119,6 +126,8 @@ export class LiveVoiceSession implements VoiceSession {
   private ctx: AudioContext | null = null;
   private playback: PlaybackQueue | null = null;
   private capture: MicCapture | null = null;
+  /** Mic hỏng trong lúc bé chỉ hỏi bằng cú chạm (xem StartOptions.waitMic). */
+  private micError: VoiceError | null = null;
   private session: Session | null = null;
   private open = false;
   private stopped = true;
@@ -142,6 +151,8 @@ export class LiveVoiceSession implements VoiceSession {
 
   async start(opts: StartOptions = {}): Promise<void> {
     const wantMic = opts.mic !== false;
+    const waitMic = wantMic && opts.waitMic !== false;
+    this.micError = null;
     if (!this.stopped) return;
     this.stopped = false;
     const gen = ++this.generation;
@@ -168,10 +179,16 @@ export class LiveVoiceSession implements VoiceSession {
 
     // --- Song song: mic ‖ token; WebSocket mở khi mic đã chắc có (hoặc quyền mic đã cấp sẵn) ---
     const micTask = wantMic ? this.startMic(ctx, gen) : Promise.resolve();
+    if (!waitMic)
+      micTask.catch((err) => {
+        if (gen !== this.generation) return;
+        this.micError = classify(err); // chưa cần mic thì chưa báo; bé bấm cốc để nói mới báo
+        if (this.childTurn) this.fail(this.micError);
+      });
     const tokenTask = this.ensureToken();
     micTask.catch(() => {}); // lỗi được xử lý ở Promise.all bên dưới
     tokenTask.catch(() => {});
-    const parallel = wantMic ? await micPermissionGranted() : true;
+    const parallel = waitMic ? await micPermissionGranted() : true;
     if (gen !== this.generation) return;
     const connTask = (parallel ? tokenTask : Promise.all([tokenTask, micTask]).then(([t]) => t)).then((tok) =>
       gen === this.generation ? this.connect(tok, gen) : undefined,
@@ -179,7 +196,7 @@ export class LiveVoiceSession implements VoiceSession {
 
     try {
       // Lỗi nào tới trước (mic bị từ chối, token, mạng) thì báo ngay, không chờ việc còn lại.
-      await Promise.all([micTask, connTask]);
+      await Promise.all(waitMic ? [micTask, connTask] : [connTask]);
     } catch (err) {
       if (gen === this.generation) this.fail(classify(err));
       return;
@@ -229,6 +246,8 @@ export class LiveVoiceSession implements VoiceSession {
     // xếp hàng, nên lúc chờ chỉ còn câu mới nhất (không bao giờ hai câu trả lời).
     this.pendingTexts = [];
     const m = this.machine;
+    this.hushed = m.state !== "idle" && m.state !== "connecting" && m.state !== "error";
+    this.hushOpen = false;
     if (m.state !== "speaking" && m.state !== "thinking") return;
     // Chỉ chờ lượt cũ khi server CHƯA đóng nó; đóng rồi (chỉ còn audio đệm tại máy) mà vẫn chờ
     // thì lượt kế tiếp (vd. sendText của quiz) sẽ bị bỏ → Annie câm.
@@ -242,8 +261,10 @@ export class LiveVoiceSession implements VoiceSession {
   sendText(text: string): void {
     const t = text.trim();
     if (!t) return;
+    this.unhush();
     // Annie còn đang nói hay nghĩ câu trước: im ngay tại máy và bỏ lượt đó, kẻo câu cũ phát nốt đè lên câu mới.
     this.interrupt();
+    this.hushed = false;
     // Đã phát hết tiếng nhưng server chưa gửi turnComplete: tin đóng muộn đó không được tính cho câu mới.
     if (this.machine.state === "listening" && !this.machine.turnDone) this.abandonTurn();
     if (this.session && this.open) {
@@ -280,7 +301,10 @@ export class LiveVoiceSession implements VoiceSession {
    */
   beginChildTurn(): void {
     if (this.childTurn || this.stopped) return;
+    if (this.micError) return this.fail(this.micError);
+    this.unhush();
     if (this.machine.state === "speaking" || this.machine.state === "thinking") this.interrupt();
+    this.hushed = false;
     this.childTurn = true;
     this.preroll = [];
     if (this.session && this.open) this.sendActivity("activityStart");
@@ -323,6 +347,12 @@ export class LiveVoiceSession implements VoiceSession {
   private abandonTurn() {
     this.stale = this.staleTurns() + 1;
     this.staleSeen = Date.now();
+  }
+
+  /** Bé hỏi tiếp: nghe lại Annie. Lượt cũ còn chảy dở thì vẫn phải bỏ cho hết. */
+  private unhush() {
+    if (this.hushed && this.hushOpen && this.staleTurns() === 0) this.abandonTurn();
+    this.hushed = this.hushOpen = false;
   }
 
   private staleTurns(): number {
@@ -538,7 +568,7 @@ export class LiveVoiceSession implements VoiceSession {
     }
 
     if (m.toolCall) {
-      const old = this.staleTurns() > 0;
+      const old = this.hushed || this.staleTurns() > 0;
       if (old) this.staleSeen = Date.now();
       else this.staleTail = false;
       handleToolCall(
@@ -567,15 +597,16 @@ export class LiveVoiceSession implements VoiceSession {
     // Lượt đã bỏ: nuốt audio + lời của nó tới khi server báo lượt đó hết (interrupted / turnComplete).
     // WebSocket giữ thứ tự nên nội dung của lượt MỚI luôn tới sau tín hiệu đó. KHÔNG mở lại theo
     // inputTranscription (transcript của câu cũ tới trễ sẽ làm audio cũ phát lại), cũng không theo sendText().
-    const dropping = this.staleTurns() > 0;
+    const hasContent = !!(sc.modelTurn || sc.outputTranscription);
+    const dropping = this.hushed || this.staleTurns() > 0;
     if (dropping) {
       this.staleSeen = Date.now();
       if (sc.interrupted || sc.turnComplete) {
-        this.stale--;
+        this.stale = Math.max(0, this.stale - 1);
         this.staleTail = !sc.turnComplete;
-      }
+        this.hushOpen = false;
+      } else if (this.hushed && hasContent) this.hushOpen = true;
     }
-    const hasContent = !!(sc.modelTurn || sc.outputTranscription);
     const tail = !dropping && this.staleTail && !!sc.turnComplete && !hasContent;
     if (!dropping && (hasContent || sc.turnComplete)) this.staleTail = false;
 
@@ -687,6 +718,7 @@ export class LiveVoiceSession implements VoiceSession {
     this.output = null;
     this.stale = 0;
     this.staleTail = false;
+    this.hushed = this.hushOpen = false;
     this.visualCallId = null;
     this.goAwayPending = false;
     this.freshTried = false;

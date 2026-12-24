@@ -195,6 +195,34 @@ describe("start(): lỗi & rò mic (#13, #14, #6)", () => {
   });
 });
 
+describe("hỏi bằng cú chạm không chờ mic", () => {
+  it("hộp xin mic còn treo → vẫn nối và gửi câu hỏi", async () => {
+    socketFactory();
+    h.requestMic.mockReturnValue(new Promise(() => {}));
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    void s.start({ waitMic: false });
+    s.sendText("Vì sao trời mưa?");
+    await flush();
+    await flush();
+    expect(sockets[0]!.sendRealtimeInput).toHaveBeenCalledWith({ text: "Vì sao trời mưa?" });
+    expect(ev.states.at(-1)).toBe("thinking");
+  });
+
+  it("mic bị từ chối → Annie vẫn trả lời; bé bấm cốc để nói thì mới báo", async () => {
+    socketFactory();
+    h.requestMic.mockRejectedValue(new MicDeniedError("không cho"));
+    const s = new LiveVoiceSession(TOKEN);
+    const ev = track(s);
+    await s.start({ waitMic: false });
+    await flush();
+    expect(ev.errors).toEqual([]);
+    expect(ev.states.at(-1)).toBe("listening");
+    s.beginChildTurn();
+    expect(ev.errors.map((e) => e.code)).toEqual(["mic_denied"]);
+  });
+});
+
 describe("dropModelTurn (#2)", () => {
   it("ngắt lời sau khi server đã generationComplete → lượt mới từ sendText (quiz) vẫn có tiếng", async () => {
     const { s, sock } = await started("tap");
@@ -214,7 +242,31 @@ describe("dropModelTurn (#2)", () => {
     sock().cb.onmessage(audioMsg);
     sock().cb.onmessage({ serverContent: { turnComplete: true } });
     s.interrupt();
+    s.beginChildTurn(); // VAD tắt: lượt mới luôn do bé mở
     enqueue.mockClear();
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("bé bảo thôi (về nhà) giữa hai lượt kể → lượt kể tiếp sau tool bị nuốt, tới khi bé hỏi câu khác", async () => {
+    const { s, sock, ev } = await started("tap");
+    const enqueue = vi.spyOn((s as unknown as { playback: { enqueue(x: Float32Array): void } }).playback, "enqueue");
+    const said: string[] = [];
+    s.on("transcript", (t) => t.role === "annie" && said.push(t.text));
+    // Lượt mở đầu xong, đang "listening" trong lúc Gemini soạn lượt kể tiếp.
+    sock().cb.onmessage({ serverContent: { turnComplete: true } });
+    expect(ev.states.at(-1)).toBe("listening");
+    s.interrupt();
+    enqueue.mockClear();
+    sock().cb.onmessage(audioMsg);
+    sock().cb.onmessage({ serverContent: { outputTranscription: { text: "Nắng làm nước" } } });
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(said).toEqual([]);
+    // Bé hỏi câu khác khi lượt cũ còn chảy dở: phần cũ vẫn bị bỏ, câu mới có tiếng.
+    s.sendText("3 cộng 2 bằng mấy?");
+    sock().cb.onmessage(audioMsg);
+    expect(enqueue).not.toHaveBeenCalled();
+    sock().cb.onmessage({ serverContent: { interrupted: true } });
     sock().cb.onmessage(audioMsg);
     expect(enqueue).toHaveBeenCalledTimes(1);
   });
@@ -239,7 +291,8 @@ describe("dropModelTurn (#2)", () => {
     s.interrupt(); // giữa lượt → bỏ phần còn lại
     sock().cb.onmessage(audioMsg);
     expect(enqueue).toHaveBeenCalledTimes(1); // phần cũ bị bỏ
-    sock().cb.onmessage({ serverContent: { interrupted: true } }); // VAD server thấy bé nói → hết lượt cũ
+    s.beginChildTurn();
+    sock().cb.onmessage({ serverContent: { interrupted: true } }); // server thấy lượt của bé → hết lượt cũ
     sock().cb.onmessage(audioMsg); // lượt mới, trước cả transcript của bé
     expect(enqueue).toHaveBeenCalledTimes(2);
     sock().cb.onmessage({ serverContent: { inputTranscription: { text: "Vì sao" } } });

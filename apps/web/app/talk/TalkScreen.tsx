@@ -35,6 +35,8 @@ const PARENTS_LABEL = "Thông tin cho ba mẹ";
 const CUP_DEBOUNCE_MS = 400;
 /** Lời nhắc ngắn khi cốc không làm được gì thêm (không dùng mic). */
 const NUDGE_MS = 4000;
+/** Annie nghĩ hay kết nối lâu hơn ngần này thì có lời trấn an. */
+const SLOW_MS = 2500;
 /** Lời dặn trong bài là một câu trọn, cho dài hơn lời trò chuyện để không bị cắt giữa chừng (vẫn vừa 2 dòng). */
 const LESSON_CAPTION = 72;
 
@@ -208,6 +210,7 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   const annieTap = () => {
     if (doing) return ls.tap("annie");
     if (speaking) t.interrupt();
+    else setSayAgain((n) => n + 1); // gọi Annie lúc rảnh: Annie mời lại, không để cú chạm rơi vào im lặng
   };
   const goHome = () => {
     if (doing) return ls.tap("home");
@@ -282,29 +285,53 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
 
   // Một chỗ chữ duy nhất: câu Annie đang nói. Đã cất hình về nhà thì không lặp lại câu cũ.
   const putBack = t.plan !== null && !staged && !speaking;
+  const pondering = !doing && !t.childTurn && t.mode === "live" && (t.voiceState === "connecting" || t.voiceState === "thinking");
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pondering) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [pondering]);
+  const [played, setPlayed] = useState(false);
+  if (doing && !played) setPlayed(true);
+  const resting = !doing && !speaking && !t.childTurn && !pondering && t.ready && !(t.handsFree && t.hfState !== "off");
+  /** Câu Annie mời bé: có chữ là có tiếng. */
+  const prompt = slow
+    ? GUIDES.hold
+    : !resting
+      ? null
+      : t.cue === "redirect"
+        ? GUIDES.redirect
+        : putBack || (played && !staged && !t.caption && !t.childText)
+          ? GUIDES.again
+          : !staged && !t.caption && !t.childText
+            ? GUIDES.greet
+            : null;
   const said = doing
     ? ls.line
     : nudge
       ? GUIDES.noMic
-      : putBack && !t.childTurn && t.voiceState !== "thinking"
-        ? "Bé muốn hỏi gì nữa nào?"
-        : t.cue === "redirect" && !speaking
-      ? "Mình hỏi chuyện khác nhé!"
+      : prompt
+        ? prompt
       : t.childTurn
         ? "Annie đang nghe đây!"
         : t.handsFree && t.hfState === "asleep"
           ? "Bé gọi “Annie ơi” nhé!"
-          : t.caption || (!staged && t.ready && !t.childText ? "Chào bé! Bé muốn hỏi Annie gì nào?" : "");
+          : putBack ? "" : t.caption;
   const guide = doing || speaking ? null : t.error ? errorSentence(t.error) : nudge ? GUIDES.noMic : null;
   const caption = guide ?? (captions || nudge ? shortCaption(said, doing ? LESSON_CAPTION : undefined) : "");
 
   // Bé chưa biết đọc: lời dặn khi lỗi / không mic phải được NÓI, không chỉ viết.
+  const tell = guide ?? (info || world === null ? null : prompt);
   useEffect(() => {
-    if (!guide) return;
+    if (!tell) return;
     telling.current = true;
-    teller.say(guide, () => void (telling.current = false));
+    teller.say(tell, () => void (telling.current = false));
     return hush;
-  }, [guide, sayAgain, teller, hush]);
+  }, [tell, sayAgain, teller, hush]);
   useEffect(() => {
     if (speaking) setNudge(false);
   }, [speaking]);
@@ -351,14 +378,18 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
           onTap={onTap}
           ring={ring}
           // Lời cũ dặn "chạm vào màn hình": trong lượt của bé, chạm chỗ trống cũng là xong.
-          onEmptyTap={() => doing && childsTurn(doing) && ls.tap("star")}
+          // Lúc rảnh: Annie nhắc lại lời mời (trình duyệt hay chặn tiếng cho tới cú chạm đầu tiên).
+          onEmptyTap={() => {
+            if (!doing) setSayAgain((n) => n + 1);
+            else if (childsTurn(doing)) ls.tap("star");
+          }}
           onReady={setWorld}
           labelFor={labelFor}
         />
 
         {world === false ? (
           <div className="dk-plain">
-            <button type="button" className="dk-plain-annie" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing}>
+            <button type="button" className="dk-plain-annie" onClick={annieTap} aria-label={annieLabel} aria-disabled={!speaking && !doing && !prompt}>
               <AnnieAvatar state={plainAnnie} size={doing || staged ? 112 : 160} />
             </button>
             {doing ? (

@@ -68,7 +68,7 @@ describe("/talk (mock) — một lượt đầy đủ, không WebGL", () => {
   it("một câu chữ duy nhất ở mép bàn; lỗi mạng thành lời nói có role=alert", async () => {
     const { container } = render(<TalkScreen forceMock createSession={async () => session} />);
     await screen.findByRole("button", { name: "Hỏi: Vì sao trời mưa?" });
-    await waitFor(() => expect(container.querySelector(".dk-caption")?.textContent).toBe("Chào bé! Bé muốn hỏi Annie gì nào?"));
+    await waitFor(() => expect(container.querySelector(".dk-caption")?.textContent).toBe("Chào bé! Bé muốn hỏi gì nào?"));
     expect(container.querySelectorAll(".dk-caption")).toHaveLength(1);
     act(() => (session as unknown as { em: VoiceEmitter }).em.emit("error", { code: "network", message: "x" }));
     expect(screen.getByRole("alert").textContent).toBe("Mất kết nối rồi. Bé chạm vào cốc để thử lại nhé!");

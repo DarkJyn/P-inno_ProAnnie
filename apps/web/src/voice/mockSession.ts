@@ -1,15 +1,17 @@
 /**
  * MockLiveSession — giả lập Gemini Live khi không có key: không mic, bé gõ chữ (sendText).
  * Phát đủ chuỗi sự kiện như phiên thật: state → transcript → showVisual → focusStep 1..n.
- * Đọc lời bằng speechSynthesis vi-VN nếu trình duyệt có; nhịp focusStep do timer quyết định.
+ * Đọc lời bằng speechSynthesis vi-VN nếu trình duyệt có. Câu sau (và lượt của bé) chờ câu trước ĐỌC XONG:
+ * giọng máy khởi động chậm, chạy theo đồng hồ thì câu cuối và câu đố bị cắt mất tiếng.
  */
 import { VoiceEmitter } from "./emitter";
-import { annieBrowserSpeaker } from "./browserVoice";
+import { annieBrowserSpeaker, type SpeakHooks } from "./browserVoice";
 import { matchMockAnswer, parseQuizMessage, parseQuizRepeat, quizReply } from "./mockScript";
 import type { StartOptions, VoiceEvents, VoiceSession, VoiceState } from "./types";
 
 export interface SpeechLike {
-  speak(text: string): void;
+  /** Phải gọi `onEnd` khi đọc xong (hoặc lỗi). */
+  speak(text: string, hooks?: SpeakHooks): void;
   cancel(): void;
 }
 
@@ -86,8 +88,7 @@ export class MockLiveSession implements VoiceSession {
 
     if (quiz || repeat !== null) {
       this.later(this.thinkMs, () => {
-        this.say(quiz ? quizReply(quiz.choice, quiz.correct) : repeat!, true);
-        this.later(this.stepMs, () => this.finish());
+        this.say(quiz ? quizReply(quiz.choice, quiz.correct) : repeat!, true, this.stepMs, () => this.finish());
       });
       return;
     }
@@ -95,34 +96,50 @@ export class MockLiveSession implements VoiceSession {
     const ans = matchMockAnswer(q);
     this.later(this.thinkMs, () => {
       if (ans.plan) this.em.emit("showVisual", ans.plan);
-      this.say(ans.intro, false);
       const lines = ans.stepLines;
-      lines.forEach((line, i) => {
-        this.later(this.stepMs * i + Math.min(800, this.stepMs / 3), () => {
-          this.em.emit("focusStep", i + 1);
-          this.say(line, false);
-        });
-      });
-      const end = this.stepMs * lines.length + Math.min(800, this.stepMs / 3);
-      this.later(end, () => {
-        if (ans.outro) this.say(ans.outro, false);
-        this.em.emit("transcript", { role: "annie", text: this.annieText, final: true });
-        this.later(Math.min(1500, this.stepMs), () => this.finish());
-      });
+      const step = (i: number) => {
+        if (i === lines.length) return this.say(ans.outro ?? "", true, Math.min(1500, this.stepMs), () => this.finish());
+        this.em.emit("focusStep", i + 1);
+        this.say(lines[i]!, false, this.stepMs, () => step(i + 1));
+      };
+      this.say(ans.intro, false, Math.min(800, this.stepMs / 3), () => step(0));
     });
   }
 
   private annieText = "";
+  /** Đổi mỗi khi bỏ lượt: câu bị cắt có báo "xong" muộn cũng không kéo lượt cũ chạy tiếp. */
+  private turn = 0;
 
-  private say(text: string, finalNow: boolean) {
-    if (!text) return;
-    this.setState("speaking");
-    this.annieText = this.annieText ? `${this.annieText} ${text}` : text;
-    this.em.emit("transcript", { role: "annie", text: this.annieText, final: finalNow });
+  /** Đọc một câu; `then` chạy khi đã đọc xong VÀ đã qua `minMs` (không có giọng thì chỉ theo `minMs`). */
+  private say(text: string, finalNow: boolean, minMs: number, then: () => void) {
+    if (text) {
+      this.setState("speaking");
+      this.annieText = this.annieText ? `${this.annieText} ${text}` : text;
+    }
+    if (text || finalNow) this.em.emit("transcript", { role: "annie", text: this.annieText, final: finalNow });
+    const turn = this.turn;
+    let waited = false;
+    let spoken = !this.speech || !text;
+    let moved = false;
+    const next = () => {
+      if (moved || !waited || !spoken || turn !== this.turn) return;
+      moved = true;
+      then();
+    };
+    const heard = () => {
+      spoken = true;
+      next();
+    };
+    this.later(minMs, () => {
+      waited = true;
+      next();
+    });
+    if (spoken) return;
+    this.later(4000 + 120 * text.length, heard); // trình duyệt quên báo đọc xong: đừng kẹt
     try {
-      this.speech?.speak(text);
+      this.speech!.speak(text, { onEnd: heard });
     } catch {
-      /* TTS trình duyệt lỗi → vẫn chạy bằng chữ */
+      heard(); // TTS trình duyệt lỗi → vẫn chạy bằng chữ
     }
   }
 
@@ -135,6 +152,7 @@ export class MockLiveSession implements VoiceSession {
   private cancelTurn() {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
+    this.turn++;
     this.busy = false;
     this.annieText = "";
     try {

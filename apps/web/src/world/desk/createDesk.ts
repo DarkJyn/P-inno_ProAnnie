@@ -108,6 +108,7 @@ const EMPTY = "(trống)";
 export const createDesk: CreateDesk = (canvas, opts) => {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -147,8 +148,14 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   let frameNo = 0;
   let raf = 0;
   let last = 0;
-  let dim = 0;
-  let dimGoal = 0;
+  /** Annie đang nghe: phòng sáng lên (0..1). */
+  let glow = 0;
+  let glowGoal = 0;
+  /** Vật dưới con trỏ chuột (máy tính): sáng, nhô lên một chút để biết là bấm được. */
+  let hoverAt: Pt | null = null;
+  let hoverDue = 0;
+  let hoverId: string | null = null;
+  const lifted = new Map<THREE.Object3D, { k: number; goal: number }>();
   let framed = false;
   let glanceUntil = 0;
   const sunAt = new SpringVec();
@@ -679,7 +686,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     // cảnh dài (màn dọc) thì vệt nắng toả rộng theo, kẻo hàng vật gần bé nằm trong bóng tối
     spreadGoal = closeUp ? 0 : st.frame.getSize(V()).z / 2;
     near.setPools(boundsOf(annieHull), grow(cupRect, cupRect.w * 0.35));
-    dimGoal = Math.max(st.dim ?? 0, listening ? (closeUp ? 1 : 0.8) : controls.cupMode === "invite" && shot.type !== "home" ? (lesson ? 0.12 : 0.24) : 0);
+    glowGoal = listening ? 1 : 0;
     framed = true;
     reportHotspots();
   }
@@ -807,6 +814,31 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     press = { id: hit.id, tap: hit.tap, pointer: e.pointerId, at: performance.now(), x, y };
   }
 
+  /** Chỉ chuột mới "rê" được; ngón tay thì đã có cú nhún lúc chạm. */
+  function onMove(e: PointerEvent) {
+    if (e.pointerType === "touch") return;
+    hoverAt = local(e);
+  }
+  function onLeave() {
+    hoverAt = null;
+  }
+  function hover(now: number) {
+    // dò theo nhịp: cảnh có thể tự đổi dưới con trỏ đứng yên, mà dò từng khung thì nặng máy
+    if (now < hoverDue) return;
+    hoverDue = now + 90;
+    if (!hoverAt && !hoverId) return;
+    const hit = hoverAt ? pick(hoverAt[0], hoverAt[1]) : null;
+    const target = hit && (hit.tap || hit.onTouch) ? hit : null;
+    hoverId = target?.id ?? null;
+    canvas.style.cursor = target ? "pointer" : "";
+    controls.hovered = hoverId === "home" || hoverId === "key" ? hoverId : null;
+    for (const l of lifted.values()) l.goal = 0;
+    if (!target?.bounce || target.id === "annie") return; // Annie là người, không phồng lên như nút bấm
+    const l = lifted.get(target.bounce);
+    if (l) l.goal = 1;
+    else lifted.set(target.bounce, { k: 0, goal: 1 });
+  }
+
   function onUp(e: PointerEvent) {
     if (!press || press.pointer !== e.pointerId) return;
     const p = press;
@@ -871,6 +903,11 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         squash(o, k, k, k);
       });
     }
+    for (const [o, l] of lifted) {
+      l.k = still ? l.goal : l.k + (l.goal - l.k) * (1 - Math.exp(-dt * 12));
+      if (l.goal === 0 && l.k < 0.01) lifted.delete(o);
+      else squash(o, 1 + 0.07 * l.k, 1 + 0.07 * l.k, 1 + 0.07 * l.k);
+    }
     for (const [o, at] of bounces) {
       const u = (now - at) / BOUNCE_MS;
       if (u >= 1) {
@@ -913,9 +950,10 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     rig.update(t, dt, still);
     spread += (spreadGoal - spread) * (still ? 1 : 1 - Math.exp(-dt * 5));
     room.aimSun(still ? sunGoal : sunAt.step(sunGoal, 0.5, dt), spread);
-    dim += (dimGoal - dim) * (still ? 1 : 1 - Math.exp(-dt * 4.5));
-    room.setDim(dim);
-    near.setDim(dim);
+    glow += (glowGoal - glow) * (still ? 1 : 1 - Math.exp(-dt * 3));
+    room.setGlow(glow);
+    near.setGlow(glow, still ? 0 : t);
+    hover(performance.now());
     growAndShrink(performance.now(), dt);
 
     renderer.shadowMap.needsUpdate = frameNo++ % grade.shadowEvery === 0;
@@ -1004,6 +1042,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
   watch?.observe(canvas);
   canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerleave", onLeave);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   canvas.addEventListener("webglcontextlost", onLost);
@@ -1052,6 +1092,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       stop();
       watch?.disconnect();
       canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       canvas.removeEventListener("webglcontextlost", onLost);

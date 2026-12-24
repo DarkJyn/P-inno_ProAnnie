@@ -17,5 +17,10 @@ export const GUIDES = {
   noMic: "Bé chạm một món trên bàn để hỏi nhé!",
   micDenied: "Mic chưa mở được. Bé chạm một món trên bàn nhé!",
   offline: "Mất kết nối rồi. Bé chạm vào cốc để thử lại nhé!",
-  trouble: "Annie hơi trục trặc. Bé chạm vào cốc thử lại nhé!",
+  trouble: "Ôi, có trục trặc rồi! Bé chạm vào cốc thử lại nhé!",
+  greet: "Chào bé! Bé muốn hỏi gì nào?",
+  again: "Bé muốn hỏi gì nữa nào?",
+  redirect: "Mình hỏi chuyện khác nhé!",
+  /** Mạng chậm, Annie chưa trả lời ngay: đừng để bé chờ trong im lặng. */
+  hold: "Bé đợi một chút nhé!",
 } as const satisfies Record<string, string>;

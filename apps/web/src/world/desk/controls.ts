@@ -338,6 +338,12 @@ export class Controls {
   private rung = Infinity;
   /** Số giây bé đã im lặng trong lượt của mình. */
   private waited = 0;
+  /** Món góc màn đang có con trỏ chuột ở trên. */
+  hovered: "home" | "key" | null = null;
+  private houseWarm = 0;
+  private keyWarm = 0;
+  private houseHalo = cornerHalo();
+  private keyHalo = cornerHalo();
   private houseOn = false;
   private houseDrop = 0;
   private keyOn = true;
@@ -430,7 +436,7 @@ export class Controls {
     const key = brassKey(this.brass, this.wood);
     this.keyTurn = key.userData.turn as THREE.Group;
     this.key.add(key);
-    this.near.add(this.house, this.key);
+    this.near.add(this.houseHalo, this.keyHalo, this.house, this.key);
     this.near.traverse((o) => (o.castShadow = o.receiveShadow = false));
     thinShadows(this.world);
     thinShadows(this.annieCup);
@@ -509,11 +515,16 @@ export class Controls {
     this.house.visible = this.houseDrop > 0.01;
     this.house.position.set(this.houseAt.x, this.houseAt.y + hide(this.houseAt, this.houseDrop), 0);
     this.house.scale.setScalar(this.houseAt.unit);
-    this.house.rotation.set(0.16, 0.36, still ? 0 : 0.022 * Math.sin(t * 1.1));
+    this.houseWarm = ease(this.houseWarm, this.hovered === "home" ? 1 : 0, 9);
+    this.keyWarm = ease(this.keyWarm, this.hovered === "key" ? 1 : 0, 9);
+    this.house.rotation.set(0.16, 0.36 - 0.2 * this.houseWarm, still ? 0 : 0.022 * Math.sin(t * 1.1) + 0.05 * this.houseWarm * Math.sin(t * 5));
+    this.windowGlow.color.setScalar(1 + 0.5 * this.houseWarm);
+    warm(this.houseHalo, this.houseAt.x, this.house.position.y + this.houseAt.unit * 0.55, this.houseAt.unit * 3.1, this.house.visible ? this.houseWarm : 0);
     this.key.visible = this.keyDrop > 0.01 && viewHeight > 0;
     this.key.position.set(this.keyAt.x, this.keyAt.y + hide(this.keyAt, this.keyDrop), 0);
     this.key.scale.setScalar(this.keyAt.unit);
-    this.key.rotation.set(0, -0.38, still ? 0 : 0.03 * Math.sin(t * 0.9 + 1));
+    this.key.rotation.set(0, -0.38, still ? 0 : 0.03 * Math.sin(t * 0.9 + 1) + 0.09 * this.keyWarm * Math.sin(t * 5));
+    warm(this.keyHalo, this.keyAt.x, this.key.position.y - this.keyAt.unit * 0.8, this.keyAt.unit * 3, this.key.visible ? this.keyWarm : 0);
     this.keyTurn.rotation.y = this.keyHold * Math.PI;
     this.fresh = false;
   }
@@ -621,6 +632,29 @@ export class Controls {
     disposeTree(this.annieCup);
     for (const m of [this.paper, this.wood, this.brass, this.bellBrass, this.windowGlow]) m.dispose();
   }
+}
+
+/** Quầng nắng sau món treo ở góc màn, hiện khi con trỏ rê tới. */
+function cornerHalo(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShaderMaterial({
+      uniforms: { uK: { value: 0 } },
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "varying vec2 vUv; uniform float uK; void main() { float d = length(vUv - .5) * 2.; gl_FragColor = vec4(1., .92, .68, uK * .85 * pow(max(0., 1. - d), 1.6)); }",
+      transparent: true,
+      depthWrite: false, // vẫn so độ sâu: quầng nằm SAU món đồ, không phủ mờ lên nó
+    }),
+  );
+  m.renderOrder = -5;
+  m.visible = false;
+  return m;
+}
+function warm(halo: ReturnType<typeof cornerHalo>, x: number, y: number, size: number, k: number) {
+  halo.visible = k > 0.01;
+  halo.position.set(x, y, -200);
+  halo.scale.set(size, size, 1);
+  halo.material.uniforms.uK!.value = k;
 }
 
 /** Ô vuông quanh một điểm, dùng cho vùng chạm của cốc và chuông. */

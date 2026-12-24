@@ -41,8 +41,6 @@ export interface DeskStaging {
   frame: THREE.Box3;
   /** Góc nhìn xuống, radian; mặc định của lõi khoảng 0,3. */
   pitch?: number;
-  /** Mức tối của phòng 0..1. */
-  dim?: number;
 }
 
 export interface DeskTouchable {

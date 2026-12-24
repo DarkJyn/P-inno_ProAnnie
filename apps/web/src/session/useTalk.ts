@@ -353,7 +353,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     (s: VoiceSession, text: string) => {
       cancelTurn();
       const state = voiceStateRef.current;
-      if (s.mode === "live" && (state === "idle" || state === "error")) void s.start(textOnly ? { mic: false } : undefined);
+      if (s.mode === "live" && (state === "idle" || state === "error")) void s.start(textOnly ? { mic: false } : { waitMic: false });
       s.sendText(text);
     },
     [cancelTurn, textOnly],
@@ -472,6 +472,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       lastAsk.current = { text: t, at: now };
       endReview();
       setError(null);
+      setCaption(""); // phụ đề câu trước không được hiện lại cạnh hình mới
       send(s, t);
     },
     [send, endReview],

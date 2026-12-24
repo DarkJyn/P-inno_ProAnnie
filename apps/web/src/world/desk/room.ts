@@ -11,6 +11,8 @@ export const WALL_Z = -8.5;
 const SUN_FROM = V(-13.5, 17, 11.5);
 /** Bán kính vệt nắng thường dùng. */
 const SUN_REACH = 12.5;
+/** Tường không qua tông màu của máy ảnh nên nâng sáng riêng, cho khớp với bàn. */
+const WALL_LIFT = 1.08;
 
 /** Vẽ ở độ phân giải thấp rồi phóng lên: mờ mềm mà không cần ctx.filter (Safari không có). */
 function soft(c: CanvasRenderingContext2D, w: number, h: number, scale: number, paint: (s: CanvasRenderingContext2D) => void) {
@@ -196,8 +198,8 @@ export interface Room {
   environment: THREE.Texture;
   /** Hướng nắng vào giữa cảnh; `spread` = nửa bề sâu của cảnh, vệt nắng toả rộng cho vừa. */
   aimSun(center: THREE.Vector3, spread?: number): void;
-  /** Mức tối phòng 0..1. */
-  setDim(dim: number): void;
+  /** Annie đang nghe, 0..1: phòng SÁNG và ấm lên một chút. Không cảnh nào được làm tối phòng (bé sợ). */
+  setGlow(glow: number): void;
   dispose(): void;
 }
 
@@ -207,8 +209,9 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
   const env = environment(renderer);
   scene.environment = env.texture;
 
-  const hemi = new THREE.HemisphereLight(0xdcebe6, 0xd08a50, 0.75);
-  const fill = new THREE.DirectionalLight(0xffe6cf, 0.75);
+  scene.environmentIntensity = 0.55;
+  const hemi = new THREE.HemisphereLight(0xe6f0ea, 0xd89a62, 0.95);
+  const fill = new THREE.DirectionalLight(0xffecd8, 0.85);
   fill.position.set(3, 6, 14);
   const sun = new THREE.SpotLight(0xffd3a0, 5.0, 0, 0.47, 0.3, 0);
   sun.map = sunCookie();
@@ -237,13 +240,11 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
       sun.target.position.copy(center);
       sun.position.copy(center).add(SUN_FROM);
     },
-    setDim(dim) {
-      hemi.intensity = base.hemi * (1 - 0.45 * dim);
-      fill.intensity = base.fill * (1 + 0.1 * dim);
-      sun.intensity = base.sun * (1 - 0.42 * dim);
-      scene.environmentIntensity = 0.5 * (1 - 0.4 * dim);
-      const w = 1 - 0.5 * dim;
-      wallMat.color.setRGB(w * (1 + 0.04 * dim), w, w * (1 - 0.03 * dim), THREE.LinearSRGBColorSpace);
+    setGlow(glow) {
+      hemi.intensity = base.hemi * (1 + 0.12 * glow);
+      fill.intensity = base.fill * (1 + 0.15 * glow);
+      const w = WALL_LIFT * (1 + 0.07 * glow);
+      wallMat.color.setRGB(w * (1 + 0.05 * glow), w, w * (1 - 0.03 * glow), THREE.LinearSRGBColorSpace);
     },
     dispose() {
       disposeTree(scene);
@@ -253,7 +254,7 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
     },
   };
   room.aimSun(V(0, 1.2, 0));
-  room.setDim(0);
+  room.setGlow(0);
   return room;
 }
 
@@ -311,15 +312,40 @@ function lipTexture(w: number, h: number, dpr: number, grooved: boolean): THREE.
 }
 
 const VEIL_VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
-/** Tối mép ảnh; khi nghe thì tối cả phòng, chừa hai quầng ấm quanh Annie và cái cốc. Nhiễu một mức xám chống vằn. */
-const VEIL_FRAGMENT = `varying vec2 vUv; uniform vec2 uSize; uniform vec4 uA, uB; uniform float uDim;
-float pool(vec4 e) { vec2 d = (vUv * uSize - e.xy) / e.zw; return smoothstep(1.35, .35, length(d)); }
+/**
+ * Mép ảnh trầm rất nhẹ. Khi Annie nghe: nắng xiên từ cửa sổ, quầng sáng quanh Annie và cái cốc, hạt nắng lững lờ bay.
+ * Chỉ thêm ánh sáng, không phủ tối. Nhiễu một mức xám chống vằn.
+ */
+const VEIL_FRAGMENT = `varying vec2 vUv; uniform vec2 uSize; uniform vec4 uA, uB; uniform float uGlow, uTime;
+float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+float halo(vec4 e) { float d = length((vUv * uSize - e.xy) / e.zw); return smoothstep(1.7, .85, d) * smoothstep(.45, .95, d); }
+float rays(vec2 p) {
+  vec2 d = p - vec2(-.12, 1.18);
+  float a = atan(d.y, d.x);
+  float r = .5 + .5 * sin(a * 23. + uTime * .13) * sin(a * 11. - uTime * .09 + 1.3);
+  return r * smoothstep(1.5, .15, length(d));
+}
+float motes(vec2 px) {
+  float s = 0., unit = min(uSize.x, uSize.y);
+  for (int i = 0; i < 18; i++) {
+    float n = float(i) + 1.;
+    vec2 c = vec2(h1(n) + .03 * sin(uTime * (.2 + .2 * h1(n + 7.)) + n), fract(h1(n + 31.) + uTime * (.008 + .012 * h1(n + 3.))));
+    float r = unit * (.004 + .007 * h1(n + 13.));
+    float d = length(px - c * uSize) / r;
+    float fade = smoothstep(0., .12, c.y) * smoothstep(1., .85, c.y);
+    s += (exp(-d * d * 1.4) + .22 * exp(-d * d * .12)) * fade * (.55 + .45 * sin(uTime * (.7 + h1(n + 5.)) + n * 2.));
+  }
+  return clamp(s, 0., 1.);
+}
 void main() {
   vec2 q = (vUv - vec2(.5, .54)) * vec2(1.12, 1.06);
-  float edge = smoothstep(.42, .86, length(q)) * .42;
-  float lit = 1. - (1. - pool(uA)) * (1. - pool(uB));
-  float a = max(edge, uDim * .66 * (1. - lit)) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 128.;
-  gl_FragColor = vec4(vec3(.055, .032, .028), clamp(a, 0., 1.));
+  float edge = smoothstep(.42, .86, length(q)) * .16;
+  float light = 0.;
+  if (uGlow > .002) light = uGlow * clamp(.15 * max(halo(uA), halo(uB)) + .13 * rays(vUv) + .85 * motes(vUv * uSize), 0., .9);
+  edge *= 1. - uGlow;
+  float a = max(edge, light) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 128.;
+  vec3 tint = mix(vec3(.2, .1, .05), vec3(1., .93, .76), light / max(light + edge, .001));
+  gl_FragColor = vec4(tint, clamp(a, 0., 1.));
 }`;
 
 export interface Foreground {
@@ -331,7 +357,7 @@ export interface Foreground {
   setGroove(on: boolean): void;
   /** Hai quầng sáng khi nghe (toạ độ màn hình CSS px). */
   setPools(a: Rect, b: Rect): void;
-  setDim(dim: number): void;
+  setGlow(glow: number, t: number): void;
   dispose(): void;
 }
 
@@ -348,7 +374,8 @@ export function createForeground(environmentMap: THREE.Texture): Foreground {
     uSize: { value: new THREE.Vector2(1, 1) },
     uA: { value: new THREE.Vector4(0, 0, 1, 1) },
     uB: { value: new THREE.Vector4(0, 0, 1, 1) },
-    uDim: { value: 0 },
+    uGlow: { value: 0 },
+    uTime: { value: 0 },
   };
   const veil = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
@@ -369,7 +396,8 @@ export function createForeground(environmentMap: THREE.Texture): Foreground {
     new THREE.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   );
   shade.renderOrder = -9;
-  const lipMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+  // "transparent" để mép bàn vẽ SAU lớp ánh sáng: chữ trên mép luôn rõ như nhau
+  const lipMat = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true });
   const lipMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lipMat);
   lipMesh.renderOrder = -8;
   scene.add(veil, shade, lipMesh);
@@ -411,10 +439,9 @@ export function createForeground(environmentMap: THREE.Texture): Foreground {
       put(uniforms.uA.value, a);
       put(uniforms.uB.value, b);
     },
-    setDim(dim) {
-      uniforms.uDim.value = dim;
-      const k = 1 - 0.35 * dim;
-      lipMat.color.setRGB(k, k, k, THREE.LinearSRGBColorSpace);
+    setGlow(glow, t) {
+      uniforms.uGlow.value = glow;
+      uniforms.uTime.value = t;
     },
     dispose() {
       disposeTree(scene);

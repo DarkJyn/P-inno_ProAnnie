@@ -582,7 +582,6 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     annie: layout.annie,
     frame: new THREE.Box3(V(-a - 0.3, 0, -b * 0.7), V(a + 0.3, name === "space" ? 3.7 : hasSky ? 5.55 : name === "pond" ? 3.9 : 4.3, b + 0.3)).translate(layout.center),
     pitch: name === "space" ? layout.pitch + 0.08 : layout.pitch,
-    dim: 0,
   };
 
   function play(n: number) {
@@ -604,11 +603,6 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     }
     place?.performer?.show(scene.actor);
     pointing = false;
-    const dim = 0.24 * scene.mood.night;
-    if (dim !== staging.dim) {
-      staging.dim = dim;
-      ctx.invalidate();
-    }
   }
 
   const bears = beats.some((x) => x.fx?.some((k) => k === "bloom" || k === "fruit"));

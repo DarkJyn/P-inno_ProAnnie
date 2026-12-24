@@ -26,6 +26,8 @@ export interface VoiceEvents {
 }
 
 export interface StartOptions {
+  /** false = không chờ mic: bé hỏi bằng cú chạm thì Annie trả lời ngay, hộp xin quyền mic còn treo hay bị từ chối cũng mặc. */
+  waitMic?: boolean;
   /** Mặc định true. */
   mic?: boolean;
 }
