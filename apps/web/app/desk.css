@@ -303,6 +303,9 @@
   left: 10px;
   right: 10px;
   margin-inline: auto;
+  /* thêm hình Annie vào tờ giấy: thu khoảng cách để màn 1024 x 768 không phải cuộn */
+  padding-block: 18px 12px;
+  gap: 9px;
 }
 .dk-check {
   display: flex;

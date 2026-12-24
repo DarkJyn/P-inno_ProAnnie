@@ -79,7 +79,7 @@ export function act(state: AnnieState, t: number, cue: Cue): Acting {
       a.wristR = [0.33, 2.06 + 0.012 * wave(t, 5.2), 0.9];
       a.wristL = [-0.28, 1.42, 0.72];
       a.sway = -0.03;
-      Object.assign(face, { open: 0.93, cheek: 0.05, lookX: 0.75 - 0.35 * drift, lookY: 0.85, browL: 0.0, browR: 0.072, browTilt: -0.12, mouthX: 0.05, mouthW: 0.07, mouthOpen: 0, round: 0, smile: 0.018 });
+      Object.assign(face, { open: 0.93, cheek: 0.05, lookX: 0.75 - 0.35 * drift, lookY: 0.85, browL: 0.034, browR: 0.066, browTilt: 0.24, mouthX: 0.02, mouthW: 0.1, mouthOpen: 0, round: 0, smile: 0.055 });
       break;
     }
     case "speaking": {

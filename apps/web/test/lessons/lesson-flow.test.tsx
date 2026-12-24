@@ -294,8 +294,10 @@ describe("/talk có bài làm cùng Annie", () => {
   });
 
   it("bản production không có bài nháp; bản dev ghi rõ là nháp", async () => {
-    await open(lessonsFor(true));
-    expect(screen.getAllByRole("button", { name: /Làm cùng Annie/ })).toHaveLength(3);
+    // Tiếng thu sẵn đang bị giả là trống nên không lọc bằng lessonsFor(true) (xem clips.test.ts).
+    const done = lessonsFor(false).filter((l) => l.review.status !== "draft");
+    await open(done);
+    expect(screen.getAllByRole("button", { name: /Làm cùng Annie/ })).toHaveLength(done.length);
     expect(document.querySelector(".pa-draft")).toBeNull();
     cleanup();
     await open([draft]);

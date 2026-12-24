@@ -449,3 +449,31 @@ describe("turnComplete tới muộn", () => {
     expect(t.ev.states.at(-1)).toBe("thinking");
   });
 });
+
+describe("câu chữ chờ kết nối", () => {
+  const texts = (s: FakeSocket) => s.sendRealtimeInput.mock.calls.map(([x]) => (x as { text?: string }).text).filter(Boolean);
+
+  it("hai cú chạm lúc đang kết nối → chỉ gửi câu mới nhất", async () => {
+    const { release } = socketFactory({ hold: true });
+    const s = new LiveVoiceSession(TOKEN);
+    const p = s.start({ mic: false });
+    s.sendText("Vì sao trời mưa?");
+    s.sendText("Cây lớn thế nào?");
+    await flush();
+    release();
+    await p;
+    expect(texts(sockets[0]!)).toEqual(["Cây lớn thế nào?"]);
+  });
+
+  it("interrupt() lúc đang kết nối → bỏ luôn câu đang chờ", async () => {
+    const { release } = socketFactory({ hold: true });
+    const s = new LiveVoiceSession(TOKEN);
+    const p = s.start({ mic: false });
+    s.sendText("Vì sao trời mưa?");
+    s.interrupt();
+    await flush();
+    release();
+    await p;
+    expect(texts(sockets[0]!)).toEqual([]);
+  });
+});

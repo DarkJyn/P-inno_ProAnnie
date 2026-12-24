@@ -10,6 +10,7 @@ import type { GroupsStage, StageBase } from "@proannie/edukit/stage";
 import { C, Parts, V, contact, lathe, mix, rbox, ss } from "../kit";
 import { Actor, countOff, groundShadows } from "./actor";
 import { boxOf, felt, range, tone, type Show, type Stagehand } from "./common";
+import type { DeskLayout } from "../set";
 import type { Move } from "./reel";
 
 type Hand = Stagehand & { script: StageBase & GroupsStage };
@@ -32,18 +33,47 @@ interface Tray {
   seats: THREE.Vector3[];
 }
 
-/** Khay gỗ có bậc như khán đài: hàng sau cao hơn nên món nào cũng nhìn thấy trọn. */
-function buildTray(h: Hand, count: number, rows: number, cell: number, color: number): Tray {
+export interface TrayPlan {
+  /** Số hàng trong mỗi khay. */
+  rows: number;
+  /** Mỗi nhóm một khay riêng, khay này đứng trên khay kia thay vì cạnh nhau. */
+  lanes: boolean;
+  cell: number;
+  /** Khe giữa hai khay khi còn tách rời. */
+  spread: number;
+}
+
+/**
+ * Xếp khay sao cho nhìn là thấy nhóm: một hàng duy nhất nếu món còn đủ to; không vừa thì (máy dọc) mỗi nhóm trọn một hàng.
+ * Chẻ nhóm thành hai hàng bậc thang là cách cuối, vì lúc đó hàng ngang cắt qua màu của nhóm.
+ */
+export function planTrays(layout: DeskLayout, half: number, counts: readonly number[], basket: boolean): TrayPlan {
+  const n = counts.length;
+  const total = counts.reduce((a, b) => a + b, 0);
+  const slim = layout === "slim";
+  const spread = slim ? 0.45 : 0.62;
+  // điện thoại: giỏ đứng trước khay nên khay được cả bề ngang
+  const room = half * 2 - (n - 1) * spread - n * 0.3 - (basket && !slim ? 2.3 : 0);
+  if (total <= 6 && (!slim || room / total >= 0.9)) return { rows: 1, lanes: false, cell: Math.min(1.95, room / total), spread };
+  const most = Math.max(...counts);
+  if (layout !== "wide" && !basket && n > 1 && n <= 3 && most <= 6) return { rows: 1, lanes: true, cell: Math.min(n > 2 ? 1.2 : 1.35, (half * 2 - 0.3) / most), spread };
+  // máy ngang luôn tối đa hai hàng: 10 thành 5 trên 5, dễ đếm hơn 3-3-3-1
+  const rows = layout === "wide" || total <= (slim ? 10 : 16) ? 2 : total <= 15 ? 3 : 4;
+  const cols = counts.reduce((a, c) => a + Math.ceil(c / rows), 0);
+  return { rows, lanes: false, cell: Math.min(1.6, room / cols), spread };
+}
+
+/** Khay gỗ có bậc như khán đài: hàng sau cao hơn nên món nào cũng nhìn thấy trọn. lift: kê cả khay cao thêm. */
+function buildTray(h: Hand, count: number, rows: number, cell: number, depth: number, lift: number, color: number): Tray {
   const group = new THREE.Group();
   const cols = Math.ceil(count / rows);
   const width = cols * cell + cell * 0.12;
-  const depth = cell * 0.98;
   const rise = cell * 0.4;
   const wood = new Parts();
   const cloth = new Parts();
   const seats: THREE.Vector3[] = [];
   range(rows).forEach((r) => {
-    const top = 0.2 + r * rise;
+    const top = 0.2 + lift + r * rise;
     const z = -r * depth;
     // bậc sau thụt vào dưới bậc trước một chút để không hở khe
     wood.add(rbox(width, top, depth + (r ? 0.12 : 0), 0.07, 4), r % 2 ? 0xb97a45 : 0xc98a50, { p: [0, top / 2, z + (r ? 0.06 : 0)] }, 0.1);
@@ -64,16 +94,12 @@ function buildTray(h: Hand, count: number, rows: number, cell: number, color: nu
   return { group, width, seats };
 }
 
-const slide = (g: THREE.Object3D, to: () => number, dur = 0.9): Move => {
-  let from = 0;
-  let goal = 0;
+const slide = (g: THREE.Object3D, goal: THREE.Vector3, dur = 0.9): Move => {
+  const from = V();
   return {
     dur,
-    start: () => {
-      from = g.position.x;
-      goal = to();
-    },
-    run: (u) => (g.position.x = mix(from, goal, ss(0, 1, u))),
+    start: () => from.copy(g.position),
+    run: (u) => g.position.lerpVectors(from, goal, ss(0, 1, u)),
   };
 };
 
@@ -81,33 +107,33 @@ function trays(h: Hand, split: boolean): Show {
   const { script, area, reel, M, focus } = h;
   const group = new THREE.Group();
   const total = script.groups.reduce((n, g) => n + g.count, 0);
-  const narrow = h.ctx.layout === "slim";
-  // máy ngang luôn tối đa hai hàng: 10 thành 5 trên 5, dễ đếm hơn 3-3-3-1
-  const rows = h.ctx.layout === "wide" && total > 6 ? 2 : total <= (narrow ? 4 : 6) ? 1 : total <= (narrow ? 10 : 16) ? 2 : total <= 15 ? 3 : 4;
-  const cols = script.groups.map((g) => Math.ceil(g.count / rows));
-  const allCols = cols.reduce((a, b) => a + b, 0);
+  const slim = h.ctx.layout === "slim";
   const n = script.groups.length;
   const basket = script.takeAway > 0;
-  const spread = 0.62;
-  const room = area.half * 2 - (n - 1) * spread - n * 0.3 - (basket ? 2.3 : 0);
-  const cell = Math.min(rows === 1 ? 1.95 : 1.6, room / allCols);
+  const { rows, lanes, cell, spread } = planTrays(h.ctx.layout, area.half, script.groups.map((g) => g.count), basket);
+  const depth = cell * (lanes ? 1.16 : 0.98);
+  /** Khay thứ i đứng sau bao nhiêu khay khác; đứng sau thì kê cao để món phía trước không che. */
+  const behind = (i: number) => (lanes ? n - 1 - i : 0);
+  const stair = cell * 0.42;
 
-  const units = script.groups.map((g, i) => ({ ...buildTray(h, g.count, rows, cell, felt(i)), prop: g.prop, count: g.count }));
+  const units = script.groups.map((g, i) => ({ ...buildTray(h, g.count, rows, cell, depth, behind(i) * stair, felt(i)), prop: g.prop, count: g.count }));
   const sum = units.reduce((w, u) => w + u.width, 0);
+  // điện thoại còn nhiều bàn trống phía trước: dời đồ ra gần bé, chừa khoảng trống dưới chân Annie
+  const z = area.z + (slim ? 0.9 : lanes ? 0.7 : 0) + ((rows - 1) * cell) / 2 + (lanes ? ((n - 1) / 2) * (depth + spread) : 0);
   /** Tâm từng khay khi khít nhau / khi tách rời. */
   const centers = (gap: number) => {
-    let x = area.cx - (basket ? 1.15 : 0) - (sum + gap * (n - 1)) / 2;
+    if (lanes) return units.map((_, i) => V(area.cx, 0, z + ((n - 1) / 2 - behind(i)) * (depth + gap)));
+    let x = area.cx - (basket && !slim ? 1.15 : 0) - (sum + gap * (n - 1)) / 2;
     return units.map((u) => {
       const c = x + u.width / 2;
       x += u.width + gap;
-      return c;
+      return V(c, 0, z);
     });
   };
   const joined = centers(0);
   const apart = centers(spread);
-  const z = area.z + ((rows - 1) * cell) / 2;
   const actors = units.map((u, i) => {
-    u.group.position.set((split ? joined : n > 1 ? apart : joined)[i]!, 0, z);
+    u.group.position.copy((split || n === 1 ? joined : apart)[i]!);
     group.add(u.group);
     return u.seats.map((s) => {
       const a = Actor.crowd(u.prop, cell * 0.86, total).at(s.x, s.y, s.z).hide();
@@ -117,7 +143,7 @@ function trays(h: Hand, split: boolean): Show {
   });
   const flat = actors.flat();
   const grounds = units.map((u, i) => groundShadows(u.group, actors[i]!));
-  const mid = (i: number) => V(units[i]!.group.position.x, 0.8, z);
+  const mid = (i: number) => units[i]!.group.position.clone().setY(0.8 + behind(i) * stair);
 
   const arrive = (i: number, budget: number) => {
     reel.push({ dur: 0, end: () => focus(mid(i)) });
@@ -130,7 +156,8 @@ function trays(h: Hand, split: boolean): Show {
   const bag = new THREE.Group();
   if (basket) {
     const size = Math.min(1.05, 0.7 + script.takeAway * 0.05);
-    pot = V(joined[0]! + units[0]!.width / 2 + 0.55 + size, 0, z + 0.25);
+    const edge = joined[0]!.x + units[0]!.width / 2;
+    pot = slim ? V(Math.min(edge, area.cx + area.half) - size, 0, z + depth / 2 + size + 1.1) : V(edge + 0.55 + size, 0, z + 0.25);
     wicker(bag, h, size, size * 0.95, 0xd8a25c);
     bag.position.copy(pot);
     group.add(bag);
@@ -160,8 +187,7 @@ function trays(h: Hand, split: boolean): Show {
   const merge = (gapless: boolean) => {
     reel.push({ dur: 0, end: () => focus(null) });
     units.forEach((u, i) => {
-      const to = (gapless ? joined : apart)[i]!;
-      reel.push(slide(u.group, () => to, 0.75));
+      reel.push(slide(u.group, (gapless ? joined : apart)[i]!, 0.75));
     });
     if (gapless) reel.push({ dur: 0, end: () => flat.forEach((a) => a.thud(0.5)) });
   };
@@ -174,10 +200,13 @@ function trays(h: Hand, split: boolean): Show {
     return true;
   };
 
-  const left = Math.min(...apart.map((c, i) => c - units[i]!.width / 2));
-  const right = basket ? pot!.x + (bag.userData.radius as number) + 0.1 : Math.max(...apart.map((c, i) => c + units[i]!.width / 2));
-  const top = 0.2 + (rows - 1) * cell * 0.4 + cell;
-  const box = new THREE.Box3(V(Math.min(left, area.cx - area.half * 0.7), 0, z - (rows - 0.5) * cell), V(Math.max(right, area.cx + area.half * 0.7), Math.max(top, 2.2), z + cell * 0.55));
+  const left = Math.min(...apart.map((c, i) => c.x - units[i]!.width / 2));
+  const reach = basket ? (bag.userData.radius as number) + 0.1 : 0;
+  const right = Math.max(...apart.map((c, i) => c.x + units[i]!.width / 2), basket ? pot!.x + reach : -Infinity);
+  const top = 0.2 + (rows - 1) * cell * 0.4 + behind(0) * stair + cell;
+  const back = Math.min(...apart.map((c) => c.z)) - (rows - 1) * depth - depth / 2;
+  const front = Math.max(...apart.map((c) => c.z + cell * 0.55), basket && slim ? pot!.z + reach : -Infinity);
+  const box = new THREE.Box3(V(Math.min(left, area.cx - area.half * 0.7), 0, back), V(Math.max(right, area.cx + area.half * 0.7), Math.max(top, 2.2), front));
 
   return {
     group,
@@ -190,7 +219,7 @@ function trays(h: Hand, split: boolean): Show {
         // mỗi nhịp một phần tách ra
         for (const k of h.script.beats[i]!.items) {
           const moved = once(`part${k}`, () => {
-            reel.push({ dur: 0, end: () => focus(mid(k)) }, slide(units[k]!.group, () => apart[k]!, 0.8));
+            reel.push({ dur: 0, end: () => focus(mid(k)) }, slide(units[k]!.group, apart[k]!, 0.8));
           });
           if (!moved && !last) countOff(reel, actors[k]!, 1.6);
           fresh ||= moved;

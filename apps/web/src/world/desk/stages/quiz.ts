@@ -1,7 +1,7 @@
 /**
  * Hàng đáp án: 2–4 vật thật đứng trước mặt bé. Số là khối gỗ mỗi khối một màu có chấm đếm được,
  * vật là chính vật đó trên bục gỗ, chữ là khối chữ cái.
- * Đúng: khối nhảy lên, bạn khác lùi lại. Sai: lắc nhẹ rồi lùi một bước; sai hai lần thì đáp án đúng nhún nhảy gợi ý.
+ * Đúng: khối nhảy lên, bạn khác lùi lại. Sai: lắc nhẹ, lùi một bước và tối đi tới hết câu đố; sai hai lần thì đáp án đúng nhún nhảy gợi ý.
  */
 import * as THREE from "three";
 import type { StageChoice, StageQuiz } from "@proannie/edukit/stage";
@@ -16,6 +16,43 @@ import type { Reel } from "./reel";
 import { shapeSolid } from "./solids";
 
 const HINT_AFTER = 2;
+/** Khối đã thử còn chừng này màu (đỏ, lục, lam): đủ tối để biết "cái này thử rồi", vẫn đọc được số. */
+const TRIED = new THREE.Color(0.4, 0.37, 0.36);
+const PLAIN = new THREE.Color(1, 1, 1);
+
+/** Làm tối riêng một khối. Vật liệu dùng chung nên phải tách bản riêng; giữ nguyên khóa chương trình để GPU không phải dịch lại. */
+class Dimmer {
+  private readonly kept: { mesh: THREE.Mesh; own: THREE.Material; copy: THREE.Material; base: THREE.Color }[] = [];
+  private k = 0;
+
+  constructor(root: THREE.Object3D) {
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || mesh.userData.ghost || Array.isArray(mesh.material) || !("color" in mesh.material)) return;
+      const own = mesh.material;
+      const copy = own.clone();
+      copy.onBeforeCompile = own.onBeforeCompile;
+      copy.customProgramCacheKey = own.customProgramCacheKey;
+      mesh.material = copy;
+      this.kept.push({ mesh, own, copy, base: (own as THREE.MeshStandardMaterial).color.clone() });
+    });
+  }
+
+  tick(dt: number, still: boolean): void {
+    if (this.k === 1) return;
+    this.k = still || this.k > 0.995 ? 1 : mix(this.k, 1, 1 - Math.exp(-dt * 5));
+    for (const { copy, base } of this.kept) (copy as THREE.MeshStandardMaterial).color.copy(PLAIN).lerp(TRIED, this.k).multiply(base);
+  }
+
+  /** Trả vật liệu gốc về chỗ cũ (ai dựng thì người đó dọn), chỉ bỏ bản riêng. */
+  dispose(): void {
+    for (const { mesh, own, copy } of this.kept) {
+      mesh.material = own;
+      copy.dispose();
+    }
+  }
+}
+
 /** [bề ngang khối, khoảng cách tâm] sao cho mỗi khối ≥ 96 px trên máy nhỏ nhất của khổ đó. */
 const ROW: Record<DeskLayout, [number, number]> = { wide: [1.62, 2.35], tall: [1.95, 2.7], slim: [1.98, 2.34] };
 
@@ -24,7 +61,7 @@ export class QuizRow {
   readonly box = new THREE.Box3();
   /** Khóa các vật làm đáp án. */
   readonly props: string[];
-  private readonly slots: { actor: Actor; holder: THREE.Group; home: THREE.Vector3; back: number; backGoal: number }[] = [];
+  private readonly slots: { actor: Actor; holder: THREE.Group; home: THREE.Vector3; back: number; backGoal: number; tried?: Dimmer }[] = [];
   private readonly faces: LetterFace[] = [];
   private readonly spots: DeskTouchable[];
   private open = false;
@@ -156,7 +193,8 @@ export class QuizRow {
       return true;
     }
     slot.actor.shake();
-    slot.backGoal = 0.3;
+    slot.backGoal = 0.2;
+    slot.tried ??= new Dimmer(slot.actor.body);
     if (++this.wrong >= HINT_AFTER) this.hintAt = 1e-6;
     return false;
   }
@@ -164,6 +202,7 @@ export class QuizRow {
   tick(dt: number, still: boolean): void {
     for (const s of this.slots) {
       s.actor.tick(dt);
+      s.tried?.tick(dt, still);
       s.back = still ? s.backGoal : mix(s.back, s.backGoal, 1 - Math.exp(-dt * 6));
       s.holder.position.z = s.home.z - s.back;
     }
@@ -178,6 +217,7 @@ export class QuizRow {
   }
 
   dispose(): void {
+    this.slots.forEach((s) => s.tried?.dispose());
     this.faces.forEach((f) => f.dispose());
   }
 }

@@ -87,6 +87,8 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   const [noMic] = useState(() => noMicAsked || (typeof window !== "undefined" && !micAllowed()));
   const t = useTalk({ forceMock, noMic, createSession });
   const [nudge, setNudge] = useState(false);
+  /** Tăng mỗi lần bé chạm cốc mà lời dặn vẫn vậy: Annie nói lại, không để cú chạm rơi vào im lặng. */
+  const [sayAgain, setSayAgain] = useState(0);
   const lastCup = useRef(0);
   const [captions, setCaptions] = useState(true);
   const [info, setInfo] = useState(false);
@@ -128,7 +130,7 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     if (!nudge) return;
     const timer = setTimeout(() => setNudge(false), NUDGE_MS);
     return () => clearTimeout(timer);
-  }, [nudge]);
+  }, [nudge, sayAgain]);
 
   const toggleCaptions = () => {
     setCaptions((c) => {
@@ -150,8 +152,6 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     opener.current = document.activeElement as HTMLElement | null;
     moveOn();
     t.leave();
-    t.cancelTurn();
-    if (speaking || t.voiceState === "thinking") t.interrupt();
     ls.setPaused(true);
     setInfo(true);
   };
@@ -195,7 +195,11 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     // Không mic (ba mẹ tắt, hoặc trình duyệt chặn): không bao giờ xin lại từ tay bé.
     if (t.textOnly && t.mode === "live") {
       if (speaking) return t.interrupt();
-      return setNudge(true);
+      setNudge(true);
+      setSayAgain((n) => n + 1);
+      // Đứt mạng: "chạm vào cốc để thử lại" phải thử lại thật. Mic bị chặn thì chỉ nhắc lại, không xin nữa.
+      if (t.error && t.error.code !== "mic_denied") t.reconnect();
+      return;
     }
     // Mock không có mic: chạm cốc chỉ để thôi báo lỗi.
     if (t.error?.code === "mic_denied") return t.typingFallback();
@@ -209,8 +213,6 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     if (doing) return ls.tap("home");
     moveOn();
     t.leave();
-    t.cancelTurn();
-    if (speaking || t.voiceState === "thinking") t.interrupt();
     setPutAway(t.planId);
   };
   const choose = (choice: StageChoice, index: number) => {
@@ -302,7 +304,7 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     telling.current = true;
     teller.say(guide, () => void (telling.current = false));
     return hush;
-  }, [guide, teller, hush]);
+  }, [guide, sayAgain, teller, hush]);
   useEffect(() => {
     if (speaking) setNudge(false);
   }, [speaking]);
@@ -491,10 +493,10 @@ function InfoModal({ onClose, mode, noMic, captions, onCaptions, drafts }: InfoM
           <strong>{TRIAL_NOTICE}.</strong>
         </p>
         {mode === "mock" ? <p className="dk-mock">Đang ở chế độ thử nghiệm: Annie trả lời bằng kịch bản mẫu ngay trên máy.</p> : null}
-        {mode === "live" && noMic ? <p>Đang không dùng mic: bé chạm món trên bàn, câu hỏi bằng chữ được gửi tới Google (Gemini).</p> : null}
-        {mode === "live" && !noMic ? <p>Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé.</p> : null}
+        {mode === "live" && noMic ? <p>Đang không dùng mic: người dùng thử chạm món trên bàn, câu hỏi bằng chữ được gửi tới Google (Gemini).</p> : null}
+        {mode === "live" && !noMic ? <p>Giọng người dùng thử được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói.</p> : null}
         {mode === "live" && LISTEN && !noMic ? (
-          <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie chờ bé. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”.</p>
+          <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie đang chờ người dùng thử. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”.</p>
         ) : null}
         {mode === "live" ? (
           <p>
@@ -509,7 +511,7 @@ function InfoModal({ onClose, mode, noMic, captions, onCaptions, drafts }: InfoM
         </label>
         <label className="dk-check">
           <input type="checkbox" checked={!noMic} onChange={toggleMic} />
-          Dùng mic để bé nói với Annie
+          Dùng mic để người dùng thử nói với Annie
         </label>
         <p className="dk-legal">Theo Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025. Muốn rút lại đồng ý: chọn “Xem lại màn hình đồng ý” bên dưới.</p>
         <button type="button" className="dk-btn dk-btn--main" onClick={onClose} autoFocus>

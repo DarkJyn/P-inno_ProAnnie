@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CameraRig, cornersOf, fitCamera } from "@/world/desk/camera";
 import { gripGeometry } from "@/world/desk/annieParts/bodyShape";
 import { blink } from "@/world/desk/annieParts/acting";
-import { createDeskAnnie } from "@/world/desk/annie";
+import { HELD_AT, HELD_HOP, createDeskAnnie } from "@/world/desk/annie";
 import { ANNIE_CUP, CUP, findSpot, looseString } from "@/world/desk/controls";
 import { thinShadows } from "@/world/desk/kit";
 import { LIP_PAD, MIN_TOUCH, hull, layoutOf, lipHeight, lipInset, overlapDepth, tidyHotspots } from "@/world/desk/layout";
@@ -171,6 +171,25 @@ describe("tay Annie cầm cốc", () => {
     expect(nearest).toBeGreaterThan(-0.002);
     expect(nearest).toBeLessThan(0.02);
   });
+});
+
+describe("Annie giương lá sen", () => {
+  it("nhảy mừng vẫn giữ lá trong khoảng lõi đã chừa cho máy quay", () => {
+    const annie = createDeskAnnie();
+    const leaf = new THREE.Object3D();
+    annie.hold(leaf);
+    annie.setState("happy");
+    annie.play("cheer", false, () => undefined);
+    let top = 0;
+    for (let t = 0; t < 4; t += 0.02) {
+      annie.update(t, 0.02);
+      annie.group.updateMatrixWorld(true);
+      top = Math.max(top, leaf.getWorldPosition(new THREE.Vector3()).y);
+    }
+    annie.dispose();
+    expect(top).toBeGreaterThan(1.5);
+    expect(top).toBeLessThan(HELD_AT.y + HELD_HOP * 1.5);
+  }, 30_000);
 });
 
 describe("dây nối hai cốc", () => {

@@ -2,7 +2,7 @@
 /** v2: bản thử chỉ dành cho người lớn (điều khoản Gemini), nên ai đã đồng ý bản v1 được hỏi lại. */
 export const CONSENT_KEY = "proannie.parentConsent.v2";
 
-export const TRIAL_NOTICE = "Bản thử nghiệm, hiện chỉ dành cho người lớn dùng thử";
+export const TRIAL_NOTICE = "Bản thử nghiệm chỉ dành cho người lớn, trẻ em chưa được dùng";
 
 export function hasConsent(): boolean {
   try {

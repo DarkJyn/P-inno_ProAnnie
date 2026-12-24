@@ -22,6 +22,11 @@ const HEAD_UP = 0.86;
 const HEAD_Y = NECK_Y + HEAD_UP;
 const BALL_R = 0.34;
 const GREET_S = 2.6;
+/** Giương vật cao (lá sen): cổ tay phải đứng yên ở đây, vui mấy cũng chỉ nhún nhẹ, để tán lá không vọt khỏi màn hình. */
+const HOLD_UP = { x: 0.92, y: 1.72, z: 0.62 };
+export const HELD_HOP = 0.08;
+/** Gốc của vật đang giương so với đế giày (cỡ 1), để lõi chừa chỗ cho máy quay. */
+export const HELD_AT = new THREE.Vector3(HOLD_UP.x + 0.08, HOLD_UP.y + 0.1, HOLD_UP.z + 0.17);
 
 type Spring = { x: number; v: number };
 const spring = (s: Spring, goal: number, k: number, c: number, dt: number) => {
@@ -306,6 +311,8 @@ export function createDeskAnnie(): DeskAnnie {
     return live ? pose : null;
   }
 
+  const raised = (T: number): Point => [HOLD_UP.x, HOLD_UP.y + 0.02 * Math.sin(T * 2), HOLD_UP.z];
+
   function update(t: number, dtRaw: number) {
     if (disposed) return;
     const dt = clamp(dtRaw, 0, 0.1);
@@ -318,9 +325,13 @@ export function createDeskAnnie(): DeskAnnie {
 
     const goal = act(state, T, { since, holding: !!held, greet: !still && state === "idle" && clock < greetUntil && !move && !point });
     if (handSide() < 0) mirror(goal);
-    if (held && state !== "listening") goal[handSide() > 0 ? "wristR" : "wristL"] = cup ? [1.0 * handSide(), 1.6 + 0.02 * Math.sin(T * 2), 0.34] : [0.92, 1.72 + 0.02 * Math.sin(T * 2), 0.62];
+    if (held && state !== "listening") goal[handSide() > 0 ? "wristR" : "wristL"] = cup ? [1.0 * handSide(), 1.6 + 0.02 * Math.sin(T * 2), 0.34] : raised(T);
     aim(goal);
     const pose = applyMove(goal, dt);
+    if (held && !cup) {
+      goal.wristR = raised(T);
+      goal.hop = Math.min(goal.hop, HELD_HOP);
+    }
 
     const snap = still || fresh;
     const k = snap ? 1 : 1 - Math.exp(-dt * (pose ? 16 : 8.5));

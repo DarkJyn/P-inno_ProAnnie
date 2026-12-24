@@ -234,3 +234,33 @@ describe("useTalk: món chạm lúc chưa sẵn / lúc Annie đang nghĩ", () =>
     expect(s.sendText).not.toHaveBeenCalled();
   });
 });
+
+describe("useTalk: nhờ Annie đọc lại câu đố thì đáp án luôn mở lại", () => {
+  const cases: Record<string, VoiceState[]> = {
+    "mất mạng": ["thinking", "error"],
+    "phiên đóng": ["thinking", "idle"],
+    "lượt không có tiếng": ["thinking", "listening"],
+    "không bao giờ trả lời": ["thinking"],
+    "đọc lại bình thường": ["thinking", "speaking", "listening"],
+  };
+  it.each(Object.entries(cases))("%s", async (_name, states) => {
+    const { s, r, answer } = await answered();
+    s.setState("speaking");
+    s.setState("listening");
+    vi.useFakeTimers();
+    try {
+      answer(wrong);
+      s.setState("thinking");
+      s.setState("speaking");
+      act(() => vi.advanceTimersByTime(7900));
+      s.setState("listening");
+      expect(s.sendText).toHaveBeenCalledTimes(2); // kết quả, rồi lời nhờ đọc lại
+      expect(r.result.current.quizOpen).toBe(false);
+      for (const st of states) s.setState(st);
+      act(() => vi.advanceTimersByTime(8100));
+      expect(r.result.current.quizOpen).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

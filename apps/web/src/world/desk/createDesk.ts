@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import type { AnnieState } from "@proannie/edukit";
-import { createDeskAnnie } from "./annie";
+import { HELD_AT, HELD_HOP, createDeskAnnie } from "./annie";
 import type { GripShape } from "./annieParts/bodyShape";
 import { CameraRig, SpringVec, cornersOf, fitCamera, screenPoints, type Insets } from "./camera";
 import { ANNIE_CUP, CUP, Controls, boxAt, REST_LEAN, findSpot, liftCup, seatCup, seatOnDesk, type CupSeat, type Seat } from "./controls";
@@ -58,6 +58,14 @@ const SHRINK_SPREAD = 0.06;
 const TALL_SHARE = { min: 0.32, max: 0.42, front: 0.36 };
 /** Màn dọc: đầu Annie được lấn lên mép dưới của bài chừng này phần chiều cao bài, để hai bên thành một nhóm. Cảnh thiên nhiên diễn ngay mặt trước nên không lấn. */
 const LAP = 0.1;
+/** Đỉnh búi tóc ở tư thế cao nhất: đầu ngoảnh nghiêng, đang nhảy mừng. */
+const BUN_TOP = 5.25;
+/** Màn dọc: phải thấy một khoảng bàn (phần chiều cao màn) giữa búi tóc và mép khay, tấm lót. */
+const BUN_GAP = 0.012;
+/** Khoảng tường giữa nhà treo và cảnh bên dưới, px. */
+const HOUSE_GAP = 32;
+/** Cốc nhỏ của Annie cách cốc lớn và bàn tay chừng này px thì cả hai mới rõ dáng. */
+const NEST_GAP = 8;
 /** Cốc của Annie nghỉ cách tâm người chừng này (cỡ 1). */
 const REST_X = 1.12;
 
@@ -90,6 +98,12 @@ interface Target {
 }
 
 const backOut = (u: number) => 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+
+/** Chừa quanh vật: chạm sát mép vật không phải là chạm chỗ trống. */
+const NEAR_PX = 16;
+/** Tì tay lâu hơn ngần này thì cú chạm mới được ưu tiên. */
+const REST_MS = 600;
+const EMPTY = "(trống)";
 
 export const createDesk: CreateDesk = (canvas, opts) => {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -173,6 +187,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         if (!alive()) return;
         const a = self();
         const taller = !!a && !!a.held !== !!o;
+        if (o && !heldBoxes.has(o)) heldBoxes.set(o, new THREE.Box3().setFromObject(o));
         if (a) a.held = o;
         else heldEarly = o;
         syncHands();
@@ -194,6 +209,9 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       invalidate: () => alive() && self() !== null && frameScene(false),
     };
   }
+
+  /** Hộp của vật cầm tay trong hệ của chính nó, đo một lần trước khi vào tay Annie. */
+  const heldBoxes = new WeakMap<THREE.Object3D, THREE.Box3>();
 
   /** Vật bộ cảnh đưa cho Annie ngay trong lúc dựng, khi `Active` chưa có. */
   let heldEarly: THREE.Object3D | null = null;
@@ -353,8 +371,12 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   }
 
   function restAnnieCup() {
-    if (!current || controls.annieCup.parent !== controls.world) return;
-    const a = stand;
+    if (current && controls.annieCup.parent === controls.world) findCupRest(stand);
+  }
+
+  /** Tìm chỗ nghỉ cho cốc nhỏ; trả về số px còn dính vào cốc lớn hoặc Annie (0 = thấy trọn dáng). */
+  function findCupRest(a: { at: THREE.Vector3; scale: number }): number {
+    if (!current) return 0;
     const side = cupSide();
     const s = 1.15 * a.scale;
     const wide = a.at.y > 0.3 ? 1.95 : REST_X;
@@ -365,21 +387,25 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     const { min, max } = current.set.staging.frame;
     const solid = current.shot.type === "stage" || current.shot.type === "board" || current.shot.type === "show";
     let best = Infinity;
-    for (const dx of [0, 0.15, 0.3, 0.45, 0.6, -0.15, -0.3]) {
-      for (const dz of [0, 0.3, 0.6, 0.9, 1.2, 1.5, -0.4, -0.8, -1.2]) {
+    let clump = 0;
+    for (const dx of [0, 0.15, 0.3, 0.45, 0.6, -0.15, -0.3, -0.6, -0.9, -1.2]) {
+      for (const dz of [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.9, -0.4, -0.8, -1.2]) {
         const x = a.at.x + side * (wide + dx) * a.scale;
         const z = a.at.z + (0.35 + dz) * a.scale;
         const seen = boundsOf(hullOf(cornersOf(new THREE.Box3(V(x - lid, 0, z - lid * 0.7), V(x + lid, y * 1.8, z + lid * 0.7)))));
-        const hidden = overlapDepth(grow(seen, 2), cupHull) + (a.at.y > 0.3 ? 0 : overlapDepth(seen, body));
-        const off = Math.max(0, 4 - seen.x, seen.x + seen.w - W + 4, seen.y + seen.h - (H - lip) + 4);
+        const roomy = grow(seen, NEST_GAP);
+        const hidden = overlapDepth(roomy, cupHull) + (a.at.y > 0.3 ? 0 : overlapDepth(roomy, body));
+        const off = Math.max(0, 4 - seen.x, seen.x + seen.w - W + 4, (seen.y + seen.h - (H - lip) + 8) * 3); // mép bàn không được cắt đáy cốc
         const under = solid && x > min.x - lid && x < max.x + lid && z > min.z - lid && z < max.z + lid ? 60 : 0;
         const cost = Math.hypot(dx, dz * 0.7) + hidden + off + under;
         if (cost >= best) continue;
         best = cost;
+        clump = hidden + off;
         cupRest.position.set(x, y, z);
       }
     }
     cupRest.scale = s;
+    return clump;
   }
 
   // ------------------------------------------------------------ dàn khung
@@ -387,6 +413,15 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   const hullOf = (points: THREE.Vector3[]) => hull(points.map((p) => rig.toScreen(p)));
   const annieBox = (at: THREE.Vector3, s: number) =>
     new THREE.Box3(V(at.x - ANNIE.half * s, at.y, at.z - ANNIE.depth * s), V(at.x + ANNIE.half * s, at.y + ANNIE.height * s, at.z + ANNIE.depth * s));
+
+  /** Các góc của vật Annie đang giương lên (lá sen), kể cả lúc nhún; rỗng khi tay không. */
+  function heldCorners(at: THREE.Vector3, yaw: number, s: number): THREE.Vector3[] {
+    const b = current?.held && heldBoxes.get(current.held);
+    if (!b) return [];
+    const top = b.clone();
+    top.max.y += HELD_HOP * 1.5;
+    return cornersOf(top).map((p) => p.add(HELD_AT).multiplyScalar(s).applyAxisAngle(V(0, 1, 0), yaw).add(at));
+  }
 
   /** Hình bóng đứng của Annie trên màn hình: vai và tay, không kể khoảng đệm quanh người. */
   function silhouette(at: THREE.Vector3, s: number, height: number): Pt[] {
@@ -430,7 +465,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
 
   function frameScene(snap: boolean) {
     if (!current || W < 2) return;
-    const { set, shot } = current;
+    const { set, shot, held } = current;
     const listening = controls.cupMode === "listening";
     const closeUp = listening && shot.type === "home";
     const st = set.staging;
@@ -469,10 +504,10 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       const front = upright && at.z > (st.frame.min.z + st.frame.max.z) / 2;
       const row = layout !== "wide" && shot.type !== "home" && !front ? cupPx + GAP : 0;
       const insets: Insets =
-        layout === "wide" ? { top: 18, bottom: lip + 14, left: 22, right: 22 } : { top: 26, bottom: lip + 14 + row, left: 14, right: 14 };
+        layout === "wide" ? { top: held ? Math.max(18, H * 0.03) : 18, bottom: lip + 14, left: 22, right: 22 } : { top: 26, bottom: lip + 14 + row, left: 14, right: 14 };
       const solve = () => {
         rig.aim(
-          fitCamera([...cornersOf(st.frame), ...cornersOf(box)], { width: W, height: H, fov, pitch: st.pitch ?? 0.3, insets, biasY: layout === "wide" ? 0.62 : 0.55 }),
+          fitCamera([...cornersOf(st.frame), ...cornersOf(box), ...heldCorners(at, st.annie.yaw, scale)], { width: W, height: H, fov, pitch: st.pitch ?? 0.3, insets, biasY: layout === "wide" ? 0.62 : 0.55 }),
           false,
         );
       };
@@ -506,6 +541,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
       };
       /** Màn dọc: kéo Annie lên sát mép dưới của bài, cỡ gần như nhau ở mọi cảnh, và không rộng hơn bài. */
       let inward = 1;
+      /** Cốc và Annie chen nhau ở góc thì bạn ấy nhỏ lại một chút, khoảng 6%. */
+      let share = TALL_SHARE.front;
       const gather = () => {
         const { frame } = st;
         const middle = (frame.min.x + frame.max.x) / 2;
@@ -516,12 +553,14 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         };
         // đang có vật để chọn thì không lấn chút nào: chúng nằm ngay mép trước và có thể còn đang mọc, chưa đo được
         const action = shot.type === "stage" && shot.script?.stage === "nature";
-        const lap = action ? -0.04 : set.touchables().some((x) => x.tap?.on === "choice") ? 0 : LAP;
+        // khay cảnh và tấm lót nằm bẹt: búi tóc phải cách hẳn mép dưới, cả khi Annie ngoảnh đầu hay nhún
+        const flat = action || frame.max.y - frame.min.y < (frame.max.z - frame.min.z) * 0.7;
+        const lap = flat ? 0 : set.touchables().some((x) => x.tap?.on === "choice") ? 0 : LAP;
         for (let i = 0; i < 9; i++) {
-          scale *= clamp((usable * TALL_SHARE.front) / (ANNIE.height * scale * rig.pxPerUnit(at)), 0.75, 1.35);
+          scale *= clamp((usable * share) / (ANNIE.height * scale * rig.pxPerUnit(at)), 0.75, 1.35);
           at.x = middle + away * inward * Math.min(aside, Math.max(0, (frame.max.x - frame.min.x) / 2 - 1.1 * scale));
           const subject = boundsOf(hullOf(cornersOf(frame)));
-          const head = boundsOf(silhouette(at, scale, ANNIE.height)).y;
+          const head = boundsOf(silhouette(at, scale, flat ? BUN_TOP : ANNIE.height)).y - (flat ? H * BUN_GAP : 0);
           const perUnit = rig.toScreen(V(at.x, at.y, at.z + 0.5))[1] - rig.toScreen(at)[1];
           const down = subject.y + subject.h * (1 - lap) - head;
           at.z = Math.max(frame.max.z + 0.75 * scale, at.z + clamp((down / Math.max(4, perUnit)) * 0.5, -3, 3));
@@ -551,19 +590,25 @@ export const createDesk: CreateDesk = (canvas, opts) => {
           // màn ngang đủ rộng: chừa cả thân cốc, kẻo tay Annie đè lên
           const cupHit = pressed(layout === "wide" ? withBase(boxAt(cupAt, cupPx, GAP / 2)) : boxAt(cupAt, cupPx, GAP / 2));
           const bellHit = pressed(boxAt(bellAt, bellPx, GAP / 2));
-          const houseHit = pressed(grow(nearRects.house, 4));
+          const houseHit = pressed(grow(nearRects.house, layout === "wide" ? 4 : HOUSE_GAP / 2));
           const keyHit = pressed(grow(nearRects.key, 4));
-          if (Math.max(cupHit, bellHit) <= 1 && houseHit <= 0 && keyHit <= 0) break;
+          const clear = Math.max(cupHit, bellHit) <= 1 && houseHit <= 0 && keyHit <= 0;
+          // cốc nhỏ của Annie cũng cần một chỗ riêng giữa bàn tay và cốc lớn
+          cupRect = boxAt(cupAt, cupPx);
+          cupHull = outline({ ...seatCup(rig, cupAt[0], cupAt[1], cupPx, REST_LEAN), lifted: false });
+          const crowded = findCupRest({ at, scale }) > 1 || overlapDepth(boundsOf(cupHull), things[0]!) > 1;
+          if (clear && !crowded) break;
           if (layout === "wide") {
-            if (cupHit > 1) insets.right += 22;
+            if (cupHit > 1 || crowded) insets.right += 22;
             if (bellHit > 1) insets.left += 22;
             if (houseHit > 0) insets.left += 16;
             if (keyHit > 0) insets.right += 12;
             if (houseHit > 0 || keyHit > 0) insets.top += 6;
           } else {
-            // màn dọc: Annie nép vào giữa trước (có người lớn đứng cạnh thì chỉ nép một nửa), chưa đủ mới nâng cả nhóm lên
-            if (front && inward > (shot.adult ? 0.45 : 0)) inward = Math.max(0, inward - 0.17);
-            else if (Math.max(cupHit, bellHit) > 1) insets.bottom += 16;
+            // màn dọc: Annie nép vào giữa trước (có người lớn đứng cạnh thì chỉ nép một phần ba), chưa đủ mới nâng cả nhóm lên
+            if (front && (crowded || Math.max(cupHit, bellHit) > 1) && inward > (shot.adult ? 0.7 : 0)) inward = Math.max(0, inward - 0.17);
+            else if (crowded && front && share > TALL_SHARE.front * 0.95) share -= TALL_SHARE.front * 0.03;
+            else if (crowded || Math.max(cupHit, bellHit) > 1) insets.bottom += 16;
             if (houseHit > 0 || keyHit > 0) insets.top += 16;
           }
           continue;
@@ -574,13 +619,13 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         const onLeft = annieX <= W / 2 + 4;
         // chừa một dải bàn trước miệng cốc cho vũng sáng tan hết trước mép bàn
         const floor = usable - cupPx * 0.64;
-        // màn dọc: cốc đứng ngay cạnh Annie, phía còn trống
-        const beside = annieX + (onLeft ? 1 : -1) * (a.w / 2 + cupPx * 0.6);
+        // màn dọc: cốc đứng cạnh Annie, phía còn trống, chừa chỗ cho cốc nhỏ ở giữa
+        const beside = annieX + (onLeft ? 1 : -1) * (a.w / 2 + cupPx * 0.9);
         const cupWant: Pt = [shot.type === "home" ? W / 2 : front ? beside : annieX, shot.type === "aside" ? Math.min(floor, a.y + a.h + cupPx * 1.1) : floor];
         const c = findSpot(cupPx + GAP, area, cupWant, blocks);
         cupAt = c.at;
-        const corner = (r: Rect) => Math.max(...blocks.map((p) => overlapDepth(grow(r, 4), p)));
-        const hitHouse = cornerHouse ? corner(nearRects.house) : 0;
+        const corner = (r: Rect, by = 4) => Math.max(...blocks.map((p) => overlapDepth(grow(r, by), p)));
+        const hitHouse = cornerHouse ? corner(nearRects.house, upright ? HOUSE_GAP : 4) : 0;
         const hitKey = corner(nearRects.key);
         // cốc phải ở cạnh Annie để dây ngắn, không vắt ngang trước bài
         const cupBad = c.depth > 1 || (layout === "wide" && shot.type !== "home" && Math.abs(cupAt[0] - annieX) > a.w / 2 + cupPx * 1.15);
@@ -715,7 +760,11 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     // trúng đúng hình trước, rồi mới tới vùng chạm rộng hơn cho ngón tay bé
     const roots = new Map<THREE.Object3D, string>();
     for (const t of touchables()) roots.set(t.object, t.id);
-    if (controlsOn) roots.set(controls.cup, "cup");
+    if (controlsOn) {
+      roots.set(controls.cup, "cup");
+      roots.set(controls.annieCup, "cup"); // cốc nhỏ của Annie cũng là cốc, kể cả lúc cô cầm
+      roots.set(annie.group, "annie"); // chạm tay, chân Annie cũng là chạm Annie
+    }
     if (controlsOn && controls.bell.visible) roots.set(controls.bell, "bell");
     raycaster.set(rig.live.position, rig.ray(x, y, rig.live).direction);
     raycaster.camera = rig.live;
@@ -738,10 +787,16 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   }
 
   function onDown(e: PointerEvent) {
-    if (dead || press || e.button > 0) return;
+    if (dead || e.button > 0) return;
+    // Bé hay tì tay lên máy: ngón giữ lâu nhường cho cú chạm mới, và thôi được tính là chạm.
+    if (press && (press.id === "key" || performance.now() - press.at < REST_MS)) return;
     const [x, y] = local(e);
     const hit = pick(x, y);
-    if (!hit) return;
+    if (!hit) {
+      const near = spots.some((s) => inside({ x: s.x - NEAR_PX, y: s.y - NEAR_PX, w: s.w + NEAR_PX * 2, h: s.h + NEAR_PX * 2 }, x, y));
+      press = spots.length && !near ? { id: EMPTY, tap: null, pointer: e.pointerId, at: performance.now(), x, y } : null;
+      return;
+    }
     // phản hồi nhìn thấy ngay ở khung hình kế tiếp
     if (hit.bounce) bounces.set(hit.bounce, performance.now());
     hit.onTouch?.();
@@ -757,9 +812,11 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     const p = press;
     press = null;
     controls.keyHold = 0;
-    if (!p.tap || p.id === "key") return; // chìa khoá báo khi giữ đủ một giây
+    if (p.id === "key") return; // chìa khoá báo khi giữ đủ một giây
     const [x, y] = local(e);
-    if (Math.hypot(x - p.x, y - p.y) < 80) opts.onTap(p.tap);
+    if (Math.hypot(x - p.x, y - p.y) >= 80) return;
+    if (p.id === EMPTY) opts.onEmptyTap?.();
+    else if (p.tap) opts.onTap(p.tap);
   }
 
   function onCancel(e: PointerEvent) {

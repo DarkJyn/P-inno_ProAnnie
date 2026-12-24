@@ -12,8 +12,8 @@ const CAPTIONS_KEY = "proannie.captions";
 
 const CONTROLS: [name: string, use: string][] = [
   ["Cốc giấy", "nói chuyện với Annie; trong bài làm là xin giúp"],
-  ["Chuông đồng", "bé làm xong rồi"],
-  ["Nhà nhỏ", "về bàn học"],
+  ["Chuông đồng", "báo đã làm xong"],
+  ["Nhà nhỏ", "về bàn học; trong bài làm là dừng bài"],
   ["Chìa khóa", "giữ một giây để mở thông tin cho ba mẹ"],
   ["Annie", "chạm khi Annie đang nói để ngắt lời"],
 ];
@@ -54,13 +54,13 @@ export function ParentsScreen() {
           <header className="dk-page-head">
             <h1>Góc ba mẹ</h1>
             <Link href="/talk" className="dk-btn">
-              Về bàn của bé
+              Về bàn học
             </Link>
           </header>
 
           <section aria-labelledby="pa-use">
-            <h2 id="pa-use">Bé dùng thế nào</h2>
-            <p>Đồ vật trên bàn là nút bấm. Bé không cần biết đọc.</p>
+            <h2 id="pa-use">Cách dùng</h2>
+            <p>Đồ vật trên bàn là nút bấm, không cần biết đọc.</p>
             <dl className="dk-terms">
               {CONTROLS.map(([name, use]) => (
                 <div key={name}>
@@ -82,7 +82,7 @@ export function ParentsScreen() {
                   setMic(!mic);
                 }}
               />
-              Dùng mic để bé nói với Annie
+              Dùng mic để người dùng thử nói với Annie
             </label>
           </section>
 

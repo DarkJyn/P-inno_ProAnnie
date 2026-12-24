@@ -225,6 +225,9 @@ export class LiveVoiceSession implements VoiceSession {
    * Phần audio còn lại của lượt này (server vẫn đang sinh) bị bỏ tới khi lượt kết thúc.
    */
   interrupt(): void {
+    // Đang kết nối (hay nối lại): câu chữ còn chờ cũng là thứ bé vừa bỏ. sendText() gọi vào đây trước khi
+    // xếp hàng, nên lúc chờ chỉ còn câu mới nhất (không bao giờ hai câu trả lời).
+    this.pendingTexts = [];
     const m = this.machine;
     if (m.state !== "speaking" && m.state !== "thinking") return;
     // Chỉ chờ lượt cũ khi server CHƯA đóng nó; đóng rồi (chỉ còn audio đệm tại máy) mà vẫn chờ

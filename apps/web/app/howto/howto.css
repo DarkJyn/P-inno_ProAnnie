@@ -118,14 +118,16 @@
   accent-color: var(--dk-coral);
   cursor: pointer;
 }
+/* bốn nút thành lưới 2 x 2: chữ trên nút không bao giờ gãy dòng */
 .ht-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .ht-controls .dk-btn {
-  flex: 1 1 130px;
+  padding-inline: 8px;
   font-size: 17px;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------ danh sách bước */

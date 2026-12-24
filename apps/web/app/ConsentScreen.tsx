@@ -11,7 +11,7 @@ const ASIDE: DeskShot = { type: "aside" };
 const POINTS = [
   "Giọng nói được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.",
   "ProAnnie KHÔNG lưu ghi âm và không lưu lời nói.",
-  "Có thể dừng Annie bất cứ lúc nào bằng cách chạm vào Annie hoặc chiếc cốc.",
+  "Dừng Annie bất cứ lúc nào: chạm vào Annie hoặc chiếc cốc. Đang làm bài cùng Annie thì chạm ngôi nhà nhỏ.",
 ];
 
 export function ConsentScreen() {
@@ -41,7 +41,7 @@ export function ConsentScreen() {
           <>
             <AnnieDesk shot={ASIDE} annie="idle" onReady={setWorld} />
             <section className="dk-paper dk-sheet" aria-labelledby="dk-consent-title">
-              {world === false ? <AnnieAvatar state="idle" size={96} /> : null}
+              {world === false ? <AnnieAvatar state="idle" size={72} /> : null}
               <h1 id="dk-consent-title">Đọc trước khi dùng thử</h1>
               <p>
                 <strong>{TRIAL_NOTICE}.</strong>

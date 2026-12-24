@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { lessonSchema } from "@proannie/contracts";
 import { PICTURE_KEYS } from "../../../../packages/edukit/src/pictures/keys";
-import { COMMON, isDraft, lessonLines, lessonsFor } from "@/lessons";
+import { COMMON, isDraft, lessonLines, lessonsFor, missingClips } from "@/lessons";
 import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
 import { finalizeGuide } from "@/howto/finalize";
 import { star } from "./fixtures";
@@ -16,7 +16,7 @@ const CLAIM = /khéo|gọn gàng|cẩn thận|sẵn sàng|nhẹ tay/i;
 describe("ba bài mẫu", () => {
   it("production chỉ nạp bài đã đạt; dev nạp cả nháp", () => {
     expect(all.map((l) => l.id)).toEqual(["cat", "house", "star"]);
-    expect(lessonsFor(true)).toEqual(all.filter((l) => !isDraft(l)));
+    expect(lessonsFor(true)).toEqual(all.filter((l) => !isDraft(l) && !missingClips(l).length));
   });
   it.each(all.map((l) => [l.id, l] as const))("%s hợp lệ, có tranh, không chê/giục/khẳng định", (_id, l) => {
     expect(lessonSchema.safeParse(l).error).toBeUndefined();

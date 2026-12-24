@@ -64,6 +64,8 @@ export interface DeskOptions {
   onTap(tap: DeskTap): void;
   onHotspots(spots: DeskHotspot[]): void;
   onDemoEnd(cue: number): void;
+  /** Chạm chỗ trống: không trúng (hay sát) vật nào, kể cả Annie và hai chiếc cốc. */
+  onEmptyTap?(): void;
   onLost(): void;
 }
 

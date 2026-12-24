@@ -162,13 +162,22 @@ export function sketchbook(m: Materials, W: number, H: number, legs: number): Sk
   const frame = new Parts();
   if (legs > 0.2) {
     const span = W * 0.33;
-    const long = legs + H + 0.55;
-    for (const s of [-1, 1]) frame.add(rbox(0.26, long / Math.cos(LEAN), 0.2, 0.08, 4), 0xc48a4f, { p: [s * span, (long / 2 - legs) * 1.0, -0.36], r: [0, 0, -s * 0.035] });
+    // trục hai chân trước nằm sau mặt sổ một đoạn và ngả theo sổ; chân cắm quá mặt bàn một chút để không hở khe
+    const axis = -0.36;
+    const crown = H + 0.55;
+    const ground = -(foot + axis * Math.sin(LEAN)) / Math.cos(LEAN);
+    const sole = ground - 0.16;
+    const splay = 0.035;
+    for (const s of [-1, 1]) frame.add(rbox(0.26, crown - sole, 0.2, 0.08, 4), 0xc48a4f, { p: [s * span, (crown + sole) / 2, axis], r: [0, 0, -s * splay] });
+    /** Chỗ chân chạm bàn, để đặt bóng đúng dưới chân. */
+    const footX = span - ((crown + sole) / 2 - ground) * splay;
+    const footZ = axis * Math.cos(LEAN) - ground * Math.sin(LEAN);
     frame.add(rbox(span * 2.1, 0.24, 0.16, 0.07, 4), 0xb97f46, { p: [0, -legs * 0.5, -0.33] });
     const legsMesh = frame.mesh(m.wood, board);
     legsMesh.position.y = 0;
     new Parts().add(rbox(0.24, legs + H * 0.8, 0.18, 0.08, 4), 0xa86f3c, { p: [0, (legs + H * 0.74) / 2, -2.02], r: [0.24, 0, 0] }).mesh(m.wood, group);
-    contact(group, [[-span * 1.05, 0.1, 0.42, 0.42, 0.6], [span * 1.05, 0.1, 0.42, 0.42, 0.6], [0, -2.6, 0.4, 0.4, 0.45], [0, -0.6, W * 0.5, 1.4, 0.3]]);
+    const feet = [-footX, footX].flatMap((x): [number, number, number, number, number][] => [[x, footZ, 0.26, 0.24, 0.75], [x + 0.06, footZ, 0.46, 0.4, 0.5]]);
+    contact(group, [...feet, [0, -2.72, 0.4, 0.4, 0.45], [0, -0.6, W * 0.5, 1.4, 0.3]]);
   } else {
     frame.add(rbox(1.5, H * 0.78, 0.16, 0.07, 4), 0xb98450, { p: [0, H * 0.35, -1.42], r: [0.24, 0, 0] });
     for (const s of [-1, 1]) frame.add(rbox(0.36, 0.16, 1.5, 0.07, 4), 0xb97f46, { p: [s * W * 0.36, 0.08, -0.32] });

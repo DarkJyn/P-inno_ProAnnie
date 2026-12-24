@@ -11,10 +11,6 @@ import type { AnnieMove } from "./annieMoves";
 import type { CupMode, DeskHandle, DeskHotspot, DeskShot, DeskTap } from "./desk/types";
 
 export const KEY_HOLD_MS = 1000;
-/** Chừa quanh vật: ngón tay chạm sát mép vật không phải là chạm chỗ trống. */
-const NEAR_PX = 16;
-/** Kéo quá ngần này thì không phải một cú chạm. */
-const DRAG_PX = 80;
 
 /** Kết quả bé vừa chọn; `id` mới = vật phản hồi lại. */
 export interface DeskAnswer {
@@ -59,34 +55,6 @@ export function AnnieDesk(props: AnnieDeskProps) {
   const [spots, setSpots] = useState<DeskHotspot[]>([]);
   const latest = useRef(props);
   latest.current = props;
-  const spots$ = useRef(spots);
-  spots$.current = spots;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    let down: { id: number; x: number; y: number; empty: boolean } | null = null;
-    const bare = (x: number, y: number) =>
-      spots$.current.length > 0 && !spots$.current.some((s) => x >= s.x - NEAR_PX && x <= s.x + s.w + NEAR_PX && y >= s.y - NEAR_PX && y <= s.y + s.h + NEAR_PX);
-    const onDown = (e: PointerEvent) => {
-      if (!down && e.button <= 0) down = { id: e.pointerId, x: e.clientX, y: e.clientY, empty: bare(e.clientX, e.clientY) };
-    };
-    const onUp = (e: PointerEvent) => {
-      if (!down || down.id !== e.pointerId) return;
-      const d = down;
-      down = null;
-      if (d.empty && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_PX) latest.current.onEmptyTap?.();
-    };
-    const onCancel = () => void (down = null);
-    canvas.addEventListener("pointerdown", onDown);
-    canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("pointercancel", onCancel);
-    return () => {
-      canvas.removeEventListener("pointerdown", onDown);
-      canvas.removeEventListener("pointerup", onUp);
-      canvas.removeEventListener("pointercancel", onCancel);
-    };
-  }, []);
 
   const playMove = () => {
     const m = latest.current.move;
@@ -116,6 +84,7 @@ export function AnnieDesk(props: AnnieDeskProps) {
           onTap: (tap) => latest.current.onTap?.(tap),
           onHotspots: (list) => !gone && setSpots(list),
           onDemoEnd: (cue) => latest.current.onDemoEnd?.(cue),
+          onEmptyTap: () => latest.current.onEmptyTap?.(),
           onLost: fail,
         });
         desk.current = h;

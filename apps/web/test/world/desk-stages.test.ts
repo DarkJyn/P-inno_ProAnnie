@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { toneless, toneOf } from "@/world/desk/stages/blocks";
+import { planTrays } from "@/world/desk/stages/groups";
 import { pips } from "@/world/desk/stages/glyphs";
 import { isSpawn, pondling } from "@/world/desk/stages/pondlings";
 
@@ -43,5 +44,22 @@ describe("đáp án chuyện con ếch", () => {
       expect(Math.max(thing.size.x, thing.size.y, thing.size.z)).toBeLessThanOrEqual(1.501);
       expect(new THREE.Box3().setFromObject(thing.group).min.y).toBeCloseTo(0, 1);
     }
+  });
+});
+
+describe("khay cộng trừ", () => {
+  it("điện thoại: tổng nhỏ nằm trọn một hàng, không chẻ nhóm", () => {
+    for (const counts of [[3, 2], [1, 4], [3, 3], [2, 2, 1], [6]]) expect(planTrays("slim", 3.45, counts, false)).toMatchObject({ rows: 1, lanes: false });
+  });
+  it("máy dọc, tổng lớn hơn: mỗi nhóm trọn một hàng trên khay riêng và vừa bề ngang", () => {
+    for (const [layout, half] of [["slim", 3.45], ["tall", 4.2]] as const) {
+      const p = planTrays(layout, half, [5, 4], false);
+      expect(p).toMatchObject({ rows: 1, lanes: true });
+      expect(p.cell * 5).toBeLessThanOrEqual(half * 2);
+    }
+  });
+  it("máy ngang giữ hai hàng cho tổng lớn; phép trừ không tách khay", () => {
+    expect(planTrays("wide", 4.9, [5, 5], false)).toMatchObject({ rows: 2, lanes: false });
+    expect(planTrays("slim", 3.45, [8], true)).toMatchObject({ rows: 2, lanes: false });
   });
 });
