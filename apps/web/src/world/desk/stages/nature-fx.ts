@@ -1,7 +1,7 @@
 /** Nước, tuyết, gió, chớp và giọt nước tách màu. Hạt nào cũng có thật trong không gian, chạm đúng mặt đất hay mặt nước. */
 import * as THREE from "three";
-import { Parts, V, clamp, craft, lathe, mix, rng, sph, ss } from "../kit";
-import { roundedPoly, slab } from "../props/shapes";
+import { Parts, V, clamp, craft, lathe, mix, rng, ss } from "../kit";
+import { roundedPoly, slab, starShape, withDetail } from "../props/shapes";
 import { airy, Swarm, type Air } from "./nature-air";
 import { RAINBOW } from "./nature-sky";
 
@@ -9,12 +9,12 @@ const TAU = Math.PI * 2;
 type Surface = (x: number, z: number) => number;
 
 /** Giọt nước đất nặn: bụng tròn, chóp thon. Tâm ở bụng. */
-const dropGeo = (seg = 10, fine = 1) => lathe([[0.0001, -1], [0.62, -0.78], [0.95, -0.2], [0.72, 0.5], [0.3, 1.25], [0.06, 1.85], [0.0001, 1.95]], seg, true, fine);
+const dropGeo = (seg = 8, fine = 1) => lathe([[0.0001, -1], [0.62, -0.78], [0.95, -0.2], [0.72, 0.5], [0.3, 1.25], [0.06, 1.85], [0.0001, 1.95]], seg, true, fine);
 
 /** splash: chỗ này là mặt nước (giọt loang thành vòng) hay đất (giọt vỡ bắn lên). */
-export function makeRain(air: Air, surface: Surface, splash: (x: number, z: number) => boolean, max = 64) {
+export function makeRain(air: Air, surface: Surface, splash: (x: number, z: number) => boolean, max = 84) {
   const group = new THREE.Group();
-  const wet = airy(craft({ vc: false, color: 0x8fd3ea, rough: 0.18, grain: 0, bump: 0, rim: 0.8, rimColor: 0xe8fbff, env: 1.6 }), air, { bare: true, extra: { key: "drop", light: "outgoingLight += diffuseColor.rgb * .12;" } });
+  const wet = airy(craft({ vc: false, color: 0x7fcdee, rough: 0.18, grain: 0, bump: 0, rim: 0.8, rimColor: 0xe8fbff, env: 1.6 }), air, { bare: true, extra: { key: "drop", light: "outgoingLight += diffuseColor.rgb * .22;" } });
   const drops = new Swarm(dropGeo(), wet, max * 2);
   // vòng nước loang khi giọt chạm
   const rings = new Swarm(new THREE.TorusGeometry(1, 0.075, 4, 20).rotateX(Math.PI / 2).scale(1, 0.5, 1), wet, max);
@@ -38,19 +38,20 @@ export function makeRain(air: Air, surface: Surface, splash: (x: number, z: numb
           const z = clamp(cz + s.z * 0.62 * w, -2, 2.1);
           const ground = surface(x, z);
           const fall = cy - ground;
-          const speed = 2.7;
+          const speed = 3.3;
           const loop = fall / speed + 0.5;
           const u = ((t / loop + s.phase) % 1) * loop;
           const y = cy - u * speed;
-          const size = 0.082 * s.size;
+          // giọt to, đếm được từ xa: màn điện thoại vẫn thấy rõ là đang mưa
+          const size = 0.118 * s.size;
           if (y > ground + 0.04) drops.put(x, y, z, size * ss(0, 0.12, u));
           else {
             const v = clamp((u - fall / speed) / 0.5);
             if (!splash(x, z)) {
-              for (const d of [-1, 1]) drops.put(x + d * 0.13 * v, ground + 0.03 + 0.42 * v * (0.8 - v), z + 0.05 * d * v, 0.03 * (1 - v), 0, 0, -d * 0.7);
+              for (const d of [-1, 1]) drops.put(x + d * 0.13 * v, ground + 0.03 + 0.42 * v * (0.8 - v), z + 0.05 * d * v, 0.042 * (1 - v), 0, 0, -d * 0.7);
               return;
             }
-            const grow = 0.05 + 0.17 * Math.sqrt(v);
+            const grow = 0.06 + 0.2 * Math.sqrt(v);
             const thin = (1 - v) * grow;
             if (thin > 0.004) rings.put(x, ground + 0.02, z, [grow, thin * 1.4, grow]);
           }
@@ -95,60 +96,109 @@ export function makeSnow(air: Air, surface: Surface, max = 64) {
   };
 }
 
-/** Hơi nước: hạt nước nhỏ rời MẶT NƯỚC, càng lên càng trắng và xốp, tụ về chỗ sẽ thành mây. */
-export function makeVapor(air: Air, max = 34) {
-  const group = new THREE.Group();
-  const bead = airy(craft({ vc: false, rough: 0.5, grain: 0, bump: 0, rim: 0.7, rimColor: 0xffffff, env: 1.3 }), air, { bare: true, extra: { key: "vapor", light: "diffuseColor.a = mix(.68, .98, pow(1. - saturate(dot(normal, normalize(vViewPosition))), 1.3));\noutgoingLight = outgoingLight * .85 + diffuseColor.rgb * .3;" } });
-  bead.transparent = true;
-  bead.depthWrite = false;
-  const beads = new Swarm(sph(1, 14, 9), bead, max, true);
-  // sợi hơi uốn cong: dấu hiệu "bốc hơi" bé nào cũng nhận ra
-  const S = new THREE.CatmullRomCurve3([V(0.04, -0.5, 0), V(0.12, -0.24, 0), V(-0.04, 0.04, 0), V(-0.1, 0.24, 0), V(0.02, 0.5, 0)]);
-  const tube = new THREE.TubeGeometry(S, 30, 0.07, 10, false);
-  const p = tube.attributes.position as THREE.BufferAttribute;
-  const c = V();
-  for (let i = 0; i < p.count; i++) {
-    const u = Math.floor(i / 11) / 30;
-    S.getPointAt(u, c);
-    const k = Math.sin(Math.PI * clamp(u, 0.0, 1)) ** 0.6;
-    p.setXYZ(i, c.x + (p.getX(i) - c.x) * k, c.y + (p.getY(i) - c.y) * k, c.z + (p.getZ(i) - c.z) * k);
-  }
-  const wisps = new Swarm(tube, bead, 7, true);
-  beads.mesh.renderOrder = wisps.mesh.renderOrder = 6;
-  group.add(beads.mesh, wisps.mesh);
+/** Số luồng hơi và số cụm mỗi luồng: cụm sau gối lên cụm trước nên cả luồng liền một dải, không thấy từng hạt. */
+const PLUMES = 3;
+const PUFFS = 30;
+/** Hơi nước trong vòng chọn: ba sợi uốn lượn như khói ấm trà, hình mà bé nào cũng từng thấy. */
+const STRANDS = 3;
+const BEADS = 22;
+
+/**
+ * Hơi nước: những dải sương mềm uốn lượn rời MẶT NƯỚC, toả rộng dần rồi tụ về chỗ sẽ thành mây.
+ * Mỗi cụm là một tấm quay mặt về máy quay, tan dần ra rìa nên không có mép cứng nào.
+ */
+export function makeVapor(air: Air) {
+  const n = PLUMES * PUFFS + STRANDS * BEADS;
+  const g = new THREE.InstancedBufferGeometry();
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  // aPuff: tâm và bán kính; aLook: độ đậm, góc xoay
+  const puff = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const look = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute("aPuff", puff);
+  g.setAttribute("aLook", look);
+  g.instanceCount = n;
+  const mesh = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: { uNight: air.uNight },
+      vertexShader: `attribute vec4 aPuff; attribute vec2 aLook; varying vec2 vQ; varying vec2 vLook;
+void main() { vQ = position.xy; vLook = aLook; vec4 c = modelViewMatrix * vec4(aPuff.xyz, 1.); c.xy += position.xy * aPuff.w; gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `uniform float uNight; varying vec2 vQ; varying vec2 vLook;
+void main() {
+float a = atan(vQ.y, vQ.x) + vLook.y;
+float r = length(vQ) * (1. + .1 * sin(a * 3.) + .06 * sin(a * 5. + 1.));
+float m = smoothstep(1., .0, r);
+vec3 c = mix(vec3(.82, .92, .97), vec3(1., .995, .975), smoothstep(-.7, .5, vQ.y)) * mix(1., .55, uNight);
+gl_FragColor = vec4(c, m * m * vLook.x);
+#include <colorspace_fragment>
+}`,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  mesh.raycast = () => {};
+  mesh.userData.ghost = true;
   const r = rng(21);
-  const seed = Array.from({ length: max }, (_, i) => ({ x: r() * 2 - 1, z: r() * 2 - 1, phase: (i * 0.618) % 1, size: 0.75 + r() * 0.5, w: r() * 6 }));
-  const blue = new THREE.Color(0x7cc9e2);
-  const white = new THREE.Color(0xfbfaf6);
-  const tint = new THREE.Color();
+  const plumes = Array.from({ length: PLUMES }, (_, i) => ({ x: (i / (PLUMES - 1)) * 2 - 1, z: [0.35, -0.5, 0.6][i]!, w: r() * TAU, tall: 0.86 + r() * 0.28 }));
   return {
-    group,
-    /** from: tâm mặt nước, spread: nửa rộng; to: chỗ mây tụ. */
-    update(k: number, t: number, from: THREE.Vector3, spread: [number, number], to: THREE.Vector3) {
-      beads.begin();
-      wisps.begin();
-      if (k > 0.01) {
-        const n = Math.round(max * clamp(k));
-        for (let i = 0; i < n; i++) {
-          const s = seed[i]!;
-          const u = (t * 0.17 + s.phase) % 1;
-          const rise = u * u * (1.6 - 0.6 * u);
-          const pull = ss(0.35, 1, u);
-          const x = mix(from.x + s.x * spread[0], to.x + s.x * 0.7, pull) + 0.09 * Math.sin(u * 13 + s.w);
-          const z = mix(from.z + s.z * spread[1], to.z + s.z * 0.25, pull);
-          const size = mix(0.055, 0.15, ss(0.1, 0.8, u)) * s.size * ss(0, 0.07, u) * ss(1, 0.86, u);
-          beads.put(x, mix(from.y, to.y, rise), z, [size, size * mix(1.25, 0.92, u), size], 0, 0, 0, tint.copy(blue).lerp(white, ss(0.08, 0.6, u)));
+    group: mesh,
+    /** from: tâm mặt nước, spread: nửa rộng; to: chỗ mây tụ. ask: đang là một đáp án: hơi dồn đậm trong vòng tròn này, show 0..1, joy: vừa chọn đúng 0..1. */
+    update(k: number, t: number, from: THREE.Vector3, spread: [number, number], to: THREE.Vector3, ask: { at: THREE.Vector3; r: number; show: number; joy: number }) {
+      mesh.visible = k > 0.01;
+      if (!mesh.visible) return;
+      let at = 0;
+      for (const p of plumes)
+        for (let i = 0; i < PUFFS; i++) {
+          const u = (i / PUFFS + t * 0.16) % 1;
+          // nhịp bắt đầu thì luồng cao dần từ mặt nước chứ không hiện sẵn
+          const reach = clamp(k * 1.25 * p.tall);
+          const pull = ss(0.45, 1, u) * 0.92;
+          const curl = (0.05 + 0.3 * u) * (1 - 0.6 * pull);
+          const x = mix(from.x + p.x * spread[0], to.x + p.x * 0.5, pull) + curl * Math.sin(u * 8.5 + p.w - t * 0.75);
+          const z = mix(from.z + p.z * spread[1], to.z, pull);
+          const size = mix(0.13, 0.5, ss(0, 0.7, u)) * (1 + 0.2 * Math.sin(i * 2.4 + p.w));
+          puff.setXYZW(at, x, from.y + 0.07 + (to.y - from.y) * u, z, size);
+          look.setXY(at, 0.42 * (1 - 0.72 * ask.show) * ss(0, 0.05, u) * ss(1, 0.72, u) * ss(reach + 0.02, reach - 0.25, u), i * 1.9 + t * 0.25);
+          at++;
         }
-        for (let i = 0; i < 5; i++) {
-          const s = seed[i + 5]!;
-          const u = (t * 0.2 + i / 5) % 1;
-          const size = 1.15 * Math.sin(Math.PI * clamp(u * 1.05)) * clamp(k * 1.2);
-          const x = from.x + (((i * 2) % 5) / 2 - 1) * spread[0] * 0.92;
-          wisps.put(x, from.y + 0.42 + u * 1.25, from.z + s.z * spread[1] * 0.6, [size, size * 1.05, size], 0, Math.sin(t * 1.3 + i) * 0.5, 0, tint.copy(blue).lerp(white, 0.35 + 0.65 * u));
+      for (let s = 0; s < STRANDS; s++)
+        for (let i = 0; i < BEADS; i++) {
+          const u = (i / BEADS + t * (0.2 + 0.12 * ask.joy)) % 1;
+          const y = mix(-0.86, 0.8, u);
+          // sợi giữa cao hơn, cả ba nằm gọn trong lòng vòng
+          const x = (s - 1) * 0.42 + 0.13 * Math.sin(u * 8 - t * 1.1 + s * 0.5);
+          const size = ask.r * mix(0.17, 0.27, u) * (1 + 0.3 * ask.joy);
+          puff.setXYZW(at, ask.at.x + x * ask.r, ask.at.y + (y + (s === 1 ? 0.06 : -0.03)) * ask.r, ask.at.z + 0.05, size);
+          look.setXY(at, ask.show * 0.8 * ss(0, 0.16, u) * ss(1, 0.72, u), i * 1.9);
+          at++;
         }
-      }
-      beads.end();
-      wisps.end();
+      puff.needsUpdate = look.needsUpdate = true;
+    },
+  };
+}
+
+/** Mừng bé chọn đúng: chùm sao giấy nhỏ bung quanh vòng rồi rơi nhẹ, tắt trong hơn một giây. */
+export function makeSparkles(air: Air, count = 10) {
+  const g = withDetail(0.5, () => slab(starShape(0.13, 0.062, 0.026), 0.04, 0.014, 2));
+  const mat = airy(craft({ rough: 0.6, grain: 0, bump: 0, rim: 0, vc: false }), air, { glows: true, extra: { key: "star", light: "outgoingLight = diffuseColor.rgb;" } });
+  const swarm = new Swarm(g, mat, count, true);
+  const tints = [new THREE.Color(0xffd34d), new THREE.Color(0xfff4cf), new THREE.Color(0xffbf3a)];
+  return {
+    mesh: swarm.mesh,
+    /** u: giây kể từ lúc chọn đúng. */
+    update(u: number, at: THREE.Vector3, r: number, wide = 1) {
+      swarm.begin();
+      if (u >= 0 && u < 1.5)
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * TAU + 0.3 * (i % 3);
+          const out = r * (1 + (0.35 + 0.28 * ((i * 0.38) % 1)) * (1 - Math.exp(-u * 4.5)));
+          const size = (0.75 + 0.5 * ((i * 0.62) % 1)) * ss(0, 0.16, u) * ss(1.5, 0.75, u);
+          swarm.put(at.x + Math.cos(a) * out * wide, at.y + Math.sin(a) * out - 0.32 * u * u, at.z + 0.2, size, 0, 0, a + u * (i % 2 ? 1.6 : -1.6), tints[i % 3]);
+        }
+      swarm.end();
     },
   };
 }
@@ -162,7 +212,7 @@ export function makeWind(air: Air) {
   lanes.forEach(([y, z, s], i) => {
     const pts = [V(-3.9, y, z), V(-2.4, y + 0.28 * s, z), V(-0.7, y - 0.16 * s, z), V(1.2, y + 0.2 * s, z), V(2.5, y + 0.12 * s, z), V(3.1, y + 0.55 * s, z), V(2.6, y + 0.86 * s, z + 0.05), V(2.25, y + 0.56 * s, z + 0.1), V(2.5, y + 0.4 * s, z + 0.12)];
     const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-    const g = new THREE.TubeGeometry(curve, 80, 0.085 * s, 7, false);
+    const g = new THREE.TubeGeometry(curve, 80, 0.105 * s, 7, false);
     const p = g.attributes.position as THREE.BufferAttribute;
     const uv = g.attributes.uv as THREE.BufferAttribute;
     const c = V();
@@ -208,7 +258,7 @@ diffuseColor.a *= smoothstep(run - .62, run - .3, vRun.x) * smoothstep(run, run 
       if (k > 0.45)
         for (const s of seed) {
           const u = (t * 0.3 + s.phase) % 1;
-          leaf.put(mix(-3.8, 4.2, u), s.y + 0.35 * Math.sin(u * 9 + s.w), s.z, 0.19 * k * Math.sin(Math.PI * u) ** 0.4, t * 2.4 + s.w, t * 1.7, t * 2 + s.w);
+          leaf.put(mix(-3.8, 4.2, u), s.y + 0.35 * Math.sin(u * 9 + s.w), s.z, 0.25 * k * Math.sin(Math.PI * u) ** 0.4, t * 2.4 + s.w, t * 1.7, t * 2 + s.w);
         }
       leaf.end();
     },
@@ -271,7 +321,7 @@ export function makePrism(air: Air) {
         vertexHead: "varying float vX;",
         vertex: "vX = position.x;",
         head: "varying float vX; uniform float uRay;",
-        color: "diffuseColor.a = smoothstep(uRay + .02, uRay - .16, vX) * smoothstep(-2.6, -2.1, vX) * smoothstep(2.4, 1.9, vX);",
+        color: "diffuseColor.a = smoothstep(uRay + .02, uRay - .16, vX) * smoothstep(-2.6, -2.1, vX) * smoothstep(2.35, 1.35, vX);",
         light: "outgoingLight = diffuseColor.rgb;",
       },
     }),

@@ -10,6 +10,13 @@ export interface DeskItem {
   play(k: number, t: number): void;
 }
 
+/** Thuỷ tinh lấy màu từ đỉnh (nước đậm dần xuống đáy). */
+function tinted(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.vertexColors = true;
+  m.envMapIntensity = 1.1;
+  return m;
+}
+
 export function makeMaterials() {
   return {
     wood: craft({ rough: 0.6, grain: 0.16, freq: 5, rim: 0.3 }),
@@ -23,7 +30,10 @@ export function makeMaterials() {
     soil: craft({ rough: 1, grain: 0.42, freq: 10, bump: 0.012, rim: 0.2 }),
     metal: craft({ rough: 0.26, metal: 0.95, grain: 0, bump: 0, rim: 0.2, env: 1.5 }),
     drop: craft({ rough: 0.12, grain: 0, bump: 0, rim: 0.9, rimColor: 0xd8f4ff, env: 1.6, emissive: 0x1c5a78, emissiveIntensity: 0.55 }),
-    water: craft({ rough: 0.14, grain: 0, bump: 0, rim: 0.4, rimColor: 0xbfeeff, env: 1.5, emissive: 0x174a5c, emissiveIntensity: 0.35 }),
+    water: tinted(glass(0xffffff, 0.64, 0.92)),
+    waterTop: tinted(glass(0xffffff, 0.56, 0.88)),
+    lip: glass(0xeaf7f4, 0.52, 0.78),
+    shine: new THREE.MeshBasicMaterial({ color: 0xfffaf0, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }),
     glassBack: glass(0xe6f4f2, 0.04, 0.34, THREE.BackSide),
     glassFront: glass(0xf2fbfa, 0.03, 0.46),
   };
@@ -32,6 +42,8 @@ export type Materials = ReturnType<typeof makeMaterials>;
 
 // ---------------------------------------------------------------- vẽ mèo
 
+/** Nét sáp và cây sáp vẽ ra nó cùng một màu. */
+const WAX = 0xe4562f;
 const ORANGE = "#e4562f";
 const PENCIL = "#6f6a64";
 /** Tranh mèo vẽ dở trên khung 1000 × 860: đầu, mắt, tai trái đã tô sáp; tai phải và râu phải mới phác chì. */
@@ -98,12 +110,13 @@ function sketchPad(M: Materials, W: number, H: number): { group: THREE.Group; pa
 export function crayonStick(M: Materials, color: number, len: number, r: number): THREE.Mesh {
   const body = len - 0.36;
   const mid = 0.36 + body / 2;
+  const label = new THREE.Color(color).lerp(new THREE.Color(0xffe0c8), 0.3).getHex();
   return new Parts()
     .add(lathe([[0.0001, 0], [0.035, 0.012], [r * 0.7, 0.32], [r * 0.9, 0.35], [r * 0.98, 0.38]], 20, false), color)
     .add(rboxCylinder(r, body), color, { p: [0, mid, 0] })
-    .add(new THREE.CylinderGeometry(r * 1.05, r * 1.05, body * 0.64, 20, 1, true), 0xf9e8cb, { p: [0, mid, 0] })
-    .add(new THREE.CylinderGeometry(r * 1.07, r * 1.07, 0.05, 20, 1, true), 0x3a2a26, { p: [0, mid + body * 0.26, 0] })
-    .add(new THREE.CylinderGeometry(r * 1.07, r * 1.07, 0.05, 20, 1, true), 0x3a2a26, { p: [0, mid - body * 0.26, 0] })
+    .add(new THREE.CylinderGeometry(r * 1.05, r * 1.05, body * 0.64, 20, 1, true), label, { p: [0, mid, 0] })
+    .add(new THREE.CylinderGeometry(r * 1.07, r * 1.07, 0.05, 20, 1, true), 0xfff1dc, { p: [0, mid + body * 0.26, 0] })
+    .add(new THREE.CylinderGeometry(r * 1.07, r * 1.07, 0.05, 20, 1, true), 0xfff1dc, { p: [0, mid - body * 0.26, 0] })
     .mesh(M.paint);
 }
 /** Trụ bo mép. */
@@ -169,7 +182,7 @@ export function catItem(M: Materials): DeskItem {
   // que chống sau lưng
   new Parts().add(rbox(0.4, 1.3, 0.09, 0.04, 1), 0xb98450, { p: [-0.3, 0.62, -0.92], r: [0.32, 0, 0] }).mesh(M.wood, group);
   // cây sáp tựa trên trang, mũi ở đúng chỗ nét vừa dừng
-  const stick = crayonStick(M, C.coral, 1.12, 0.105);
+  const stick = crayonStick(M, WAX, 1.12, 0.105);
   const tip = pad.page(668, 322, 0.11);
   stick.position.copy(tip);
   stick.rotation.set(0.24, 0, -0.72);
@@ -263,11 +276,13 @@ export function houseItem(M: Materials, side: 1 | -1 = 1): DeskItem {
   toy.scale.setScalar(0.88);
   toy.rotation.y = -0.34 * side;
   group.add(toy);
-  new Parts()
+  // khổ ngang có sổ vẽ mèo đứng ngay trước: phấn nằm đó chỉ ló ra một mẩu
+  if (side > 0) new Parts()
     .add(new THREE.CapsuleGeometry(0.085, 0.46, 5, 14), 0xfff8ea, { p: [-0.05 * side, 0.085, 0.66], r: [0, 0.3, Math.PI / 2] })
     .add(new THREE.CapsuleGeometry(0.085, 0.2, 5, 14), 0xf3c054, { p: [-0.75 * side, 0.085, 0.7], r: [0, -0.5, Math.PI / 2] })
     .mesh(M.clay, group);
-  contact(group, [[-0.28 * side, -0.35, 1.6, 0.9, 0.62], [-0.28 * side, 0, 1.3, 0.22, 0.5], [1.12 * side, 0.5, 0.7, 0.55, 0.72], [-0.05 * side, 0.67, 0.45, 0.18, 0.55], [-0.75 * side, 0.71, 0.3, 0.18, 0.5]]);
+  const chalkShade: [number, number, number, number, number][] = [[-0.05, 0.67, 0.45, 0.18, 0.55], [-0.75, 0.71, 0.3, 0.18, 0.5]];
+  contact(group, [[-0.28 * side, -0.35, 1.6, 0.9, 0.62], [-0.28 * side, 0, 1.3, 0.22, 0.5], [1.12 * side, 0.5, 0.7, 0.55, 0.72], ...(side > 0 ? chalkShade : [])]);
   return {
     group,
     play(k, t) {
@@ -284,7 +299,7 @@ export function houseItem(M: Materials, side: 1 | -1 = 1): DeskItem {
 function puffyStar(size: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
-  const shades = [new THREE.Color(0xf7c04e), new THREE.Color(0xe09a34), new THREE.Color(0xfcd680)];
+  const shades = [new THREE.Color(0xf4ae22), new THREE.Color(0xd98618), new THREE.Color(0xffc93f)];
   const rim = Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? 0.56 : 1.04;
     const a = (i * Math.PI) / 5 + Math.PI / 2;
@@ -392,41 +407,65 @@ function rainDrops(M: Materials, n: number, w: number, top: number, bottom: numb
 }
 
 const JAR_WALL: [number, number][] = [[0.0001, 0.05], [0.8, 0.05], [0.97, 0.14], [1.02, 0.5], [1.02, 1.6], [0.98, 1.93], [0.79, 2.18], [0.74, 2.42]];
+/** Mặt nước; mép dâng nhẹ lên thành lọ. */
+const WATER_Y = 0.7;
+const CLOUD_Y = 1.52;
+
+/** Vệt sáng cửa sổ chạy dọc thành lọ, tan ở mọi mép. `at` = góc quanh lọ (0 = phía bé), `half` = nửa bề rộng góc. */
+function glassShine(at: number, half: number, y0: number, y1: number, strength: number): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 1, 8, 16);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const rgba = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2;
+    const v = p.getY(i) + 0.5;
+    const a = at + u * half;
+    p.setXYZ(i, Math.sin(a) * 1.03, mix(y0, y1, v), Math.cos(a) * 1.03);
+    rgba.set([1, 1, 1, strength * (1 - ss(0.35, 1, Math.abs(u))) * ss(0, 0.22, v) * ss(1, 0.86, v)], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(rgba, 4));
+  return g;
+}
 
 export function rainItem(M: Materials): DeskItem {
   const group = new THREE.Group();
-  const water = new THREE.Color(0x3d93ab);
-  const surface = new THREE.Color(0x7cc7d2);
-  new Parts()
-    .add(lathe([[0.0001, 0.11], [0.8, 0.11], [0.92, 0.2], [0.965, 0.42], [0.965, 0.68], [0.94, 0.7], [0.0001, 0.7]], 48, false), (p) => water.clone().lerp(surface, ss(0.3, 0.7, p.y)))
-    .mesh(M.water, group, false, false);
-  const grey = new THREE.Color(0x66788f);
-  const white = new THREE.Color(0xf6f2ec);
-  const puff = cloudGeo([[0, 0.02, 0, 0.62], [0.62, -0.06, 0.06, 0.46], [-0.64, -0.08, 0, 0.44], [0.26, 0.34, -0.05, 0.42], [-0.28, 0.27, 0.05, 0.4], [0.1, -0.06, 0.34, 0.42], [-0.34, -0.1, 0.3, 0.34], [0.95, -0.16, 0, 0.26], [-0.96, -0.18, 0, 0.24]], 0.006, 48, 32);
+  const layer = (geo: THREE.BufferGeometry, mat: THREE.Material, order: number) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = order;
+    group.add(m);
+    return m;
+  };
+  // nước trong: thân nước sát thành lọ, mặt nước sáng hơn và vểnh nhẹ ở mép
+  const deep = new THREE.Color(0x1c78b4);
+  const shallow = new THREE.Color(0x4fb9e2);
+  const pale = new THREE.Color(0x9adff5);
+  const body = new Parts().add(lathe([[0.0001, 0.09], [0.78, 0.09], [0.945, 0.18], [0.995, 0.5], [1.0, WATER_Y + 0.045]], 48, true, 3), (p) => deep.clone().lerp(shallow, ss(0.1, 0.7, p.y))).geometry();
+  layer(body, M.water, 2);
+  const top = new Parts().add(lathe([[1.0, WATER_Y + 0.045], [0.965, WATER_Y + 0.012], [0.9, WATER_Y], [0.5, WATER_Y], [0.0001, WATER_Y]], 48, true, 2), (p) => shallow.clone().lerp(pale, ss(0.55, 1, Math.hypot(p.x, p.z)))).geometry();
+  layer(top, M.waterTop, 3);
+  // mây trắng bồng, đáy phẳng ngả xanh xám, lơ lửng hẳn dưới nút bần
+  const grey = new THREE.Color(0x93a6bd);
+  const white = new THREE.Color(0xffffff);
+  const puff = cloudGeo([[0, 0.06, 0, 0.5], [0.58, -0.06, 0.08, 0.4], [-0.58, -0.08, 0.04, 0.38], [0.27, 0.32, 0, 0.36], [-0.26, 0.26, 0.06, 0.34], [0.14, -0.04, 0.4, 0.36], [-0.34, -0.1, 0.36, 0.28], [0.95, -0.15, 0, 0.24], [-0.94, -0.17, 0, 0.23]], 0, 64, 40);
   const pos = puff.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -0.22) pos.setY(i, -0.22 + (pos.getY(i) + 0.22) * 0.45);
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -0.2) pos.setY(i, -0.2 + (pos.getY(i) + 0.2) * 0.4);
   puff.computeVertexNormals();
-  const cloud = new Parts().add(puff, (p, n) => white.clone().lerp(grey, 0.78 * ss(0.42, -0.2, p.y - n.y * 0.16))).mesh(M.cotton, group, false);
-  cloud.scale.setScalar(0.69);
-  cloud.position.y = 1.62;
-  const drops = rainDrops(M, 20, 0.58, 1.46, 0.72);
+  const cloud = new Parts().add(puff, (p, n) => white.clone().lerp(grey, 0.7 * ss(0.18, -0.3, p.y - n.y * 0.1))).mesh(M.cotton, group, false);
+  cloud.scale.setScalar(0.7);
+  cloud.position.y = CLOUD_Y;
+  const drops = rainDrops(M, 20, 0.52, 1.3, WATER_Y + 0.03);
   group.add(drops.mesh);
-  for (const [mat, order] of [[M.glassBack, 1], [M.glassFront, 5]] as const) {
-    const wall = new THREE.Mesh(lathe(JAR_WALL, 44, true, 3), mat);
-    wall.renderOrder = order;
-    group.add(wall);
-  }
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.055, 8, 44), M.glassFront);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 2.38;
-  rim.renderOrder = 6;
-  group.add(rim);
+  for (const [mat, order] of [[M.glassBack, 1], [M.glassFront, 5]] as const) layer(lathe(JAR_WALL, 44, true, 3), mat, order);
+  // miệng lọ: một vành thuỷ tinh dày khép kín ôm quanh nút
+  layer(new THREE.TorusGeometry(0.755, 0.06, 12, 56).rotateX(Math.PI / 2).translate(0, 2.36, 0), M.lip, 6);
+  layer(glassShine(-0.74, 0.12, 0.42, 1.84, 0.66), M.shine, 7);
+  layer(glassShine(-0.5, 0.045, 0.62, 1.7, 0.42), M.shine, 7);
   new Parts()
-    .add(wobble(lathe([[0.0001, 2.3], [0.64, 2.3], [0.68, 2.33], [0.78, 2.68], [0.765, 2.75], [0.71, 2.78], [0.0001, 2.79]], 44, false), 0.01), 0xc99a68)
-    .add(new THREE.TorusGeometry(0.8, 0.03, 7, 44), C.coral, { p: [0, 2.2, 0], r: [Math.PI / 2, 0, 0] })
-    .add(sph(0.055, 10, 7), C.coral, { p: [0.06, 2.2, 0.81] })
-    .add(new THREE.CapsuleGeometry(0.024, 0.3, 3, 7), C.coral, { p: [0.15, 2.02, 0.9], r: [0.2, 0, 0.35] })
-    .add(new THREE.CapsuleGeometry(0.024, 0.24, 3, 7), C.coral, { p: [-0.02, 2.05, 0.89], r: [0.2, 0, -0.3] })
+    .add(wobble(lathe([[0.0001, 2.3], [0.62, 2.3], [0.67, 2.34], [0.745, 2.7], [0.73, 2.77], [0.68, 2.8], [0.0001, 2.81]], 44, false), 0.008), 0xc99a68)
+    .add(new THREE.TorusGeometry(0.815, 0.034, 7, 44), C.coral, { p: [0, 2.17, 0], r: [Math.PI / 2, 0, 0] })
+    .add(sph(0.055, 10, 7), C.coral, { p: [0.06, 2.17, 0.84] })
+    .add(new THREE.CapsuleGeometry(0.024, 0.3, 3, 7), C.coral, { p: [0.15, 1.99, 0.94], r: [0.24, 0, 0.35] })
+    .add(new THREE.CapsuleGeometry(0.024, 0.24, 3, 7), C.coral, { p: [-0.02, 2.02, 0.93], r: [0.24, 0, -0.3] })
     .mesh(M.clay, group);
   contact(group, [[0.1, 0, 1.45, 1.35, 0.66]]);
   drops.update(1.3);
@@ -434,7 +473,7 @@ export function rainItem(M: Materials): DeskItem {
     group,
     play(k, t) {
       drops.update(t);
-      cloud.position.y = 1.62 + 0.07 * k * Math.sin(t * 5);
+      cloud.position.y = CLOUD_Y + 0.05 * k * Math.sin(t * 5);
       cloud.rotation.y = 0.35 * k * Math.sin(t * 2.4);
     },
   };

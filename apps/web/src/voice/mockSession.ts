@@ -54,6 +54,7 @@ export class MockLiveSession implements VoiceSession {
   /** Mock = gõ chữ: không có lượt nói. */
   beginChildTurn(): void {}
   endChildTurn(): void {}
+  cancelChildTurn(): void {}
 
   stop(): void {
     this.cancelTurn();

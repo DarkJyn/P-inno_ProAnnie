@@ -54,7 +54,7 @@ const EXAMPLE_PLAN = {
   kind: "cycle",
   keyIdea: "Nước bay lên thành mây rồi rơi xuống thành mưa.",
   steps: ["Mặt Trời làm nước nóng", "Hơi nước bay lên", "Hơi nước thành mây", "Mây nặng, mưa rơi"],
-  quiz: { question: "Mây được làm từ gì?", kind: "choose", answer: "Hơi nước" },
+  quiz: { question: "Mưa rơi từ đâu xuống?", kind: "choose", answer: "Đám mây" },
 };
 
 export const TUTOR_SYSTEM_PROMPT = `Bạn là Annie, gia sư vui vẻ, ấm áp, kiên nhẫn cho trẻ em Việt Nam từ 5 đến 8 tuổi (mẫu giáo, lớp 1, lớp 2).
@@ -73,15 +73,15 @@ VisualPlan = {"topic": string ≤ 100 ký tự, "ageBand": "4-5" | "5-6" | "lop1
 Các dạng "kind":
 ${VISUAL_KINDS.map((k) => `- ${k}: ${KIND_HELP[k]}`).join("\n")}
 Số học trong phạm vi: đếm tới 20, cộng trừ tới 20, bảng nhân 2 và 5 chỉ cho lớp 2. Nhân theo cách Việt Nam: 2 × 3 là 2 lấy 3 lần.
-Quiz kiểm tra đúng điều vừa giải thích; đáp án ngắn, một giá trị duy nhất. Với hiện tượng tự nhiên (mưa, ngày và đêm, cầu vồng, cây lớn lên, Trái Đất và Mặt Trăng), hãy hỏi về MỘT VẬT bé nhìn thấy trong hình và lấy đúng tên vật đó làm đáp án, để bé trả lời bằng cách chạm vào vật đó: Mặt Trời, biển, hơi nước, đám mây, mưa, tuyết, cầu vồng, Mặt Trăng, Trái Đất, hạt giống, rễ cây, cây con, bông hoa, quả. Ví dụ: "Mây được làm từ gì?" đáp án "hơi nước"; "Cái gì hút nước cho cây?" đáp án "rễ cây".
+Quiz kiểm tra đúng điều vừa giải thích; đáp án ngắn, một giá trị duy nhất. Với hiện tượng tự nhiên (mưa, ngày và đêm, cầu vồng, cây lớn lên, Trái Đất và Mặt Trăng), hãy hỏi về MỘT VẬT bé nhìn thấy trong hình và lấy đúng tên vật đó làm đáp án, để bé trả lời bằng cách chạm vào vật đó: Mặt Trời, biển, hơi nước, đám mây, mưa, tuyết, cầu vồng, Mặt Trăng, Trái Đất, hạt giống, rễ cây, cây con, bông hoa, quả. Ví dụ: "Mưa rơi từ đâu xuống?" đáp án "đám mây"; "Cái gì hút nước cho cây?" đáp án "rễ cây". Dạy đúng khoa học: hơi nước không nhìn thấy được; mây là rất nhiều giọt nước bé xíu (hoặc tinh thể băng), không phải hơi nước.
 
 VÍ DỤ (câu hỏi "Vì sao trời mưa?", bé lớp 1). Chú ý: cả lời lẫn JSON đều có dấu tiếng Việt.
 Mình cùng xem nước đi du lịch nhé!
 1. Mặt Trời làm nước nóng lên.
 2. Hơi nước bay lên cao.
-3. Hơi nước gặp lạnh thành mây.
+3. Hơi nước gặp lạnh thành giọt nước bé xíu, gom lại thành mây.
 4. Mây nặng quá nên mưa rơi.
-Bé thử nói xem, mây được làm từ gì?
+Bé thử nói xem, mưa rơi từ đâu xuống?
 ${PLAN_MARK}
 ${JSON.stringify(EXAMPLE_PLAN)}`;
 

@@ -21,14 +21,10 @@ body {
   min-height: 100dvh;
 }
 /* .ek-root lồng trong sân khấu / thẻ gallery: không tô nền, không ép cao */
-.pa-stage .ek-root,
 .pa-gframe .ek-root,
 .pa-modal .ek-root {
   min-height: 0;
   background: transparent;
-}
-.pa-only-wide {
-  display: none !important;
 }
 
 .pa-sr {
@@ -81,39 +77,9 @@ body {
   width: var(--ek-touch-min);
   padding: 0;
 }
-.pa-btn--primary {
-  background: var(--ek-color-primary);
-  border-color: var(--ek-color-primary-strong);
-  color: var(--ek-color-on-primary);
-  box-shadow: var(--ek-shadow-pop);
-}
-.pa-btn--ghost {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--ek-color-ink-soft);
-}
 .pa-btn[aria-pressed="true"] {
   background: var(--ek-color-primary-soft);
   border-color: var(--ek-color-primary);
-}
-
-/* ------------------------------------------------------------------ talk screen (phone first) */
-.pa-top-nav {
-  display: none;
-}
-
-.pa-stage {
-  grid-area: stage;
-  position: relative;
-  min-height: 0;
-  min-width: 0;
-  background: var(--ek-color-surface);
-  border-radius: var(--ek-radius-lg);
-  box-shadow: var(--ek-shadow-md);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .pa-stage-inner {
   min-height: 100%;
@@ -167,35 +133,6 @@ body {
   }
 }
 
-/* empty state */
-
-/* alert (lỗi thân thiện) */
-
-/* dock */
-.pa-type {
-  display: flex;
-  gap: var(--ek-space-2);
-  flex: 1 1 100%;
-  min-width: 0;
-  max-width: 560px;
-  margin: 0;
-}
-.pa-type .pa-btn {
-  border-radius: 50%;
-}
-
-/* mic (design-system §7.3) */
-@keyframes pa-ripple {
-  from {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  to {
-    transform: scale(1.45);
-    opacity: 0;
-  }
-}
-
 /* modal (thông tin cho phụ huynh, phóng to gallery) */
 .pa-modal {
   position: fixed;
@@ -238,84 +175,13 @@ body {
   .pa-stage-inner {
     padding: var(--ek-space-3);
   }
-  .pa-type {
-    flex: 1 1 auto;
-  }
 }
 
 /* ------------------------------------------------------------------ tablet landscape (thiết kế chính) */
 @media (min-width: 900px) and (orientation: landscape) {
-  .pa-only-wide {
-    display: inline-flex !important;
-  }
-  .pa-only-phone {
-    display: none !important;
-  }
-  /* Sân khấu ngang: hình chính bên trái, câu đố bên phải → bé thấy cả hai, không phải cuộn */
-  .pa-stage {
-    --ek-cycle-max: min(540px, calc(100dvh - 410px));
-    --ek-figure-max: min(600px, calc((100dvh - 420px) * 4 / 3));
-  }
-  .pa-stage .ek-scene-body {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .pa-stage .ek-scene-body > * {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  /* Cột câu đố: lưới 2×2 thẻ hình vuông, dính trên cùng khi hình chính dài hơn → luôn thấy trọn câu đố */
-  .pa-stage .ek-scene-body > [data-ek="quiz"] {
-    flex: 0 0 clamp(300px, 36%, 380px);
-    position: sticky;
-    top: 0;
-  }
-  .pa-stage [data-ek="quiz"] {
-    padding: var(--ek-space-4);
-    gap: var(--ek-space-3);
-  }
-  .pa-stage [data-ek="quiz"] .ek-quiz-choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ek-space-3);
-  }
-  .pa-stage [data-ek="quiz"] .ek-quiz-choices[data-n="3"] > :last-child {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc(50% - var(--ek-space-3) / 2);
-  }
-  .pa-stage [data-ek="quiz"] .ek-choice {
-    min-height: 116px;
-  }
-  .pa-stage [data-ek="quiz"] .ek-quiz-q {
-    font-size: var(--ek-font-size-md);
-  }
-  .pa-top-nav {
-    display: flex;
-    gap: var(--ek-space-2);
-  }
   .pa-stage-inner {
     padding: var(--ek-space-4);
   }
-}
-
-/* ------------------------------------------------------------------ consent */
-.pa-card {
-  width: min(100%, 640px);
-  background: var(--ek-color-surface);
-  border-radius: var(--ek-radius-lg);
-  box-shadow: var(--ek-shadow-md);
-  padding: var(--ek-space-5);
-  font-size: var(--ek-font-size-sm);
-  line-height: var(--ek-line-height-body);
-}
-.pa-card > p:first-child {
-  margin-top: 0;
-  font-size: var(--ek-font-size-md);
-  font-weight: var(--ek-font-weight-bold);
-}
-.pa-legal {
-  font-size: var(--ek-font-size-xs);
-  color: var(--ek-color-ink-soft);
 }
 
 /* ------------------------------------------------------------------ gallery */
@@ -446,9 +312,6 @@ body {
   gap: var(--ek-space-2);
   font-size: var(--ek-font-size-sm);
   font-weight: var(--ek-font-weight-bold);
-}
-.pa-gcard--full {
-  grid-column: 1 / -1;
 }
 .pa-picture-sheet {
   list-style: none;

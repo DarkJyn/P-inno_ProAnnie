@@ -55,23 +55,6 @@ body {
   transform: translateY(4px);
   box-shadow: var(--pa-pressed);
 }
-.pa-btn--primary {
-  background: linear-gradient(180deg, #4f78f5, #2f5bea);
-  color: #fff;
-  box-shadow: 0 6px 0 #1a359e, 0 14px 22px rgb(36 71 207 / 0.35), inset 0 5px 8px rgb(255 255 255 / 0.35);
-}
-.pa-btn--primary:hover:not([disabled]) {
-  box-shadow: 0 8px 0 #1a359e, 0 18px 26px rgb(36 71 207 / 0.38), inset 0 5px 8px rgb(255 255 255 / 0.35);
-}
-.pa-btn--primary:active:not([disabled]) {
-  box-shadow: 0 1px 0 #1a359e, inset 0 5px 8px rgb(255 255 255 / 0.35);
-}
-.pa-btn--ghost,
-.pa-btn--ghost:hover:not([disabled]),
-.pa-btn--ghost:active:not([disabled]) {
-  background: transparent;
-  box-shadow: none;
-}
 .pa-btn[aria-pressed="true"] {
   background: var(--ek-color-secondary);
   box-shadow: 0 4px 0 #d9a520, 0 8px 14px rgb(31 42 68 / 0.16), inset 0 4px 6px rgb(255 255 255 / 0.6);
@@ -80,22 +63,11 @@ body {
   opacity: 0.55;
 }
 .pa-btn:focus-visible,
-.pa-tab:focus-visible,
-.pa-door:focus-visible {
+.pa-tab:focus-visible {
   outline: none;
   box-shadow: var(--ek-focus-ring);
 }
 
-/* ------------------------------------------------------------------ /talk: lớp 3D + bố cục hai cảnh */
-.pa-stage {
-  position: relative;
-  z-index: 1;
-}
-.pa-top-nav {
-  display: none;
-}
-
-/* Annie: khung neo cho nhân vật 3D (annieScene đọc khung này). Không có 3D → hiện Annie SVG ngay trong khung. */
 @keyframes pa-pop-in {
   from {
     transform: scale(0.9) rotate(-2deg);
@@ -103,42 +75,13 @@ body {
   }
 }
 
-/* --- cảnh "hero": Annie ở giữa, thẻ gợi ý nằm trên đồi cỏ --- */
-@keyframes pa-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 /* --- cảnh "lesson": tấm bảng giấy trượt vào, Annie nép sang bên --- */
-@keyframes pa-board-in {
-  from {
-    transform: translateX(60%) rotate(4deg);
-    opacity: 0;
-  }
-}
 .pa-drawing {
   border: 0;
   box-shadow: 0 4px 0 #d9a520, 0 8px 14px rgb(31 42 68 / 0.16);
 }
 
 /* ------------------------------------------------------------------ khay dưới + mic */
-/* vòng sáng mời bấm (sẵn sàng) và vòng sóng (đang nghe) */
-@keyframes pa-ripple {
-  from {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  to {
-    transform: scale(1.7);
-    opacity: 0;
-  }
-}
-
 /* modal */
 .pa-modal {
   background: rgb(31 42 68 / 0.45);
@@ -149,110 +92,6 @@ body {
 }
 .pa-modal-card .pa-btn {
   margin: var(--ek-space-2) var(--ek-space-2) 0 0;
-}
-
-/* ------------------------------------------------------------------ tablet dọc / điện thoại to */
-
-/* ------------------------------------------------------------------ tablet ngang (thiết kế chính) */
-
-/* ------------------------------------------------------------------ màn đồng ý */
-.pa-card {
-  border-radius: 34px;
-  background: var(--pa-paper);
-  box-shadow: 0 12px 0 var(--pa-edge-paper), 0 30px 44px rgb(31 42 68 / 0.28), inset 0 8px 14px #fff;
-}
-
-/* ------------------------------------------------------------------ góc ba mẹ (/parents) */
-.pa-parents-page {
-  min-height: 100dvh;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: max(var(--ek-space-4), env(safe-area-inset-top)) var(--ek-space-4) var(--ek-space-7);
-  display: grid;
-  gap: var(--ek-space-5);
-  align-content: start;
-  font-size: var(--ek-font-size-sm);
-}
-.pa-parents-head {
-  display: flex;
-  align-items: center;
-  gap: var(--ek-space-3);
-  flex-wrap: wrap;
-}
-.pa-parents-head h1 {
-  margin: 0;
-  font-family: var(--ek-font-display);
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.1;
-}
-.pa-parents-head p {
-  margin: 0;
-  flex: 1 1 240px;
-  font-weight: var(--ek-font-weight-bold);
-}
-.pa-doors {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: var(--ek-space-5);
-}
-.pa-door {
-  --pa-dc: var(--ek-color-cat-6);
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  gap: 4px var(--ek-space-3);
-  align-items: center;
-  padding: var(--ek-space-4);
-  border-radius: 30px;
-  color: var(--ek-color-ink);
-  text-decoration: none;
-  background: color-mix(in srgb, var(--pa-dc) 20%, #fff);
-  box-shadow: 0 9px 0 color-mix(in srgb, var(--pa-dc) 58%, #fff), 0 22px 28px rgb(31 42 68 / 0.22), var(--pa-hi);
-  transition:
-    transform var(--ek-motion-fast) var(--pa-pop),
-    box-shadow var(--ek-motion-fast);
-}
-.pa-door:hover {
-  transform: translateY(-5px) rotate(-1deg);
-}
-.pa-door:active {
-  transform: translateY(7px);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--pa-dc) 58%, #fff), var(--pa-hi);
-}
-.pa-door-pic {
-  grid-row: span 2;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  box-shadow: inset 0 -5px 7px rgb(31 42 68 / 0.1), 0 4px 0 color-mix(in srgb, var(--pa-dc) 58%, #fff);
-}
-.pa-door h2 {
-  margin: 0;
-  font-family: var(--ek-font-display);
-  font-size: var(--ek-font-size-lg);
-  line-height: 1.1;
-}
-.pa-door p {
-  margin: 0;
-  line-height: 1.35;
-  color: var(--ek-color-ink-soft);
-  font-weight: var(--ek-font-weight-bold);
-}
-.pa-parents-page .pa-card {
-  width: 100%;
-}
-.pa-parents-page .pa-card h2 {
-  margin: 0 0 var(--ek-space-2);
-  font-family: var(--ek-font-display);
-  font-size: var(--ek-font-size-lg);
-}
-.pa-parents-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ek-space-3);
-  margin-top: var(--ek-space-4);
 }
 
 /* ------------------------------------------------------------------ gallery (công cụ cho người lớn, cùng chất liệu) */
@@ -290,8 +129,7 @@ body {
   border: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pa-btn,
-  .pa-door {
+  .pa-btn {
     transition: none;
   }
 }
@@ -303,8 +141,6 @@ body {
 /* ------------------------------------------------------------------ 2026-12-02 (2): mic nhỏ hơn + bảng tự co giãn
  * Bảng hình dàn trên "khổ giấy" cố định rồi phóng/thu bằng `zoom: var(--pa-fit)` (TalkScreen tính theo kích thước bảng).
  * Vì vậy trong bảng KHÔNG dùng đơn vị theo màn hình (dvh/vw) nữa: mọi số đo là của khổ giấy. */
-/* nội dung nằm giữa bảng theo chiều dọc (bài ngắn như phép cộng không còn dồn lên trên, để trống nửa dưới) */
-
 /* Thư viện hình: tiêu đề nhóm "Sa bàn 3D" */
 .pa-gallery-section {
   margin: 36px 0 14px;

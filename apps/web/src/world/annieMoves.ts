@@ -1,9 +1,16 @@
 /**
- * Động tác Annie làm mẫu: hàm THUẦN (động tác, tiến độ t ∈ [0,1]) → tư thế. annieScene.ts áp tư thế lên khớp.
+ * Động tác Annie làm mẫu: hàm THUẦN (động tác, tiến độ t ∈ [0,1]) → tư thế. desk/annie.ts áp tư thế lên khớp.
  * Góc tính bằng radian. hip > 0 = đưa chân ra trước, knee > 0 = gập gối, splay > 0 = dang chân ra ngoài.
- * armL âm / armR dương = giơ tay ngang rồi lên cao (cùng quy ước với annieScene). armFwd > 0 = đưa hai tay ra trước.
+ * armL âm / armR dương = giơ tay ngang rồi lên cao (cùng quy ước với desk/annie). armFwd > 0 = đưa hai tay ra trước.
  */
 import type { AnnieAction } from "@proannie/contracts";
+
+/** Một lần làm mẫu; `id` mới = làm lại từ đầu dù cùng động tác. */
+export interface AnnieMove {
+  action: AnnieAction;
+  slow: boolean;
+  id: number;
+}
 
 export interface Pose {
   hipL: number;

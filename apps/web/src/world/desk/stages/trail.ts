@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import type { StageBase, TrailStage } from "@proannie/edukit/stage";
 import { C, Parts, V, clamp, contact, craft, lathe, mix, rbox, rng, sculpt, sph, ss } from "../kit";
-import { roundedPoly, slab } from "../props/shapes";
+import { roundedPoly, slab, starShape } from "../props/shapes";
 import { Actor, countOff } from "./actor";
 import { boxOf, felt, plinth, range, tone, type Show, type Stagehand } from "./common";
 import { addNumber, numberWidth } from "./glyphs";
@@ -23,17 +23,18 @@ export function createTrail(h: Hand): Show {
   return track(h);
 }
 
-/** Đá trống: viên đá mài tròn sáng dịu từ bên trong, cho bước chưa có hình. */
-function glowStone(size: number): Actor {
+/** Ngôi sao gỗ sơn vàng cho bước chưa có hình: trung tính, không nhầm với quả trứng hay hòn đá. */
+function blankStar(size: number): Actor {
   const g = new THREE.Group();
-  const stone = sculpt((d) => V(d.x * 0.5 * size, (0.36 + d.y * 0.36) * size, d.z * 0.42 * size), 40, 28);
-  const mat = craft({ color: 0xffe2a4, vc: false, rough: 0.4, grain: 0.06, rim: 0.9, rimColor: 0xfff0c8, emissive: 0xffb54a, emissiveIntensity: 0.42 });
-  const m = new THREE.Mesh(stone, mat);
+  const R = size * 0.44;
+  const mat = craft({ color: 0xf2b23c, vc: false, rough: 0.36, grain: 0.05, rim: 0.4, rimColor: 0xfff0c8 });
+  const m = new THREE.Mesh(slab(starShape(R, R * 0.58, R * 0.16), R * 0.5, R * 0.14, 10, 0.8).translate(0, R * 0.82, 0), mat);
   m.castShadow = m.receiveShadow = true;
+  m.rotation.x = -0.08;
   g.add(m);
-  return new Actor(g, V(size, size * 0.72, size * 0.84));
+  return new Actor(g, V(R * 2, R * 1.84, R * 0.5));
 }
-const actorFor = (prop: string | null, size: number, detail: 0.5 | 1 | 2 = 1): Actor => (prop ? Actor.prop(prop, { size, detail }) : glowStone(size));
+const actorFor = (prop: string | null, size: number, detail: 0.5 | 1 | 2 = 1): Actor => (prop ? Actor.prop(prop, { size, detail }) : blankStar(size));
 
 // ---------------------------------------------------------------- đường số
 
@@ -50,7 +51,7 @@ function numbers(h: Hand): Show {
   const rows = !hop && ctx.layout === "slim" && n > 8 ? 2 : 1;
   const cols = Math.ceil(n / rows);
   const step = Math.min(1.5, (area.half * 2) / cols);
-  const r = step * 0.46;
+  const r = step * 0.445;
   const height = 0.46;
   const rowGap = Math.max(3.1, step * 2.2);
   const spot = (i: number) => {
@@ -228,7 +229,7 @@ function track(h: Hand): Show {
   const size = Math.min(1.95, step * 0.82);
   const r = Math.min(1, step * 0.42);
   const base = 0.26;
-  const lineGap = 4.1;
+  const lineGap = 4.7;
   const spot = (i: number) => {
     const row = zigzag ? Math.floor(i / cols) : 0;
     const here = zigzag ? (row ? n - cols : cols) : n;

@@ -1,6 +1,6 @@
 /** Đầu và tóc của Annie. Gốc toạ độ ở tâm hộp sọ, mặt nhìn về +z; bán kính đầu khoảng 1. */
 import * as THREE from "three";
-import { capsule, clamp, ellipsoid, gradient, meshField, mix, radialMesh, rayRadius, smax, smin, smooth, type Field } from "./sdf";
+import { capsule, clamp, ellipsoid, gradient, len3, meshField, mix, radialMesh, rayRadius, smax, smin, smooth, type Field } from "./sdf";
 import { COLORS, mirrorX, paint, puffyStar, weld } from "./toy";
 
 /** Sọ tròn, má phúng phính, cằm nhỏ, mũi liền vào mặt. */
@@ -26,7 +26,7 @@ const GROOVE_W = 0.2;
 /** 0 ngay rãnh, 1 giữa lọn; và số thứ tự lọn. */
 function lock(x: number, y: number, z: number): { puff: number; id: number; spread: number } {
   const px = x, py = y - 0.1, pz = z + 0.1;
-  const l = Math.hypot(px, py, pz) || 1;
+  const l = len3(px, py, pz) || 1;
   const up = (px * WHORL.x + py * WHORL.y + pz * WHORL.z) / l;
   const f = (px * W_FRONT.x + py * W_FRONT.y + pz * W_FRONT.z) / l;
   const s = (px * W_SIDE.x + py * W_SIDE.y + pz * W_SIDE.z) / l;
@@ -48,13 +48,12 @@ function lock(x: number, y: number, z: number): { puff: number; id: number; spre
   return { puff: Math.max(0, puff), id: i, spread: smooth(0.2, 0.85, theta) };
 }
 
-/** Đường chân mái: rẽ ngôi ở x = 0,27, hai bên rủ xuống thái dương; khấc nhỏ ở chỗ hai lọn gặp nhau. */
+/** Đường chân mái: MỘT đường cong liền, cao nhất ở ngôi rẽ x = 0,27 rồi rủ xuống hai thái dương. */
 const PART = 0.27;
 const fringe = (x: number) => {
   const u = x - PART;
-  const v = Math.sqrt(u * u + 0.004);
-  const notch = 0.075 * Math.exp(-(((x + 0.33) / 0.085) ** 2));
-  return notch + (u < 0 ? 0.57 - 0.36 * Math.pow(v, 1.6) : 0.57 - 1.1 * Math.pow(v, 1.7));
+  const v = Math.sqrt(u * u + 0.02);
+  return u < 0 ? 0.59 - 0.36 * Math.pow(v, 1.6) : 0.59 - 1.1 * Math.pow(v, 1.7) + 0.0239;
 };
 
 export const BUN = { x: 0.885, y: 1.235, z: -0.1, r: 0.355 } as const;
@@ -72,7 +71,7 @@ const COIL_AXIS = new THREE.Vector3(0.3, 0.42, 0.86).normalize();
 const COIL_E1 = new THREE.Vector3(1, 0, 0).addScaledVector(COIL_AXIS, -COIL_AXIS.x).normalize();
 const COIL_E2 = new THREE.Vector3().crossVectors(COIL_AXIS, COIL_E1);
 function coil(x: number, y: number, z: number): number {
-  const r = Math.hypot(x, y, z) || 1;
+  const r = len3(x, y, z) || 1;
   const th = Math.acos(clamp((x * COIL_AXIS.x + y * COIL_AXIS.y + z * COIL_AXIS.z) / r, -1, 1));
   const a = Math.atan2(x * COIL_E2.x + y * COIL_E2.y + z * COIL_E2.z, x * COIL_E1.x + y * COIL_E1.y + z * COIL_E1.z) - th * COIL;
   const off = Math.atan2(Math.sin(a), Math.cos(a)) / Math.hypot(COIL, 1 / Math.max(0.12, Math.sin(th))) / 0.2;
@@ -96,15 +95,16 @@ export const hairField: Field = (x, y, z) => {
   let win = smax((y - line + 0.055 - 0.05 * deep) * 0.85, ax - side, 0.24);
   win = smax(win, -0.15 - z, 0.14);
   // rãnh giữa các lọn, nông dần khi tới mép để viền mặt là một nét liền
-  d -= 0.066 * (k.puff - 0.7) * k.spread * mix(0.6, 1, smooth(0.04, 0.3, win));
+  d -= 0.066 * (k.puff - 0.7) * k.spread * mix(0.6 - 0.6 * front, 1, smooth(0.04, 0.42, win));
   // mái mỏng dần về phía chân tóc, ôm trán chứ không chìa ra như vành mũ
   d += 0.035 * front * smooth(0.45, 0, y - line);
-  d = smax(d, -win, 0.38);
+  // hai bên má bo rộng hơn mái: mép hẹp hơn ô lưới là đường viền gợn ngay
+  d = smax(d, -win, mix(0.5, 0.38, smooth(-0.15, 0.4, y)));
   // gấu tóc: lọn trước dài hơn, ôm má
   const bottom = mix(-0.8, -0.93, smooth(-0.2, 0.45, z)) + 0.11 * (1 - Math.min(1, k.puff));
   d = smax(d, bottom - y, 0.17);
   // chừa chỗ cho cổ
-  d = smax(d, 0.5 - Math.hypot(x, z - 0.05, Math.max(0, y + 1.0)), 0.12);
+  d = smax(d, 0.5 - len3(x, z - 0.05, Math.max(0, y + 1.0)), 0.12);
   return smin(d, stem(ax, y, z), 0.24);
 };
 

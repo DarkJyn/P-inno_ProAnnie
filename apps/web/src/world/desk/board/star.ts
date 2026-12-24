@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { canvas, mix, noiseFill, ss } from "../kit";
 
-const SEG = 160;
-const RINGS = 22;
+const SEG = 200;
+const RINGS = 17;
 const HALF = Math.PI / 5;
 const TAU = Math.PI * 2;
 
@@ -31,7 +31,7 @@ function softRim(a: number, dents: readonly number[]) {
   const e = rim(a, dents);
   let sum = 0;
   let all = 0;
-  for (let i = -6; i <= 6; i++) {
+  for (let i = -7; i <= 7; i++) {
     const w = Math.exp((-i * i) / 14);
     sum += w * rim(a + i * 0.019, dents).r;
     all += w;
@@ -109,8 +109,8 @@ export class PuffyStar {
   }
 }
 
-/** Mặt giấy của ngôi sao: màu mặt ngoài, các mép dải giấy cuốn chéo qua nhau. `turn` = góc của mép trên cùng (0..4). */
-export function starMap(outside: string, edge: string): THREE.CanvasTexture {
+/** Mặt giấy của ngôi sao. `folded`: thấy mép lớp giấy trên cùng (lúc còn là ngũ giác vừa gấp); món trưng bày thì trơn. */
+export function starMap(outside: string, edge: string, folded = true): THREE.CanvasTexture {
   const N = 1024;
   return canvas(N, N, (c) => {
     c.fillStyle = outside;
@@ -119,6 +119,7 @@ export function starMap(outside: string, edge: string): THREE.CanvasTexture {
       const a = (k * TAU) / 5;
       return [N / 2 + Math.sin(a) * N * 0.48, N / 2 - Math.cos(a) * N * 0.48];
     };
+    if (!folded) return noiseFill(c, N, N, 2600, 17, 0.04);
     // lớp trên cùng phủ hết trừ một góc: thấy lớp dưới sẫm hơn chút và bóng của mép giấy
     const [a, b, tip] = [p(1), p(4), p(0)];
     c.save();
@@ -133,13 +134,13 @@ export function starMap(outside: string, edge: string): THREE.CanvasTexture {
     c.fillRect(0, 0, N, N);
     c.globalAlpha = 1;
     const g = c.createLinearGradient(0, a[1], 0, a[1] - 46);
-    g.addColorStop(0, "rgba(120,60,0,.4)");
+    g.addColorStop(0, "rgba(120,60,0,.28)");
     g.addColorStop(1, "rgba(120,60,0,0)");
     c.fillStyle = g;
     c.fillRect(0, 0, N, N);
     c.restore();
     c.lineCap = "round";
-    c.strokeStyle = "rgba(255,238,180,.55)";
+    c.strokeStyle = "rgba(255,238,180,.4)";
     c.lineWidth = 5;
     c.beginPath();
     c.moveTo(a[0], a[1] + 3);

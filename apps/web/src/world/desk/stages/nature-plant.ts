@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Parts, V, clamp, craft, mix, rng, sph, ss } from "../kit";
 import { propParts } from "../props";
 import { blade } from "../props/shapes";
-import { airy, airyToy, Swarm, type Air } from "./nature-air";
+import { airy, airyToy, Swarm, type Air, type Slices } from "./nature-air";
 
 export interface Plant {
   group: THREE.Group;
@@ -35,7 +35,7 @@ function growTube(points: THREE.Vector3[], r0: number, r1: number, from: number,
   return g;
 }
 
-export function makePlant(air: Air, ground: number, wallZ: number): Plant {
+export function* makePlant(air: Air, ground: number, wallZ: number): Slices<Plant> {
   const group = new THREE.Group();
   const seedAt = V(0, ground - 0.56, wallZ + 0.04);
   const foot = V(0.02, ground + 0.02, wallZ - 0.14);
@@ -62,6 +62,7 @@ export function makePlant(air: Air, ground: number, wallZ: number): Plant {
   }
   const rootMat = airy(craft({ rough: 0.8, grain: 0.12, bump: 0, rim: 0.25 }), air, { bare: true, extra: growing("root") });
   root.mesh(rootMat, group, false, true);
+  yield;
 
   // thân: từ hạt đi lên, chui khỏi mặt cỏ rồi vươn cao
   const above = new THREE.Group();
@@ -88,6 +89,7 @@ export function makePlant(air: Air, ground: number, wallZ: number): Plant {
     return tip;
   });
   stem.mesh(stemMat, above, false, true);
+  yield;
   // cái bóng: thân dùng shader riêng nên bóng đổ do lá, hoa, quả đảm nhiệm
 
   // lá: mỗi lá mở khi thân mọc tới chỗ nó
@@ -103,6 +105,7 @@ export function makePlant(air: Air, ground: number, wallZ: number): Plant {
   const leaves = new Swarm(leafGeo, leafMat, LEAVES.length, true);
   leaves.mesh.castShadow = leaves.mesh.receiveShadow = true;
   above.add(leaves.mesh);
+  yield;
 
   // hoa: năm cánh tròn; quả: táo của bộ đồ vật
   const petal = new THREE.Color(0xffc7cf);
@@ -118,6 +121,7 @@ export function makePlant(air: Air, ground: number, wallZ: number): Plant {
   const fruits = new Swarm(apple.geometry.clone(), appleMat, 3);
   fruits.mesh.castShadow = true;
   above.add(fruits.mesh);
+  yield;
 
   // hạt: hai mảnh vỏ, nứt ra khi nảy mầm
   const husk = airy(craft({ rough: 0.5, grain: 0.16, bump: 0.002, freq: 9, rim: 0.4 }), air, { bare: true });

@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { AnnieState } from "@proannie/edukit";
-import type { AnnieMove } from "./AnnieWorld";
+import type { AnnieMove } from "./annieMoves";
 import type { CupMode, DeskHandle, DeskHotspot, DeskShot, DeskTap } from "./desk/types";
 
 export const KEY_HOLD_MS = 1000;

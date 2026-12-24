@@ -10,6 +10,9 @@ type Hand = Stagehand & { script: StageBase & BlocksStage };
 
 const MARKS = { "\u0301": "sac", "\u0300": "huyen", "\u0309": "hoi", "\u0303": "nga", "\u0323": "nang" } as const;
 type Mark = (typeof MARKS)[keyof typeof MARKS];
+const TONE_MARKS = /[\u0300\u0301\u0303\u0309\u0323]/g;
+/** Bỏ thanh, giữ mũ / móc / trăng: "à" → "a", "ấ" → "â". */
+export const toneless = (text: string): string => text.normalize("NFD").replace(TONE_MARKS, "").normalize("NFC");
 const NAMES: Record<string, Mark> = { sắc: "sac", huyền: "huyen", hỏi: "hoi", ngã: "nga", nặng: "nang" };
 
 /** Dấu gì, đặt trên chữ thứ mấy của tiếng. Đọc từ chính tiếng ghép xong nên luôn đúng chính tả. */
@@ -45,7 +48,10 @@ function markGeometry(p: Parts, mark: Mark, color: number): void {
 export function createBlocks(h: Hand): Show {
   const { script, area, reel, M, focus } = h;
   const group = new THREE.Group();
-  const { parts } = script;
+  // dấu thanh có khối riêng rơi xuống sau, nên khối chữ không được mang sẵn dấu (kế hoạch hay ghi vần là "à")
+  const tones = toneOf(script.word, script.tone);
+  const letters = script.parts.filter((t) => !(t.toLowerCase().replace("dấu", "").trim() in NAMES));
+  const parts = letters.length && tones ? letters.map(toneless) : script.parts;
   const n = parts.length;
   const side = Math.min(2.3, (area.half * 2 - 0.6) / (n + 0.6 + (n - 1) * 0.3));
   const widths = parts.map((t) => side * Math.min(1.7, 0.82 + 0.18 * [...t].length));
@@ -83,7 +89,7 @@ export function createBlocks(h: Hand): Show {
     const g = new THREE.Group();
     new Parts()
       .add(rbox(w, side, depth, 0.17, 6), tone(i), { p: [0, side / 2, 0] }, 0.1)
-      .add(rbox(w - 0.36, side - 0.36, 0.1, 0.045, 4), (() => new THREE.Color(0xfdf0d4).multiplyScalar(1.22)), { p: [0, side / 2, depth / 2] })
+      .add(rbox(w - 0.36, side - 0.36, 0.1, 0.045, 4), (() => new THREE.Color(0xfdf0d4).multiplyScalar(1.5)), { p: [0, side / 2, depth / 2] })
       .mesh(M.paint, g);
     const f = letterFace(text, w - 0.42, side - 0.42, "#2c3550");
     f.mesh.position.set(0, side / 2 - side * 0.05, depth / 2 + 0.056);
@@ -95,7 +101,6 @@ export function createBlocks(h: Hand): Show {
   });
 
   // dấu thanh: tìm khối và chữ mang dấu
-  const tones = toneOf(script.word, script.tone);
   let dau: Actor | null = null;
   const seat = V();
   let owner = 0;
@@ -110,7 +115,7 @@ export function createBlocks(h: Hand): Show {
     // chữ có mũ thì dấu đứng cao hơn
     const hat = letter.normalize("NFD").length > 1;
     const middle = side / 2 - side * 0.05;
-    const rise = tones.mark === "nang" ? -0.43 : hat ? 0.49 : 0.41;
+    const rise = tones.mark === "nang" ? -0.43 : hat ? 0.52 : 0.45;
     seat.set(m.x * hh, middle + rise * m.size * hh * 1.05, depth / 2 + 0.09);
     const g = new THREE.Group();
     const p = new Parts();
@@ -127,15 +132,17 @@ export function createBlocks(h: Hand): Show {
   const px = area.cx;
   const pz = z - depth / 2 - 1.35;
   const step = 0.55;
+  const stand = new THREE.Group();
   if (picture) {
     // vật đứng phía sau, trên bục cao, ló trọn trên hàng chữ
     const lift = base + side * 0.86;
-    const stand = new THREE.Group();
     const r = size * 0.56;
     new Parts().add(rbox(r * 2, lift, r * 1.7, 0.12, 5), C.oakLight, { p: [0, lift / 2, 0] }, 0.12).mesh(M.wood, stand);
     new Parts().add(rbox(r * 2 - 0.2, 0.07, r * 1.7 - 0.2, 0.033, 3), felt(3), { p: [0, lift + 0.012, 0] }).mesh(M.felt, stand, false);
     contact(stand, [[0.05, 0.05, r * 1.2, r * 1.05, 0.64]]);
     stand.position.set(px, 0, pz);
+    // bục chỉ nhô lên cùng lúc với vật, trước đó không có hộp trống nào sau hàng chữ
+    stand.visible = false;
     group.add(stand);
     picture.at(px, lift + 0.05, pz).hide();
     group.add(picture.root);
@@ -186,7 +193,15 @@ export function createBlocks(h: Hand): Show {
   const reveal = () => {
     if (shown || !picture) return;
     shown = true;
-    reel.push({ dur: 0, end: () => focus(picture.root.position.clone().add(V(0, 1, 0))) }, picture.pop(0.6));
+    reel.push(
+      { dur: 0, end: () => focus(picture.root.position.clone().add(V(0, 1, 0))) },
+      {
+        dur: 0.4,
+        start: () => (stand.visible = true),
+        run: (u) => stand.scale.set(1, Math.max(0.01, ss(0, 1, u)), 1),
+      },
+      picture.pop(0.6),
+    );
   };
 
   const topY = picture ? base + side * 0.86 + picture.size.y + 0.1 : base + side + 0.2;

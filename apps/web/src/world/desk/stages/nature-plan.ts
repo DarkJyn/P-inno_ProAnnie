@@ -97,8 +97,12 @@ export function moodAt(place: DioramaPlace, beats: readonly Beat[], n: number): 
   const night = any("night");
   const sunset = any("sunset");
   const day = any("day");
+  // nhịp sau là mưa: mây sẫm dần ngay từ bây giờ, để Annie vừa nói "nước rơi xuống" là có mưa
+  const brewing = !now.has("rain") && !was.has("rain") && !!beats[s.step]?.fx?.includes("rain") && !beats[s.step]?.fx?.includes("sun_shine");
   // hơi nước bay lên là nhờ nắng: chưa ai nhắc mặt trời thì vẫn phải có nắng
   const sunny = space || any("sun_shine") || day || sunset || (any("evaporate") && !night);
+  // hơi đã bay lên thì trên cao nhú sẵn một cụm mây con: Annie nói tới "thành mây" là có mây ngay
+  const budding = now.has("evaporate") && beats.slice(s.step).some((b) => b.fx?.includes("cloud_form"));
   const cloudy = any("cloud_form") || any("cloud_dark") || any("rain") || any("snow") || any("lightning");
   const heavy = any("cloud_dark") || now.has("rain") || now.has("lightning");
   const wet = now.has("rain");
@@ -122,13 +126,14 @@ export function moodAt(place: DioramaPlace, beats: readonly Beat[], n: number): 
     moonDeg: night ? 118 : 176,
     night: space || night ? 1 : 0,
     warm: sunset ? 1 : day && sunDeg > 140 ? 0.22 : 0,
-    cloud: cloudy ? (heavy ? 1.12 : any("snow") ? 1 : now.has("cloud_form") ? 0.92 : 0.86) : 0,
+    cloud: cloudy ? (heavy ? 1.12 : any("snow") ? 1 : now.has("cloud_form") ? 1 : 0.86) : budding ? 0.34 : 0,
     cloudX: place === "coast" ? (heavy || any("snow") ? 1.3 : 0.3) : any("rainbow") ? 1.9 : 0.7,
-    dark: prism ? 0.45 : now.has("rainbow") ? 0 : heavy ? (now.has("cloud_dark") || wet || now.has("lightning") ? 1 : 0.6) : was.has("rain") ? 0.12 : 0,
-    rain: prism ? 0.35 : level("rain", 1, now.has("rainbow") ? 0.12 : 0.22),
+    dark: prism ? 0.45 : now.has("rainbow") ? 0 : heavy ? (now.has("cloud_dark") || wet || now.has("lightning") ? 1 : 0.6) : was.has("rain") ? 0.12 : brewing && cloudy ? 0.62 : 0,
+    // mưa xong là tạnh hẳn: vài giọt rơi lạc sang nhịp sau chỉ làm rối mắt
+    rain: prism ? 0.35 : wet ? 1 : 0,
     snow: level("snow", 1, 0.3),
     cover: any("snow") ? 1 : 0,
-    vapor: level("evaporate", 1, now.has("cloud_form") && !heavy ? 0.7 : wet ? 0 : 0.12),
+    vapor: level("evaporate", 1, now.has("cloud_form") && !heavy ? 0.8 : 0),
     bolt: now.has("lightning") ? 1 : 0,
     bow: any("rainbow") ? 1 : 0,
     wind: now.has("wind") ? 1 : now.has("lightning") ? 0.35 : 0,
@@ -140,14 +145,15 @@ export function moodAt(place: DioramaPlace, beats: readonly Beat[], n: number): 
     lunar: now.has("moon_orbit") ? 1 : 0,
   };
 
-  // thứ tự trong một nhịp: mây tối và nặng trước, mưa rơi sau
-  if (now.has("rain")) after.rain = prism ? 0 : was.has("cloud_dark") ? 0.5 : 2.4;
+  // mưa đến cùng lúc với lời: mây đã sẫm từ nhịp trước, chỉ chờ nửa giây cho mây chìm xuống
+  if (now.has("rain")) after.rain = prism ? 0 : 0.35;
+  if (brewing && cloudy) after.dark = 1.3;
   if (now.has("snow")) {
     after.snow = 1.2;
     after.cover = 2.6;
   }
-  if (now.has("rain")) after.flow = 4;
-  if (now.has("cloud_form") && any("evaporate")) after.cloud = 0.9;
+  if (now.has("rain")) after.flow = 2;
+  if (budding) after.cloud = 2.4;
   if (now.has("evaporate") && now.has("sun_shine")) after.vapor = 1.1;
   if (now.has("lightning")) after.bolt = 1.4;
   if (now.has("rainbow")) after.bow = 0.9;
@@ -160,6 +166,12 @@ export function moodAt(place: DioramaPlace, beats: readonly Beat[], n: number): 
   const focus = prism ? "prism" : actor ? "actor" : now.has("cloud_form") ? "cloud" : lead ? FOCUS[lead]! : space ? "earth" : "sun";
   return { mood, after, focus, umbrella: wet && !prism, actor };
 }
+
+/** Lỡ mất vài nhịp vì cảnh còn đang dựng: diễn bù từng nhịp, mỗi nhịp chừng này giây. */
+export const CATCH_UP_S = 1.05;
+
+/** Phải diễn nhịp cuối bao lâu rồi mới được hỏi: mưa phải rơi trước mắt bé ít nhất hai giây. */
+export const askAfter = (scene: Pick<Scene, "after" | "mood">): number => (scene.mood.rain > 0 ? (scene.after.rain ?? 0) + 2.4 : 0.6);
 
 /** Annie tự kể: mỗi nhịp dừng bao lâu (giây). */
 export const BEAT_S = 5.2;

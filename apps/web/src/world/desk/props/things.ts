@@ -77,11 +77,13 @@ const pencil: Sculptor = (t) => {
   t.add(turned([[0.001, 0], [0.2, 0], [0.25, 0.05], [0.255, 0.22]], 30, true), 0xea8a80, { finish: "clay" });
 };
 
+/** Đúng màu nét sáp của bài vẽ (board/props.ts). */
+const WAX = 0xe2301c;
 const crayon: Sculptor = (t) => {
-  t.add(turned([[0.001, 0], [0.25, 0], [0.28, 0.03], [0.28, 1.72], [0.255, 1.76], [0.19, 1.77], [0.085, 2.14], [0.05, 2.17], [0.001, 2.175]], 34, true), CORAL, { finish: "paint" });
-  t.add(turned([[0.282, 0.16], [0.296, 0.17], [0.296, 1.58], [0.282, 1.59]], 34, true), 0xf8e3bd, { finish: "matte" });
-  for (const y of [0.26, 1.4]) t.add(turned([[0.297, y], [0.303, y + 0.006], [0.303, y + 0.084], [0.297, y + 0.09]], 34, true), 0x7d2f28, { finish: "matte" });
-  t.add(slab(starShape(0.15, 0.075, 0.03), 0.05, 0.015, 3), CORAL, { p: [0, 0.88, 0.292], finish: "paint" });
+  t.add(turned([[0.001, 0], [0.25, 0], [0.28, 0.03], [0.28, 1.72], [0.255, 1.76], [0.19, 1.77], [0.085, 2.14], [0.05, 2.17], [0.001, 2.175]], 34, true), WAX, { finish: "paint" });
+  t.add(turned([[0.282, 0.16], [0.296, 0.17], [0.296, 1.58], [0.282, 1.59]], 34, true), 0xe85c48, { finish: "matte" });
+  for (const y of [0.26, 1.4]) t.add(turned([[0.297, y], [0.303, y + 0.006], [0.303, y + 0.084], [0.297, y + 0.09]], 34, true), 0xfff1dc, { finish: "matte" });
+  t.add(slab(starShape(0.15, 0.075, 0.03), 0.05, 0.015, 3), 0xfff1dc, { p: [0, 0.88, 0.292], finish: "paint" });
 };
 
 const book: Sculptor = (t) => {

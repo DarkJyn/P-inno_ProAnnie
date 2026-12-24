@@ -19,9 +19,13 @@ export const smin = (a: number, b: number, k: number) => {
 };
 export const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
 
+/** Math.hypot chậm gấp nhiều lần căn bậc hai, mà trường khoảng cách gọi hàng triệu lượt khi nặn. */
+export const len3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+export const len2 = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
 export function ellipsoid(x: number, y: number, z: number, rx: number, ry: number, rz: number): number {
-  const k0 = Math.hypot(x / rx, y / ry, z / rz);
-  const k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+  const k0 = len3(x / rx, y / ry, z / rz);
+  const k1 = len3(x / (rx * rx), y / (ry * ry), z / (rz * rz));
   return k1 < 1e-6 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
 }
 
@@ -34,14 +38,20 @@ export function capsule(
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
   const px = x - a[0], py = y - a[1], pz = z - a[2];
   const t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz));
-  return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - mix(ra, rb, t);
+  return len3(px - dx * t, py - dy * t, pz - dz * t) - mix(ra, rb, t);
 }
 
 const EPS = 0.004;
 /** Hướng dốc của trường tại một điểm (4 mẫu tứ diện). */
 export function gradient(f: Field, x: number, y: number, z: number, out: THREE.Vector3, e = EPS): THREE.Vector3 {
+  probe(f, x, y, z, out, e);
+  return out;
+}
+/** Như `gradient`, trả luôn giá trị trường: trung bình bốn mẫu chính là giá trị ở giữa, khỏi đo thêm lần nữa. */
+function probe(f: Field, x: number, y: number, z: number, out: THREE.Vector3, e: number): number {
   const a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), d = f(x + e, y + e, z + e);
-  return out.set(a - b - c + d, -a - b + c + d, -a + b - c + d).divideScalar(4 * e);
+  out.set(a - b - c + d, -a - b + c + d, -a + b - c + d).divideScalar(4 * e);
+  return (a + b + c + d) / 4;
 }
 
 export interface MeshOptions {
@@ -123,31 +133,54 @@ export function meshField(f: Field, o: MeshOptions): THREE.BufferGeometry {
   }
 
   const P = new Float32Array(pos);
-  relax(f, P, quads, cell);
-  return toGeometry(f, P, quads, o);
+  // mặt khuất hẳn thì bỏ trước khi vuốt: phần tốn công nhất chỉ làm trên thứ sẽ nhìn thấy
+  const seen = o.hidden ? visibleQuads(P, quads, o.hidden, cell) : quads;
+  relax(f, P, seen, cell);
+  return toGeometry(f, P, seen, o);
 }
 
-const ROUNDS = 3;
-/** Dàn đều đỉnh theo láng giềng rồi kéo về mặt cong, lặp vài lượt. */
+function visibleQuads(P: Float32Array, quads: number[], hidden: Field, cell: number): number[] {
+  const N = P.length / 3;
+  const hide = new Uint8Array(N);
+  for (let i = 0; i < N; i++) hide[i] = hidden(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!) < -cell * 0.25 ? 1 : 0;
+  const out: number[] = [];
+  for (let q = 0; q < quads.length; q += 4) {
+    const [a, b, c, d] = [quads[q]!, quads[q + 1]!, quads[q + 2]!, quads[q + 3]!];
+    if (!(hide[a] && hide[b] && hide[c] && hide[d])) out.push(a, b, c, d);
+  }
+  return out;
+}
+
+const ROUNDS = 4;
+/** Vừa dàn đều đỉnh theo láng giềng vừa kéo về mặt cong, lặp vài lượt; mỗi lượt chỉ đo trường một lần cho mỗi đỉnh. */
 function relax(f: Field, P: Float32Array, quads: number[], cell: number) {
   const N = P.length / 3;
   const g = new THREE.Vector3();
-  const project = (times: number) => {
-    for (let i = 0; i < N; i++) {
-      for (let s = 0; s < times; s++) {
-        const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!;
-        gradient(f, x, y, z, g);
-        const l = Math.max(0.25, g.lengthSq());
-        const d = clamp(f(x, y, z) / l, -cell, cell);
-        P[i * 3] = x - g.x * d;
-        P[i * 3 + 1] = y - g.y * d;
-        P[i * 3 + 2] = z - g.z * d;
-      }
-    }
-  };
-  project(2);
   const sum = new Float32Array(P.length);
   const cnt = new Uint8Array(N);
+  const used = new Uint8Array(N);
+  for (const i of quads) used[i] = 1;
+  const pull = (i: number, slide: number) => {
+    const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!;
+    // dốc lấy rộng khi trượt để mép bo hẹp không bị kéo mòn thành răng cưa
+    const v = probe(f, x, y, z, g, slide ? cell * 0.4 : EPS);
+    const l2 = g.lengthSq();
+    const d = clamp(v / Math.max(0.25, l2), -cell, cell);
+    let dx = 0, dy = 0, dz = 0;
+    const m = cnt[i]!;
+    if (slide && m >= 3) {
+      dx = sum[i * 3]! / m - x;
+      dy = sum[i * 3 + 1]! / m - y;
+      dz = sum[i * 3 + 2]! / m - z;
+      const dn = (dx * g.x + dy * g.y + dz * g.z) / (l2 || 1); // chỉ trượt trong mặt tiếp xúc
+      dx = slide * (dx - g.x * dn);
+      dy = slide * (dy - g.y * dn);
+      dz = slide * (dz - g.z * dn);
+    }
+    P[i * 3] = x + dx - g.x * d;
+    P[i * 3 + 1] = y + dy - g.y * d;
+    P[i * 3 + 2] = z + dz - g.z * d;
+  };
   for (let round = 0; round < ROUNDS; round++) {
     sum.fill(0);
     cnt.fill(0);
@@ -156,20 +189,10 @@ function relax(f: Field, P: Float32Array, quads: number[], cell: number) {
       for (let c = 0; c < 3; c++) sum[a * 3 + c]! += P[b * 3 + c]!;
       cnt[a]!++;
     }
-    for (let i = 0; i < N; i++) {
-      const m = cnt[i]!;
-      if (m < 3) continue;
-      const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!;
-      // chỉ trượt trong mặt tiếp xúc: mép bo hẹp không bị kéo mòn thành răng cưa
-      gradient(f, x, y, z, g, cell * 0.4).normalize();
-      const dx = sum[i * 3]! / m - x, dy = sum[i * 3 + 1]! / m - y, dz = sum[i * 3 + 2]! / m - z;
-      const dn = dx * g.x + dy * g.y + dz * g.z;
-      P[i * 3] = x + 0.55 * (dx - g.x * dn);
-      P[i * 3 + 1] = y + 0.55 * (dy - g.y * dn);
-      P[i * 3 + 2] = z + 0.55 * (dz - g.z * dn);
-    }
-    project(round === ROUNDS - 1 ? 2 : 1);
+    // lượt đầu chỉ kéo về mặt: lưới thô còn gồ, trượt ngay sẽ lệch
+    for (let i = 0; i < N; i++) if (used[i]) pull(i, round ? 0.55 : 0);
   }
+  for (let times = 0; times < 2; times++) for (let i = 0; i < N; i++) if (used[i]) pull(i, 0);
 }
 
 function toGeometry(f: Field, P: Float32Array, quads: number[], o: MeshOptions): THREE.BufferGeometry {

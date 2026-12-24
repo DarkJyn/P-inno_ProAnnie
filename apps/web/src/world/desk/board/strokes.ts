@@ -234,6 +234,34 @@ export function strokesOf(nodes: readonly SvgNode[], seed = 1): InkStroke[] {
     .filter((s) => s.length > 0);
 }
 
+/**
+ * Chỗ đặt lại trên trang của sổ. Annie nói "hình vuông TO ở GIỮA tờ giấy" nên trên sổ bức tường rộng gần nửa trang và
+ * nằm giữa; mái thấp lại, ông mặt trời nhỏ hơn và đứng sát mái để nhường chỗ.
+ */
+const isHouse = (g: Pick<HowtoGuide, "parts">) => ["wall", "roof", "sun"].every((id) => g.parts.some((p) => p.id === id));
+/** Mỗi phần của ngôi nhà: [gốc x, gốc y] trong hình gốc → [x, y] trên sổ, phóng [ngang, dọc]. */
+type Place = { from: Pt; to: Pt; by: Pt };
+const WALL: Place = { from: [120, 130], to: [105, 100], by: [170 / 140, 162 / 132] };
+const HOUSE_PLACE: Record<string, Place> = {
+  wall: WALL,
+  door: WALL,
+  window: WALL,
+  roof: { from: [190, 130], to: [190, 100], by: [108 / 90, 60 / 82] },
+  sun: { from: [336, 66], to: [307, 51], by: [0.64, 0.64] },
+};
+
+function strokesOfPart(guide: HowtoGuide, i: number): InkStroke[] {
+  const part = guide.parts[i]!;
+  const strokes = strokesOf(part.nodes, i * 7 + 1);
+  const place = isHouse(guide) ? HOUSE_PLACE[part.id] : undefined;
+  if (!place) return strokes;
+  const { from, to, by } = place;
+  return strokes.map((s) => {
+    const pts = s.pts.map(([x, y]): Pt => [to[0] + (x - from[0]) * by[0], to[1] + (y - from[1]) * by[1]]);
+    return { pts, length: lengthOf(pts) };
+  });
+}
+
 /** Nét đã có trước bước `from` và nét mới của các bước from..to, theo đúng thứ tự vẽ. */
 export function strokesFor(guide: HowtoGuide, from: number, to: number): { old: InkStroke[]; fresh: InkStroke[] } {
   const last = Math.min(guide.steps.length - 1, Math.max(0, to));
@@ -246,18 +274,18 @@ export function strokesFor(guide: HowtoGuide, from: number, to: number): { old: 
     const i = guide.parts.findIndex((p) => p.id === id);
     if (i < 0 || seen.has(id) || !now.has(id)) return;
     seen.add(id);
-    fresh.push(...strokesOf(guide.parts[i]!.nodes, i * 7 + 1));
+    fresh.push(...strokesOfPart(guide, i));
   };
   for (let k = first; k <= last; k++) guide.steps[k]?.show.forEach((id) => !before.has(id) && take(id));
-  const old = guide.parts.flatMap((p, i) => (before.has(p.id) && now.has(p.id) ? strokesOf(p.nodes, i * 7 + 1) : []));
+  const old = guide.parts.flatMap((p, i) => (before.has(p.id) && now.has(p.id) ? strokesOfPart(guide, i) : []));
   return { old, fresh };
 }
 
-/** Khung bao của cả bức tranh hoàn chỉnh: mọi bước dùng chung một tỉ lệ nên nét cũ không xê dịch. */
+/** Khung bao của cả bức tranh hoàn chỉnh: mọi bước dùng chung một tỉ lệ nên nét cũ không xê dịch. Nhà thì nới đều hai bên bức tường. */
 export function boundsOfGuide(guide: HowtoGuide): Box {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const p of guide.parts) {
-    for (const s of strokesOf(p.nodes)) {
+  for (let i = 0; i < guide.parts.length; i++) {
+    for (const s of strokesOfPart(guide, i)) {
       for (const [x, y] of s.pts) {
         x0 = Math.min(x0, x);
         y0 = Math.min(y0, y);
@@ -265,6 +293,12 @@ export function boundsOfGuide(guide: HowtoGuide): Box {
         y1 = Math.max(y1, y);
       }
     }
+  }
+  if (isHouse(guide)) {
+    const xs = strokesOfPart(guide, guide.parts.findIndex((p) => p.id === "wall")).flatMap((s) => s.pts.map((p) => p[0]));
+    const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const half = Math.max(middle - x0, x1 - middle);
+    [x0, x1] = [middle - half, middle + half];
   }
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: 400, h: 300 };
 }

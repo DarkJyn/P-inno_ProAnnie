@@ -9,8 +9,32 @@ export function hasConsent(): boolean {
   }
 }
 
+/** Điều khoản của Google cho dữ liệu gửi qua Gemini API. */
+export const GOOGLE_TERMS = "https://ai.google.dev/gemini-api/terms";
+
+/** Ba mẹ tắt mic: nhớ cùng bản đồng ý, mọi lần mở sau đều không xin mic dù URL thế nào. */
+export const MIC_KEY = "proannie.parentMic";
+
+export function micAllowed(): boolean {
+  try {
+    return window.localStorage.getItem(MIC_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setMicAllowed(on: boolean): void {
+  try {
+    if (on) window.localStorage.removeItem(MIC_KEY);
+    else window.localStorage.setItem(MIC_KEY, "off");
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Trả false nếu không lưu được (vẫn cho vào trang trong phiên này). */
-export function saveConsent(): boolean {
+export function saveConsent(mic = true): boolean {
+  setMicAllowed(mic);
   try {
     window.localStorage.setItem(CONSENT_KEY, new Date().toISOString());
     return true;
@@ -22,6 +46,7 @@ export function saveConsent(): boolean {
 export function clearConsent(): void {
   try {
     window.localStorage.removeItem(CONSENT_KEY);
+    window.localStorage.removeItem(MIC_KEY);
   } catch {
     /* ignore */
   }

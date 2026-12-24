@@ -4,8 +4,8 @@
  * Đầu nét và góc luôn tròn, nét không đứt; hạt sáp chỉ nằm trong lòng nét.
  */
 import * as THREE from "three";
-import { C, canvas, craft, noiseFill, rng, ss } from "../kit";
-import { vivid } from "./props";
+import { canvas, craft, noiseFill, rng, ss } from "../kit";
+import { WAX, vivid } from "./props";
 import type { Box, InkStroke, Pt } from "./strokes";
 
 /** Trường được lưu trong khoảng ± chừng này (đơn vị thế giới) quanh mép nét. */
@@ -13,6 +13,9 @@ const SPREAD = 0.075;
 const NEW_R = 0.092;
 const OLD_R = 0.056;
 const FIELD_PX = 1024;
+/** Lề của mọi bức tranh trên trang: hai bên và dưới, phía trên (chừa lỗ gáy xoắn). */
+export const PAGE_MARGIN = 0.48;
+export const PAGE_TOP = 0.56;
 
 const DAB_VERTEX = `
 attribute vec4 aSeg; attribute vec4 aInfo; // aInfo: nửa bề rộng, 1 = nét mới, độ dài tới đầu đoạn, tới cuối đoạn
@@ -40,7 +43,7 @@ void main() {
 }`;
 
 const INK_HEAD = `
-uniform sampler2D uInk, uTooth; uniform vec3 uWax, uLead; uniform vec2 uPaper; uniform float uShow;
+uniform sampler2D uInk, uTooth; uniform vec3 uWax, uLead; uniform vec2 uPaper; uniform float uShow, uOpaque;
 varying vec2 vPage; float waxOn = 0.;`;
 
 const INK_COLOR = `
@@ -50,11 +53,14 @@ if (gl_FrontFacing && uShow > .5) {
   vec4 tooth = texture2D(uTooth, at * .31);
   float soft = texture2D(uTooth, at * .083 + .31).r;
   float dNew = (ink.r - .5) * ${(SPREAD * 2).toFixed(3)} + (tooth.g - .5) * .016;
-  float dOld = (ink.g - .5) * ${(SPREAD * 2).toFixed(3)} + (tooth.g - .5) * .010;
+  float dOld = (ink.g - .5) * ${(SPREAD * 2).toFixed(3)} + (tooth.g - .5) * mix(.010, .024, uOpaque) + (soft - .5) * .03 * uOpaque;
   float aNew = max(fwidth(dNew), 1e-4), aOld = max(fwidth(dOld), 1e-4);
   float cOld = smoothstep(-aOld * .8, aOld * .8, dOld);
   float lead = (.95 + .05 * smoothstep(.28, .55, tooth.r)) * mix(.97, 1., soft);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uLead, cOld * lead * .95);
+  // viền tranh đã tô: sáp đặc nên cùng một màu trên giấy lẫn trên màu tô; lực tay và hạt sáp chỉ nằm trong lòng nét
+  float press = smoothstep(.16, .5, tooth.r + .24 * smoothstep(0., .045, dOld));
+  vec3 leadTone = mix(uLead, mix(uLead * 2.6 + .03, uLead * (.8 + .4 * soft), press), uOpaque);
+  diffuseColor.rgb = mix(diffuseColor.rgb, leadTone, cOld * mix(lead * .95, 1., uOpaque));
   waxOn = smoothstep(-aNew * .8, aNew * .8, dNew);
   // sáp dày ở giữa nét, thưa hạt hơn về mép
   float body = smoothstep(0., ${(NEW_R * 0.8).toFixed(3)}, dNew);
@@ -103,6 +109,12 @@ function toothTexture(): THREE.DataTexture {
   return (tooth = t);
 }
 
+/** Dữ liệu mặt nhám (RGBA, lặp được) để nơi khác vẽ sáp cùng một thứ hạt. */
+export function toothData(): { data: Uint8Array; size: number } {
+  const { data, width } = toothTexture().image;
+  return { data: data as Uint8Array, size: width };
+}
+
 /** Giấy vẽ ngà, có thớ rất nhẹ. Lỗ gáy xoắn vẽ sẵn ở mép trên. */
 export function paperMap(width: number, height: number, holes: number[], paint?: (c: CanvasRenderingContext2D, px: number) => void): THREE.CanvasTexture {
   const px = 1024 / width;
@@ -141,7 +153,7 @@ export class InkPage {
     readonly width: number,
     readonly height: number,
     map: THREE.Texture,
-    colors: { wax?: number; lead?: number } = {},
+    colors: { wax?: number; lead?: number; opaque?: boolean } = {},
   ) {
     toothUsers++;
     this.field = new THREE.WebGLRenderTarget(FIELD_PX, Math.round((FIELD_PX * height) / width), { depthBuffer: false, generateMipmaps: false });
@@ -171,10 +183,11 @@ export class InkPage {
     const uniforms = {
       uInk: { value: this.field.texture },
       uTooth: { value: toothTexture() },
-      uWax: { value: new THREE.Color(colors.wax ?? 0xe2301c) },
+      uWax: { value: new THREE.Color(colors.wax ?? WAX) },
       uLead: { value: new THREE.Color(colors.lead ?? 0x33333c) },
       uPaper: { value: new THREE.Vector2(width, height) },
       uShow: this.show,
+      uOpaque: { value: colors.opaque ? 1 : 0 },
     };
     mat.onBeforeCompile = (s, r) => {
       base.call(mat, s, r);
@@ -195,7 +208,7 @@ export class InkPage {
   }
 
   /** Canh cả bức tranh vào giữa trang, chừa lề (đơn vị thế giới). */
-  fit(box: Box, margin: number, top: number): void {
+  fit(box: Box, margin = PAGE_MARGIN, top = PAGE_TOP): void {
     const w = this.width - margin * 2;
     const h = this.height - margin - top;
     this.scale = Math.min(w / box.w, h / box.h);
@@ -344,5 +357,3 @@ function sheetGeometry(w: number, h: number): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-
-export const WAX = { coral: 0xe2301c, body: C.coral };

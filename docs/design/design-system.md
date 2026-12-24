@@ -1,5 +1,7 @@
 # ProAnnie — Design system (W1)
 
+Màn của bé và ba mẹ: xem **§12 (bàn học của Annie)**, thay các mục về bố cục cũ. §1–§6 còn đúng cho EduKit, `/studio`, `/gallery`, `/lab`.
+
 Ngày: 2026-11-21 · Nguồn quyết định: skill `ui-ux-pro-max` (`--design-system "kids education app playful friendly"`, domain `typography`, `google-fonts`, `color`, `ux`) + sub-skill `design-system` (kiến trúc token 3 lớp), `brand` (giọng thương hiệu), `design`/`ui-styling` (nhân vật, quy tắc style/responsive). Kết quả skill được điều chỉnh cho bối cảnh: trẻ 5–8 tuổi Việt Nam, app giọng nói, chưa biết đọc nhiều.
 
 Mã nguồn:
@@ -116,148 +118,8 @@ Annie là nhân vật gốc: bé gái mặt tròn, tóc bob nâu sẫm với hai
 - Luôn có trạng thái phản hồi: trẻ không bao giờ phải chờ trong im lặng. Annie đổi state và nút mic đổi dạng ngay khi có sự kiện.
 - Thông báo lỗi (mic bị chặn, mất mạng) dùng 1 biểu tượng + ≤ 6 từ + Annie nói lời giải thích. Phần chi tiết cho phụ huynh đặt sau nút "ⓘ".
 
-## 7. Đặc tả layout (W5 triển khai)
-
-Breakpoint (mobile-first trong CSS, nhưng **tablet ngang là thiết kế chính**):
-
-| Tên | Điều kiện | Ghi chú |
-|---|---|---|
-| `phone` | `< 600px` (dọc) | phụ |
-| `tablet-portrait` | `600–899px` | dùng layout phone, phóng to |
-| `tablet-landscape` (chính) | `≥ 900px` **và** `orientation: landscape` | 1024×768, 1180×820, 1366×1024 |
-
-Chung: `html, body { height: 100% }`, khung app `height: 100dvh; overflow: hidden` (không cuộn ngang, sân khấu tự co). `padding: max(var(--ek-space-4), env(safe-area-inset-*))`. Bọc tất cả trong `<EduThemeProvider>`.
-
-### 7.1 Màn hình trò chuyện — tablet ngang
-```
-grid-template-columns: 300px 1fr;   gap: var(--ek-space-5)
-grid-template-rows:    64px 1fr 136px
-areas: "top   top"
-       "annie stage"
-       "dock  dock"
-```
-- `top` (64px): trái là nút ⌂/Gallery (64×64, icon-only, aria-label); phải là chip trạng thái chế độ (`Thử nghiệm` khi mock) và nút ⓘ phụ huynh.
-- `annie`: cột dọc, căn giữa. `<AnnieAvatar size={220}>`, dưới là chip trạng thái (icon + ≤ 3 từ: "Đang nghe…", "Đang nghĩ…", "Đang nói…"), dưới nữa là bong bóng phụ đề lời Annie gần nhất (`font-size-md`, tối đa 3 dòng, `line-clamp: 3`, nền `surface`, `radius-lg`). Phụ đề chỉ để phụ huynh đọc kèm, có thể ẩn.
-- `stage`: thẻ `surface`, `radius-lg`, `shadow-md`, `padding: var(--ek-space-5)`, `overflow: hidden`, chứa `<Renderer>` (Scene). **Vùng quiz** là phần cuối Scene: giữ `min-height: 180px` ở đáy stage cho Quiz (các lựa chọn ≥ 96×96, ≥ 2 cột). Khi chưa có hình, hiện placeholder (Annie nhỏ + "Bé hỏi Annie nhé!" + 3 thẻ gợi ý câu hỏi dạng icon, chạm vào là hỏi).
-- `dock` (136px, nền `bg-sunk`, `radius-lg` ở trên): nút mic `--ek-mic-size` (112px) ở giữa. **Chế độ mock**: ô nhập chữ nằm bên trái mic (`flex: 1; max-width: 560px; height: 64px; radius-pill; font-size-md`) + nút gửi ➤ 64px; giữa ô nhập và mic cách `space-5`.
-
-### 7.2 Màn hình trò chuyện — phone dọc
-```
-grid-template-rows: 72px 1fr auto auto    (top, stage, [typing], dock)
-```
-- `top` (72px): `<AnnieAvatar size={64}>` + chip trạng thái ở trái; nút ⌂ và ⓘ ở phải (64×64).
-- `stage`: như tablet, `padding: var(--ek-space-4)`. Quiz trong Scene dùng 2 cột, lựa chọn ≥ 72px cao.
-- `typing` (chỉ mock): ô nhập 56–64px + nút gửi 64px, ngay trên dock.
-- `dock` (112px): mic 96px ở giữa.
-
-### 7.3 Nút mic (trạng thái)
-| Trạng thái | Hình | aria-label |
-|---|---|---|
-| sẵn sàng | nền `primary`, icon 🎤 trắng, `shadow-pop` | "Bấm để nói với Annie" |
-| đang nghe | nền `success`, 2 vòng sóng lan (tắt khi reduced-motion) | "Annie đang nghe" |
-| Annie đang nói | nền `surface`, viền `primary`, icon ✋ | "Chạm để ngắt lời" |
-| đang kết nối/nghĩ | nền `primary-soft`, 3 chấm | "Đợi Annie một chút" |
-| lỗi/không có mic | nền `danger-soft`, icon mic gạch | "Không dùng được mic" (và mở ô nhập chữ) |
-
-### 7.4 Màn hình đồng ý phụ huynh
-Dành cho người lớn: được phép nhiều chữ hơn (`font-size-sm/md`), tối đa 640px rộng, căn giữa, thẻ `surface`.
-
-### 7.5 Gallery
-`grid-template-columns: repeat(auto-fill, minmax(340px, 1fr))`, `gap: var(--ek-space-5)`. Mỗi thẻ: tiêu đề (icon + tên kind), khung hình `aspect-ratio: 4/3`, nút "Phóng to" để mở modal toàn màn hình. Hàng chip lọc theo nhóm (Toán / Tự nhiên / Tất cả) cuộn ngang được bên trong hàng của nó, trang không cuộn ngang. Phone: 1 cột.
-
-## 8. Mockup văn bản
-
-### 8.1 Đồng ý phụ huynh (tablet ngang)
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                         [Annie 160 · idle]                           │
-│                 Chào ba mẹ! Mình là Annie 👋                          │
-│ ┌──────────────────────────────────────────────────────────────────┐ │
-│ │ Trước khi bé trò chuyện, ba mẹ đọc giúp nhé:                     │ │
-│ │  🎤  Giọng bé được gửi tới Google (Gemini) để trả lời ngay.      │ │
-│ │  🚫  ProAnnie KHÔNG lưu ghi âm, không lưu lời nói của bé.         │ │
-│ │  🧒  Dành cho bé 5–8 tuổi, nên có người lớn ở gần.                │ │
-│ │  ⏹  Có thể dừng bất cứ lúc nào bằng nút ✋.                      │ │
-│ │  ⓘ  Chi tiết: Luật BVDLCN 91/2025 · NĐ 356/2025  [Xem thêm]      │ │
-│ │                                                                  │ │
-│ │  [☐] Tôi là cha/mẹ/người giám hộ và đồng ý      (ô 32px, nhãn    │ │
-│ │                                                   chạm cả dòng)  │ │
-│ │                                                                  │ │
-│ │        ┌──────────────────────────────┐                          │ │
-│ │        │   ✓  Đồng ý và bắt đầu       │  (64px, primary,          │ │
-│ │        └──────────────────────────────┘   disabled tới khi tick)  │ │
-│ │           Dùng chế độ gõ chữ (không mic)   (link phụ, ink-soft)   │ │
-│ └──────────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────────────────────┘
-```
-
-### 8.2 Trò chuyện (tablet ngang, chế độ mock)
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│ [⌂]  [🖼]                                        (Thử nghiệm)   [ⓘ]      │ 64
-├───────────────────┬──────────────────────────────────────────────────────┤
-│                   │ ┌──────────────────────────────────────────────────┐ │
-│   [ ANNIE 220 ]   │ │  🌧  Vì sao trời mưa?                (Scene title)│ │
-│    (speaking)     │ │                                                  │ │
-│                   │ │   ①☀️ Nắng ──▶ ②💨 Hơi nước ──▶ ③☁️ Mây ──▶ ④🌧    │ │
-│  ( 🔊 Đang nói… ) │ │         (bước 2 đang focus: phóng to + viền pop) │ │
-│                   │ │                                                  │ │
-│ ┌───────────────┐ │ │ ─ ─ ─ ─ ─ ─ ─ ─ quiz (min 180px) ─ ─ ─ ─ ─ ─ ─ ─ │ │
-│ │ "Nắng làm nước│ │ │  ❓ Mây làm từ gì?                                │ │
-│ │  bay lên đó!" │ │ │  ┌──────┐  ┌──────┐  ┌──────┐                   │ │
-│ └───────────────┘ │ │  │ 💧   │  │ 🪨   │  │ 🍬   │  (≥96px, chạm)    │ │
-│                   │ │  │ Nước │  │ Đá   │  │ Kẹo  │                   │ │
-│                   │ │  └──────┘  └──────┘  └──────┘                   │ │
-│                   │ └──────────────────────────────────────────────────┘ │
-├───────────────────┴──────────────────────────────────────────────────────┤
-│   ┌───────────────────────────────────────┐ [➤]        ╭──────╮          │
-│   │ ⌨ Bé hỏi Annie gì nào?                │            │  🎤  │ 112px    │ 136
-│   └───────────────────────────────────────┘            ╰──────╯          │
-└──────────────────────────────────────────────────────────────────────────┘
-```
-Live mode: bỏ ô nhập, mic ở chính giữa dock.
-
-### 8.3 Trò chuyện (phone dọc)
-```
-┌──────────────────────────────┐
-│ [Annie64] (👂 Đang nghe) [⌂][ⓘ]│ 72
-├──────────────────────────────┤
-│ ┌──────────────────────────┐ │
-│ │ 🍎 3 + 2 = ?             │ │
-│ │  🍎🍎🍎   ➕   🍎🍎        │ │
-│ │                          │ │
-│ │ ❓ Có mấy quả táo?        │ │
-│ │ ┌────┐ ┌────┐            │ │
-│ │ │ 4  │ │ 5  │  (≥72px)   │ │
-│ │ └────┘ └────┘            │ │
-│ │ ┌────┐ ┌────┐            │ │
-│ │ │ 6  │ │ 3  │            │ │
-│ │ └────┘ └────┘            │ │
-│ └──────────────────────────┘ │
-│ [⌨ Bé hỏi gì nào?      ][➤] │ (mock)
-│           ╭────╮             │
-│           │ 🎤 │ 96px         │ 112
-│           ╰────╯             │
-└──────────────────────────────┘
-```
-
-### 8.4 Gallery (tablet ngang)
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│ [←]  🖼 Thư viện hình                                                │
-│ ( Tất cả ) ( 🔢 Toán ) ( 🌱 Tự nhiên )          ← chip 48–64px        │
-├──────────────────────────────────────────────────────────────────────┤
-│ ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐       │
-│ │ 🔢 counting      │ │ 📏 number_line    │ │ 🧩 part_whole     │       │
-│ │ ┌──────────────┐ │ │ ┌──────────────┐ │ │ ┌──────────────┐ │       │
-│ │ │  (fixture    │ │ │ │  🐸 0─1─2─3─4 │ │ │ │   [ 5 ]      │ │       │
-│ │ │   render 4:3)│ │ │ │              │ │ │ │  [2]  [3]    │ │       │
-│ │ └──────────────┘ │ │ └──────────────┘ │ │ └──────────────┘ │       │
-│ │        [⤢ Phóng to]│ │      [⤢ Phóng to]│ │      [⤢ Phóng to]│       │
-│ └──────────────────┘ └──────────────────┘ └──────────────────┘       │
-│  … 12 kind + hàng "Annie" hiển thị 5 state AnnieAvatar               │
-└──────────────────────────────────────────────────────────────────────┘
-```
+## 7–8. Bố cục và mockup bản đầu
+Đã bỏ (màn thẻ, nút mic, bảng hình không còn trong mã). Bố cục hiện tại ở §12.
 
 ## 9. Checklist trước khi giao (từ skill)
 - [x] Chữ đạt tương phản ≥ 4.5:1 (đã đo, xem bảng §2)
@@ -343,39 +205,40 @@ Mọi khoá trong `PICTURE_CATEGORIES` đều là SVG vẽ tay (test `v3: every 
 - Tranh mới cho các dạng này: `grass`, `worm`, `mouse`, `snake`, `eagle`, `fox`, `ruler` (`pictures/art-extra.tsx`).
 - Đã cập nhật: `VISUAL_KINDS` + tool `show_visual`, prompt Illustrator, fixture, persona Live, prompt Studio, kịch bản mock (5 câu mẫu), Gallery (nhóm mới "Tiếng Việt").
 
-## 12. v4 — "thế giới Annie · đất sét mềm" (2026-11-30)
+## 12. Bàn học của Annie (2026-12-24)
 
-Lý do: v3 vẫn bị chê "2D đơn giản", các màn mỗi nơi một kiểu và màn cho bé lẫn với công cụ cho người lớn. Skill `ui-ux-pro-max` vẫn chọn claymorphism ("soft 3D, toy-like"); v4 làm đúng nghĩa 3D: Annie và khung cảnh là mô hình 3D thật, giao diện quanh đó dùng chất đất sét mềm. Chữ, phông, bảng màu, vùng chạm và quy tắc reduced-motion của các mục trên giữ nguyên.
+Spec: `docs/superpowers/specs/2026-12-24-annie-desk-design.md`. Thay v4 "thế giới đất sét" (cảnh đồi cỏ, thẻ gợi ý, nút dán trên cảnh).
 
-### 12.1 Chất liệu (thay §11.1)
-Bỏ viền mực + bóng cứng ở khung, thẻ, nút. Khối nổi nhờ ba lớp: **cạnh dày** cùng tông màu ở đáy (`0 Npx 0 <màu nền đậm hơn>`; nền trắng dùng `--ek-clay-edge`, giấy kem dùng `--ek-clay-edge-paper`), **bóng mềm** (`--ek-clay-drop`, `-sm`) và **vệt sáng trong** phía trên (`--ek-clay-hi`). Bo góc 24–34px. Nhấn: lún đúng bằng độ dày cạnh. Nét mực chỉ còn ở nét vẽ thật (trục số, vạch thước, tranh SVG).
+### 12.1 Nguyên tắc
+1. **Đồ vật là giao diện.** Màn của bé không có thẻ trắng, icon phẳng hay nút dán trên cảnh.
+2. **Một chỗ chữ:** câu Annie đang nói, khắc trên mép bàn, tối đa 2 dòng (`.dk-caption`, `shortCaption`).
+3. **Bốn vật điều khiển, mỗi vật một nghĩa:** cốc giấy có dây = nói / xin giúp; chuông đồng = xong rồi (chỉ trong bài); nhà nhỏ = về bàn; chìa khóa = ba mẹ (giữ 1 giây).
+4. **Mọi cú chạm có phản hồi.** Chạm đúp không gửi hai lần: cốc bỏ cú thứ hai trong 400 ms, cùng một câu hỏi bỏ trong 1,5 s, đáp án khoá tới khi Annie phản hồi (quá 8 s hoặc đứt phiên thì nhả). Chọn sai trong cảnh: diễn lại nhịp dẫn tới đáp án rồi về nhịp cuối (`replayBeats`). Chạm đáp án, chạm món hay về nhà đều bỏ lượt đang nghe (`cancelChildTurn`).
+5. Mỗi lúc một thứ chuyển động; tôn trọng reduced motion.
 
-### 12.2 Annie 3D và thế giới
-- `apps/web/src/world/annieScene.ts` dựng Annie chibi bằng khối cơ bản của three.js (không dùng file mô hình): tóc bob hai búi, kẹp sao, áo xanh, váy vàng, giày đỏ; cùng đồi cỏ, cầu vồng, cây, hoa, mây, sao. Năm trạng thái như §5; thêm vẫy tay lúc mở trang, mắt và đầu nhìn theo chuột, nhảy lò cò khi đổi chỗ.
-- `AnnieWorld.tsx` là lớp nền toàn màn hình (`.pa-world`), nạp three.js động. Không có WebGL (máy yếu, mất context, jsdom) → `onReady(false)` và màn hình hiện lại Annie SVG.
-- **Vị trí Annie do CSS quyết định**: cảnh 3D đọc khung "neo" trong DOM (nút Annie ở `/talk`, `.pa-consent-annie`, `.ht-annie`) và đặt Annie đứng vừa khung đó. Sửa bố cục chỉ cần sửa CSS.
-- Reduced motion: tắt mọi vòng lặp (mây, thở, chớp mắt, nhảy), giữ tư thế tĩnh theo trạng thái.
-- Miệng khi nói hiện là chuyển động giả lập, chưa theo âm lượng thật.
+### 12.2 Các màn
+| Đường dẫn | Ai | Nội dung |
+|---|---|---|
+| `/talk` | bé | Bàn 3D. `data-scene`: `hero` (món trên bàn), `lesson` (câu trả lời hoặc bài làm), `play` (Annie làm mẫu động tác) |
+| `/` | ba mẹ | Bàn 3D (cảnh `aside`) và tờ giấy đồng ý: một hành động chính "Đồng ý và bắt đầu", đường phụ "Bắt đầu mà không dùng mic" |
+| `/parents` | ba mẹ | Trang giấy: cách dùng, phụ đề, quyền riêng tư, liên kết tới trang người lớn |
+| `/howto` | ba mẹ | Trang giấy: hướng dẫn từng bước. Chỉ vào từ `/parents`, không có liên kết từ màn của bé |
 
-### 12.3 Màn trò chuyện: hai cảnh (thay §7.1–7.2)
-`.pa-talk[data-scene]`:
-- `hero` (chưa có hình): Annie ở giữa, bong bóng lời bên phải, thẻ gợi ý dạng khối đồ chơi nằm trên đồi cỏ (kèm thẻ "Làm theo Annie"), mic ở dưới.
-- `lesson` (có hình hoặc đang vẽ): Annie nép sang trái và quay nhìn bảng, tấm bảng giấy (`.pa-stage`) trượt vào. Điện thoại: Annie nhỏ ở hàng trên cùng với bong bóng lời.
+`/talk?mock=1&q=…` tự hỏi một câu (QA). `/talk?typing=1` = không dùng mic (phiên live không xin mic; chạm cốc được nhắc chạm món trên bàn). Lựa chọn này được nhớ cùng bản đồng ý (`proannie.parentMic`), bật lại ở tờ thông tin hoặc `/parents`. Lời dặn khi lỗi hay không mic được đọc thành tiếng. Tờ thông tin mở thì bàn đứng yên (`inert`), bài tạm dừng. Ở chế độ mock, cốc diễn một lượt: chạm = Annie nghe, chạm nữa = gửi câu mẫu.
 
-Thanh trên chỉ còn chip "Thử nghiệm", nút phụ đề và nút "Ba mẹ". `/talk?mock=1&q=…` tự hỏi một câu để QA/chụp màn hình.
+### 12.3 Tờ giấy (`apps/web/app/desk.css`)
+- Token `--dk-*`: giấy `#fff8e9`, mực `#3b2718`, nhấn `#c2462f`, nền tường `#3f6a5c`. Chữ Baloo 2.
+- `.dk-paper` (tờ giấy), `.dk-sheet` (giấy đặt cạnh Annie), `.dk-page` + `.dk-column` (trang người lớn cuộn bình thường).
+- Chữ tối thiểu 16px, nút tối thiểu 64px (`.dk-btn`), liên kết phụ `.dk-link`.
 
-### 12.4 Sơ đồ app
-- Cho bé: `/talk` và `/howto` ("Làm theo Annie", cùng thế giới 3D, Annie đứng cạnh thanh đầu trang).
-- Cho người lớn: `/parents` (góc ba mẹ) là nơi duy nhất dẫn tới `/studio`, `/gallery`, `/lab/pipeline`, phần quyền riêng tư, bật/tắt phụ đề và xem lại màn đồng ý. Chưa có khoá chống bé bấm vào.
-- `/` (đồng ý): Annie 3D bên trái, thẻ nội dung bên phải.
+### 12.4 Không có WebGL
+Annie SVG, câu nói ở mép bàn và nút HTML thường (`.dk-plain`), mỗi nút có tranh EduKit và có tranh của bước đang kể (`app/talk/PlainArt.tsx`). Giọng nói không phụ thuộc 3D.
+
+**Còn chờ (không hiện trong sản phẩm):** lời đồng ý bản v1 cần luật sư rà soát trước khi phát hành.
 
 ### 12.5 Mã nguồn
-- EduKit: `components/v4.tsx` (`EDUKIT_V4_CSS`, tiêm sau v3 trong `Scene.tsx`), token `--ek-clay-*` trong `theme/tokens.css`.
-- App: `apps/web/app/app-v4.css` (nạp sau v3; đổi nghĩa `--pa-line`, `--pa-hard*` nên các quy tắc v3 tự đổi chất liệu), khối v4 cuối `howto.css`, `studio.css`, `lab.css`.
-- Bản phác đã duyệt: `.superpowers/brainstorm/*/content/annie-world-v4.html` (không commit).
+- `apps/web/src/world/AnnieDesk.tsx` (canvas, nút HTML trong suốt trùng vật), `deskShot.ts` (trạng thái → cảnh, thuần), `desk/` (three.js, nạp động), `annieMoves.ts` (tư thế động tác).
+- `app.css`, `app-v3.css`, `app-v4.css` chỉ còn phục vụ Studio, Gallery, Lab và bài không WebGL.
 
-### 12.6 Chỉnh sau khi xem thử (2026-12-02)
-- **Không có ô gõ ở màn của bé.** Bé mầm non chưa biết chữ: `/talk` và `/howto` chỉ còn mic và thẻ hình. Mic bị chặn → thẻ lỗi có nút "Dùng thẻ hình" (phiên không mic, vẫn giọng Annie). Người lớn muốn gõ câu hỏi thì dùng Studio trong góc ba mẹ.
-- **Nút nhà** (góc trên trái, chỉ hiện khi có bảng hình): cất bảng, đưa bé về màn chào để chọn thẻ khác.
-- **Bảng hình một mặt phẳng.** Trước: giấy kem → phông cảnh của Scene → tấm trắng → hình. Nay giấy kem là nền duy nhất: `EDUKIT_V4_CSS` ẩn `.ek-backdrop` và làm `.ek-panel` trong suốt; chỉ **câu đố** còn là một thẻ riêng (vùng bé bấm). Thứ bậc: tiêu đề → hình chính → thẻ câu đố. Prop `backdrop` của Scene vẫn nhận nhưng không còn vẽ.
-- Tablet thấp (cao ≤ 900px, ngang): ẩn dòng phụ đề của vòng tròn và thu lề bảng để vòng đủ chỗ.
+### 12.6 Soi giao diện
+`node apps/web/scripts/ui-audit.mjs <thư mục> [--sizes tablet,phone] [--only …]` chụp mọi trạng thái (gồm đang nghe, đang làm mẫu, chọn đúng/sai, hết bài, không WebGL) và đo chữ đè, che, cắt, chữ nhỏ, nút nhỏ, số từ, chữ ra ngoài rãnh khắc ở mép bàn, tương phản chữ trên nút. Chrome không GPU vẽ chậm: chạy ít trạng thái mỗi lượt.

@@ -1,26 +1,35 @@
 "use client";
 /**
- * Góc ba mẹ (design-system §12.4): nơi duy nhất dẫn tới các công cụ cho người lớn (Studio, Thư viện hình, Phòng thí nghiệm)
- * và phần thông tin/quyền riêng tư. Màn của bé (/talk) chỉ có một nút "Ba mẹ" dẫn về đây.
+ * Góc ba mẹ: một tờ giấy, chỉ chữ. Nơi duy nhất dẫn tới các trang cho người lớn (Làm theo Annie, Studio, Thư viện hình,
+ * Phòng thí nghiệm). Màn của bé vào đây bằng chìa khóa (giữ một giây) → "Vào góc ba mẹ".
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { EduThemeProvider, PictureGlyph } from "@proannie/edukit";
-import { clearConsent } from "@/session/consent";
-import { Icon } from "@/stage/icons";
+import { EduThemeProvider } from "@proannie/edukit";
+import { GOOGLE_TERMS, clearConsent, micAllowed, setMicAllowed } from "@/session/consent";
 
 const CAPTIONS_KEY = "proannie.captions";
 
-const DOORS: { href: string; pic: string; color: string; title: string; text: string }[] = [
-  { href: "/studio", pic: "pencil", color: "var(--ek-color-cat-7)", title: "Annie Studio", text: "Hỏi bằng chữ, xem Annie viết lời giải và vẽ hình từng bước." },
-  { href: "/gallery", pic: "crayon", color: "var(--ek-color-cat-3)", title: "Thư viện hình", text: "Các dạng hình và bộ tranh Annie dùng để giảng bài." },
-  { href: "/howto", pic: "star", color: "var(--ek-color-cat-2)", title: "Làm theo Annie", text: "Hướng dẫn từng bước có hình động (đang thử nghiệm)." },
-  { href: "/lab/pipeline", pic: "lightbulb", color: "var(--ek-color-cat-5)", title: "Phòng thí nghiệm", text: "Xem từng chặng xử lý của một câu hỏi, dành cho người làm sản phẩm." },
+const CONTROLS: [name: string, use: string][] = [
+  ["Cốc giấy", "nói chuyện với Annie; trong bài làm là xin giúp"],
+  ["Chuông đồng", "bé làm xong rồi"],
+  ["Nhà nhỏ", "về bàn học"],
+  ["Chìa khóa", "giữ một giây để mở thông tin cho ba mẹ"],
+  ["Annie", "chạm khi Annie đang nói để ngắt lời"],
+];
+
+const PAGES: { href: string; title: string; text: string }[] = [
+  { href: "/howto", title: "Làm theo Annie", text: "Hướng dẫn từng bước có hình động, ba mẹ làm cùng bé (đang thử nghiệm)." },
+  { href: "/studio", title: "Annie Studio", text: "Hỏi bằng chữ, xem Annie viết lời giải và vẽ hình từng bước." },
+  { href: "/gallery", title: "Thư viện hình", text: "Các dạng hình và bộ tranh Annie dùng để giảng bài." },
+  { href: "/lab/pipeline", title: "Phòng thí nghiệm", text: "Từng chặng xử lý của một câu hỏi, dành cho người làm sản phẩm." },
 ];
 
 export function ParentsScreen() {
   const [captions, setCaptions] = useState(true);
+  const [mic, setMic] = useState(true);
   useEffect(() => {
+    setMic(micAllowed());
     try {
       setCaptions(window.localStorage.getItem(CAPTIONS_KEY) !== "off");
     } catch {
@@ -40,51 +49,77 @@ export function ParentsScreen() {
 
   return (
     <EduThemeProvider>
-      <main className="pa-parents-page">
-        <header className="pa-parents-head">
-          <Link href="/talk" className="pa-btn pa-btn--icon" aria-label="Về với Annie">
-            <Icon name="back" />
-          </Link>
-          <h1>Góc ba mẹ</h1>
-          <p>Phần này dành cho người lớn. Bé chỉ cần màn trò chuyện với Annie.</p>
-        </header>
-
-        <nav className="pa-doors" aria-label="Công cụ cho ba mẹ">
-          {DOORS.map((d) => (
-            <Link key={d.href} href={d.href} className="pa-door" style={{ ["--pa-dc" as string]: d.color }}>
-              <span className="pa-door-pic" aria-hidden="true">
-                <PictureGlyph name={d.pic} size={44} />
-              </span>
-              <h2>{d.title}</h2>
-              <p>{d.text}</p>
+      <main className="dk dk-page">
+        <article className="dk-paper dk-column">
+          <header className="dk-page-head">
+            <h1>Góc ba mẹ</h1>
+            <Link href="/talk" className="dk-btn">
+              Về bàn của bé
             </Link>
-          ))}
-        </nav>
+          </header>
 
-        <section className="pa-card" aria-labelledby="pa-privacy-title">
-          <h2 id="pa-privacy-title">Quyền riêng tư</h2>
-          <p>
-            Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé. Bé có thể chạm
-            vào Annie hoặc nút tay để ngắt lời bất cứ lúc nào.
-          </p>
-          <p className="pa-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Bản v1 — cần luật sư rà soát.</p>
-          <div className="pa-parents-row">
-            <button type="button" className="pa-btn" aria-pressed={captions} onClick={toggleCaptions}>
-              <Icon name="captions" size={24} />
-              Phụ đề lời Annie: {captions ? "đang bật" : "đang tắt"}
-            </button>
+          <section aria-labelledby="pa-use">
+            <h2 id="pa-use">Bé dùng thế nào</h2>
+            <p>Đồ vật trên bàn là nút bấm. Bé không cần biết đọc.</p>
+            <dl className="dk-terms">
+              {CONTROLS.map(([name, use]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{use}</dd>
+                </div>
+              ))}
+            </dl>
+            <label className="dk-check">
+              <input type="checkbox" checked={captions} onChange={toggleCaptions} />
+              Hiện phụ đề lời Annie
+            </label>
+            <label className="dk-check">
+              <input
+                type="checkbox"
+                checked={mic}
+                onChange={() => {
+                  setMicAllowed(!mic);
+                  setMic(!mic);
+                }}
+              />
+              Dùng mic để bé nói với Annie
+            </label>
+          </section>
+
+          <section aria-labelledby="pa-privacy">
+            <h2 id="pa-privacy">Quyền riêng tư</h2>
+            <p>Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.</p>
+            <p>ProAnnie không lưu ghi âm và không lưu lời nói của bé. Dành cho bé 5–8 tuổi, nên có người lớn ở gần.</p>
+            <p>
+              Google xử lý dữ liệu theo <a href={GOOGLE_TERMS} target="_blank" rel="noreferrer">điều khoản riêng của Google</a>. Không dùng mic thì chỉ chữ của câu hỏi được gửi đi.
+            </p>
+            <p className="dk-legal">Theo Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025.</p>
             <button
               type="button"
-              className="pa-btn"
+              className="dk-btn"
               onClick={() => {
                 clearConsent();
                 window.location.assign("/");
               }}
             >
-              Xem lại màn hình đồng ý
+              Rút đồng ý, xem lại màn hình đồng ý
             </button>
-          </div>
-        </section>
+          </section>
+
+          <nav aria-labelledby="pa-pages">
+            <h2 id="pa-pages">Trang cho người lớn</h2>
+            <ul className="dk-rows">
+              {PAGES.map((p) => (
+                <li key={p.href}>
+                  <Link href={p.href}>
+                    <strong>{p.title}</strong>
+                    <span>{p.text}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </article>
       </main>
     </EduThemeProvider>
   );

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { StageScript } from "@proannie/edukit/stage";
 import { V, disposeTree } from "../kit";
-import type { DeskLayout, DeskSet, DeskSetContext, DeskStaging } from "../set";
+import type { DeskSet, DeskSetContext, DeskStaging } from "../set";
 import type { DeskShot } from "../types";
 import { AREAS, BESIDE, stageMaterials, type Area, type Show, type Stagehand } from "./common";
 import { QuizRow } from "./quiz";
@@ -17,8 +17,6 @@ export type ShowFactory<S extends StageScript = StageScript> = (hand: Stagehand 
 const BEAT_S = 4;
 /** Chờ bệ, khay mọc lên xong rồi mới bắt đầu diễn. */
 const LEAD_S = 0.55;
-/** Khoảng cách từ mép trước của đồ tới tâm hàng đáp án. */
-const QUIZ_GAP: Record<DeskLayout, number> = { wide: 3.1, tall: 3.9, slim: 4.1 };
 /** Khoảng cách máy quay ước lượng, để bù phối cảnh khi gộp hai hộp. */
 const REACH = 24;
 
@@ -34,7 +32,9 @@ export function framing(content: THREE.Box3, front: THREE.Box3 | null): THREE.Bo
 
 export function direct(shot: StageShot & { script: StageScript }, ctx: DeskSetContext, make: ShowFactory): DeskSet {
   const { script } = shot;
-  const lofty = (script.stage === "groups" && script.layout === "stacks") || (script.stage === "hero" && script.hero.type === "clock") || (script.stage === "blocks" && script.prop !== null);
+  const lofty =
+    (script.stage === "lineup" && script.items.every((i) => i.units === 0)) ||
+    (script.stage === "groups" && script.layout === "stacks") || (script.stage === "hero" && (script.hero.type === "clock" || script.hero.type === "thing")) || (script.stage === "blocks" && script.prop !== null);
   const area: Area = lofty && ctx.layout !== "wide" ? BESIDE[ctx.layout] : AREAS[ctx.layout];
   const M = stageMaterials();
   const reel = new Reel(() => ctx.still);
@@ -49,7 +49,7 @@ export function direct(shot: StageShot & { script: StageScript }, ctx: DeskSetCo
 
   const quiz =
     script.quiz?.mode === "props" && script.quiz.choices.length > 1
-      ? new QuizRow(script.quiz, M, reel, ctx.layout, AREAS[ctx.layout].cx, show.box.max.z + QUIZ_GAP[ctx.layout])
+      ? new QuizRow(script.quiz, M, reel, ctx.layout, AREAS[ctx.layout].cx, 0, show.relative)
       : null;
   if (quiz) group.add(quiz.group);
 
@@ -79,8 +79,12 @@ export function direct(shot: StageShot & { script: StageScript }, ctx: DeskSetCo
     reel.calm();
     reel.push({ dur: 0, end: () => focus(null) });
     if (!quiz) return;
-    staging.frame = framing(show.box, quiz.box);
+    const box = show.makeRoom?.(quiz.props) ?? show.box;
     staging.pitch = Math.max(pitch, area.quizPitch);
+    quiz.place(box.max.z, staging.pitch);
+    staging.frame = framing(box, quiz.box);
+    // máy quay lùi ra tới nơi rồi khối mới rơi xuống, kẻo rơi ngoài mép khung hình
+    reel.wait(0.7);
     quiz.show(() => ctx.invalidate());
   }
 

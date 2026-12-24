@@ -1,21 +1,18 @@
 "use client";
 /**
- * /howto — "Làm theo Annie": hướng dẫn thực tế từng bước có hình động. Cùng bàn học 3D với /talk (cảnh "aside"):
- * Annie đứng một phía, nội dung là tờ giấy đặt trên bàn; Annie nghĩ khi đang soạn bài và nói khi bài đang phát.
+ * /howto — "Làm theo Annie": trang cho NGƯỜI LỚN (vào từ /parents), hướng dẫn thực tế từng bước có hình động, trên tờ giấy.
+ * Màn của bé không dẫn tới đây: bài làm cùng bé nằm ngay trên bàn học.
  * Chạy như một đoạn video tua được: vị trí `pos` ∈ [0, n) — phần nguyên = bước, đầu mỗi bước là chuyển cảnh
  * (bộ phận trượt vào / giấy biến hình), phần còn lại giữ hình trong lúc đọc lời. Kéo thanh tua để xem giữa chừng.
- * Không có ô gõ (bé chưa biết chữ): bé chạm thẻ gợi ý. `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
+ * `?mock=1` ép bài mẫu; `?q=…` tự hỏi khi mở trang; `?step=N` (1-based) hoặc `?at=4.2` nhảy tới vị trí (QA/chụp màn hình).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { HowtoStage } from "@/howto/HowtoStage";
 import { MAX_HOWTO_QUESTION, type HowtoResponse } from "@/howto/schema";
 import { speakLine, stopSpeaking } from "@/studio/speech";
-import { AnnieAvatar, EduThemeProvider, type AnnieState } from "@proannie/edukit";
-import { AnnieDesk } from "@/world/AnnieDesk";
-import type { DeskShot } from "@/world/desk/types";
+import { EduThemeProvider } from "@proannie/edukit";
 
-const ASIDE: DeskShot = { type: "aside" };
 const SUGGESTIONS = ["Lắp một chiếc xe đạp", "Gấp ngôi sao may mắn bằng giấy", "Làm bánh mì kẹp trứng", "Trồng cây vào chậu", "Thay bóng đèn"];
 /** Phần đầu mỗi bước (theo đơn vị bước) dành cho chuyển cảnh. */
 const TRANS = 0.4;
@@ -47,7 +44,6 @@ export function HowtoScreen() {
   const speaking$ = useRef(false);
   const spokenStep$ = useRef(-1);
   const initial$ = useRef<number | null>(null);
-  const [world, setWorld] = useState<boolean | null>(null);
 
   const guide = status.kind === "ready" ? status.data.guide : null;
   const total = guide?.steps.length ?? 0;
@@ -97,8 +93,8 @@ export function HowtoScreen() {
           body: JSON.stringify({ question: q }),
           signal: ctl.signal,
         });
-        if (res.status === 429) throw new Error("Bé hỏi hơi nhanh, đợi một chút rồi thử lại nhé.");
-        if (!res.ok) throw new Error("Không tạo được hướng dẫn. Thử câu khác nhé.");
+        if (res.status === 429) throw new Error("Hỏi hơi nhanh, đợi một chút rồi thử lại.");
+        if (!res.ok) throw new Error("Không tạo được hướng dẫn. Hãy thử lại.");
         const data = (await res.json()) as HowtoResponse;
         if (ctl.signal.aborted) return;
         setStatus({ kind: "ready", data });
@@ -204,142 +200,120 @@ export function HowtoScreen() {
   const shown = hoverStep !== null ? { step: hoverStep, t: 1 } : { step, t };
   const partStep = guide && hoverPart ? guide.steps.findIndex((s) => s.show.includes(hoverPart)) : -1;
 
-  const finished = !playing && step !== null && step === total - 1 && t >= 1;
-  const annieState: AnnieState = status.kind === "loading" ? "thinking" : playing ? "speaking" : finished ? "happy" : "idle";
+  // Tên các bộ phận đang lắp ở bước này (thay cho nhãn nhỏ trong hình).
+  const current = guide && shown.step !== null ? guide.steps[shown.step] : null;
+  const named = current ? guide!.parts.filter((p) => current.show.includes(p.id)).map((p) => p.label) : [];
 
   return (
     <EduThemeProvider>
-    <main className="ht-app dk dk-aside" data-world={world === true ? "on" : "off"}>
-      <AnnieDesk shot={ASIDE} annie={annieState} onReady={setWorld} />
-      <div className="dk-paper dk-sheet">
-      <header className="ht-top">
-        {world === false ? <AnnieAvatar state={annieState} size={72} /> : null}
-        <h1>Làm theo Annie</h1>
-        <Link href="/talk" className="dk-link" aria-label="Về với Annie">
-          Về bàn
-        </Link>
-      </header>
+      <main className="ht-app dk dk-page">
+        <article className="dk-paper dk-column dk-column--wide">
+          <header className="dk-page-head">
+            <h1>Làm theo Annie</h1>
+            <Link href="/parents" className="dk-btn">
+              Góc ba mẹ
+            </Link>
+          </header>
+          <p>Trang dành cho người lớn: chọn một việc, xem từng bước rồi làm cùng bé.</p>
 
-      <div className="ht-chips">
-        {SUGGESTIONS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            disabled={status.kind === "loading"}
-            onClick={() => void ask(s)}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      {status.kind === "loading" && (
-        <section className="ht-empty is-loading" aria-live="polite">
-          <p>Annie đang soạn “{status.question}”…</p>
-        </section>
-      )}
-      {status.kind === "error" && (
-        <section className="ht-empty is-error" role="alert">
-          <p>{status.message}</p>
-        </section>
-      )}
-
-      {guide && status.kind === "ready" && (
-        <section className="ht-result">
-          <div className="ht-stagecard">
-            <div className="ht-stagehead">
-              <div>
-                <h2>{guide.title}</h2>
-                {guide.summary && <p>{guide.summary}</p>}
-              </div>
-              <span className="ht-source" title={status.data.model}>
-                {status.data.source === "gemini" ? "Gemini vẽ" : status.data.fallback ? "Bài mẫu (Gemini lỗi)" : "Bài mẫu"}
-              </span>
-            </div>
-            <div className="ht-canvas">
-              <span className="ht-phase">{shown.step === null ? "Thành phẩm" : `Bước ${shown.step + 1}/${total}`}</span>
-              <HowtoStage guide={guide} step={shown.step} t={shown.t} hoverPart={hoverPart} onHoverPart={setHoverPart} />
-              {shown.step !== null && <p className="ht-caption">{guide.steps[shown.step].title}</p>}
-            </div>
-
-            <div className="ht-scrub">
-              <input
-                type="range"
-                min={0}
-                max={total}
-                step={0.001}
-                value={pos ?? 0}
-                aria-label="Tua hướng dẫn"
-                aria-valuetext={step === null ? "Thành phẩm" : `Bước ${step + 1}: ${guide.steps[step].title}`}
-                onChange={(e) => {
-                  setPlaying(false);
-                  const v = Math.min(total - 0.001, Number(e.target.value));
-                  goal$.current = v;
-                  setPos(v);
-                }}
-                style={{ ["--ht-fill" as string]: `${(((pos ?? 0) / total) * 100).toFixed(2)}%` }}
-              />
-              <div className="ht-ticks" aria-hidden="true">
-                {guide.steps.map((_, i) => (
-                  <i key={i} style={{ left: `${(i / total) * 100}%` }} className={step !== null && i <= step ? "is-past" : ""} />
-                ))}
-              </div>
-            </div>
-
-            <div className="ht-controls">
-              <button type="button" onClick={() => go(step === null || step === 0 ? null : step - 1)} disabled={step === null} aria-label="Bước trước">
-                ‹
+          <div className="ht-chips">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" className="dk-btn" disabled={status.kind === "loading"} onClick={() => void ask(s)}>
+                {s}
               </button>
-              <button type="button" className="ht-play" onClick={togglePlay}>
-                {playing ? "Dừng" : step === null ? "Xem cách làm" : "Phát tiếp"}
-              </button>
-              <button type="button" onClick={() => go(step === null ? 0 : step + 1)} disabled={step === total - 1} aria-label="Bước sau">
-                ›
-              </button>
-              <button type="button" className="ht-ghostbtn" onClick={() => go(null)} disabled={step === null}>
-                Thành phẩm
-              </button>
-              <label className="ht-voice">
-                <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Đọc to
-              </label>
-            </div>
+            ))}
           </div>
 
-          <ol className="ht-steps" onPointerLeave={() => setHoverStep(null)}>
-            {guide.steps.map((s, i) => {
-              const cls = [
-                "ht-step",
-                step === i ? "is-current" : "",
-                step !== null && i < step ? "is-done" : "",
-                hoverStep === i || partStep === i ? "is-hover" : "",
-              ].join(" ");
-              return (
-                <li key={i} className={cls}>
-                  <button
-                    type="button"
-                    onPointerEnter={() => setHoverStep(i)}
-                    onFocus={() => setHoverStep(i)}
-                    onBlur={() => setHoverStep(null)}
-                    onClick={() => {
-                      setHoverStep(null);
-                      go(i);
-                    }}
-                  >
-                    <span className="ht-num">{step !== null && i < step ? "✓" : i + 1}</span>
-                    <span className="ht-text">
-                      <strong>{s.title}</strong>
-                      {s.detail && <span>{s.detail}</span>}
-                      {s.tip && <em>Mẹo: {s.tip}</em>}
-                    </span>
+          {status.kind === "loading" && (
+            <p className="ht-note" aria-live="polite">
+              Annie đang soạn “{status.question}”…
+            </p>
+          )}
+          {status.kind === "error" && (
+            <p className="ht-note is-error" role="alert">
+              {status.message}
+            </p>
+          )}
+
+          {guide && status.kind === "ready" && (
+            <div className="ht-result">
+              <div className="ht-player">
+                <h2>{guide.title}</h2>
+                {guide.summary && <p>{guide.summary}</p>}
+                {status.data.source !== "gemini" && <p className="dk-legal">{status.data.fallback ? "Bài mẫu (Gemini đang lỗi)." : "Bài mẫu."}</p>}
+                <div className="ht-canvas">
+                  <HowtoStage guide={guide} step={shown.step} t={shown.t} hoverPart={hoverPart} onHoverPart={setHoverPart} />
+                </div>
+                <p aria-live="polite">
+                  <strong>{current ? `Bước ${shown.step! + 1}/${total}: ${current.title}` : "Thành phẩm"}</strong>
+                  {named.length > 0 && <> ({named.join(", ")})</>}
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={total}
+                  step={0.001}
+                  value={pos ?? 0}
+                  aria-label="Tua hướng dẫn"
+                  aria-valuetext={step === null ? "Thành phẩm" : `Bước ${step + 1}: ${guide.steps[step].title}`}
+                  onChange={(e) => {
+                    setPlaying(false);
+                    const v = Math.min(total - 0.001, Number(e.target.value));
+                    goal$.current = v;
+                    setPos(v);
+                  }}
+                />
+                <div className="ht-controls">
+                  <button type="button" className="dk-btn dk-btn--main" onClick={togglePlay}>
+                    {playing ? "Dừng" : step === null ? "Xem cách làm" : "Phát tiếp"}
                   </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-      </div>
-    </main>
+                  <button type="button" className="dk-btn" onClick={() => go(step === null || step === 0 ? null : step - 1)} disabled={step === null}>
+                    Bước trước
+                  </button>
+                  <button type="button" className="dk-btn" onClick={() => go(step === null ? 0 : step + 1)} disabled={step === total - 1}>
+                    Bước sau
+                  </button>
+                  <button type="button" className="dk-btn" onClick={() => go(null)} disabled={step === null}>
+                    Thành phẩm
+                  </button>
+                </div>
+                <label className="dk-check">
+                  <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />
+                  Đọc to từng bước
+                </label>
+              </div>
+
+              <ol className="ht-steps" onPointerLeave={() => setHoverStep(null)}>
+                {guide.steps.map((s, i) => {
+                  const cls = ["ht-step", step === i ? "is-current" : "", hoverStep === i || partStep === i ? "is-hover" : ""].join(" ");
+                  return (
+                    <li key={i} className={cls}>
+                      <button
+                        type="button"
+                        aria-current={step === i ? "step" : undefined}
+                        onPointerEnter={() => setHoverStep(i)}
+                        onFocus={() => setHoverStep(i)}
+                        onBlur={() => setHoverStep(null)}
+                        onClick={() => {
+                          setHoverStep(null);
+                          go(i);
+                        }}
+                      >
+                        <span className="ht-num">{i + 1}</span>
+                        <span className="ht-text">
+                          <strong>{s.title}</strong>
+                          {s.detail && <span>{s.detail}</span>}
+                          {s.tip && <em>Mẹo: {s.tip}</em>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+        </article>
+      </main>
     </EduThemeProvider>
   );
 }

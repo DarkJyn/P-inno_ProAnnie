@@ -20,7 +20,6 @@ body .ek-root {
   background-image: radial-gradient(var(--pa-app-dots) 2.5px, transparent 3px);
   background-size: 28px 28px;
 }
-body .pa-stage .ek-root,
 body .pa-gframe .ek-root,
 body .pa-modal .ek-root {
   background: transparent;
@@ -39,16 +38,6 @@ body .pa-modal .ek-root {
   transform: translateY(3px);
   box-shadow: none;
 }
-.pa-btn--primary {
-  border-color: var(--ek-color-ink);
-  box-shadow: var(--pa-hard);
-}
-.pa-btn--ghost,
-.pa-btn--ghost:hover:not([disabled]) {
-  border-color: transparent;
-  box-shadow: none;
-  transform: none;
-}
 .pa-btn[aria-pressed="true"] {
   background: var(--ek-color-secondary);
   border-color: var(--ek-color-ink);
@@ -59,13 +48,6 @@ body .pa-modal .ek-root {
 }
 
 /* ------------------------------------------------------------------ Annie + bong bóng lời */
-
-/* ------------------------------------------------------------------ sân khấu = trang sách trắng */
-.pa-stage {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard-lg);
-  border-radius: 32px;
-}
 .pa-stage-inner .ek-scene {
   border: 0;
   box-shadow: none;
@@ -76,21 +58,10 @@ body .pa-modal .ek-root {
   box-shadow: var(--pa-hard-sm);
 }
 
-/* màn trống: thẻ gợi ý như thẻ bài màu */
-
-/* ------------------------------------------------------------------ khay dưới + mic */
-
 /* modal */
 .pa-modal-card {
   border: var(--pa-line);
   box-shadow: var(--pa-hard-lg);
-}
-
-/* ------------------------------------------------------------------ màn đồng ý */
-.pa-card {
-  border: var(--pa-line);
-  box-shadow: var(--pa-hard-lg);
-  border-radius: 32px;
 }
 
 /* ------------------------------------------------------------------ gallery */
@@ -296,16 +267,6 @@ body .pa-modal .ek-root {
 @media (max-width: 599px) {
   .pa-gframe {
     max-height: none;
-  }
-  /* Điện thoại, chế độ gõ: ô gõ + mic trên MỘT hàng → khay thấp, sân khấu (và câu đố) có thêm chỗ */
-  /* câu đố 3 đáp án trên lưới 2 cột: thẻ thứ ba nằm giữa */
-  .pa-stage [data-ek="quiz"] .ek-quiz-choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pa-stage [data-ek="quiz"] .ek-quiz-choices[data-n="3"] > :last-child {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc(50% - 7px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

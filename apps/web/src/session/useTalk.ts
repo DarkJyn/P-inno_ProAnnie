@@ -13,6 +13,8 @@
  * - waitingForChild → gợi ý nhẹ "Annie đang chờ bé nói tiếp…"; safetyRedirect → tín hiệu trung tính
  *   (Annie mời hỏi chuyện khác, không báo lỗi).
  * - Mic bị từ chối → `typingFallback()` chuyển sang chế độ gõ chữ (phiên mock).
+ * - `noMic` (ba mẹ chọn "Không dùng mic"): vẫn là phiên live nhưng không bao giờ xin mic.
+ * - Mock không có mic: cốc diễn đúng một lượt (chạm = bé nói, chạm lần nữa = gửi câu mẫu) để không chạm nào vào khoảng không.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { quizResultMessage, type VisualPlan } from "@proannie/contracts";
@@ -20,6 +22,7 @@ import { setSpeaker, setTapToHearSuppressed, type AnnieState } from "@proannie/e
 import { compileStage, type StageChoice, type StageScript } from "@proannie/edukit/stage";
 import {
   HandsFreeController,
+  MOCK_SAMPLE_QUESTIONS,
   VOICE_MODE,
   annieBrowserSpeaker,
   createChime,
@@ -32,9 +35,18 @@ import {
   type VoiceSession,
   type VoiceState,
 } from "@/voice";
+import { replayBeats } from "@/world/deskShot";
 import { consentGiven } from "./consent";
 
 export const HAPPY_MS = 2000;
+/** Chạm đúp cùng một món trong khoảng này chỉ tính một câu hỏi. */
+export const SAME_ASK_MS = 1500;
+/** Phiên live đang nghĩ: trong khoảng này không nhận thêm câu hỏi (kẻo bé nhận hai câu trả lời). Quá thì coi như kẹt. */
+export const ASK_PENDING_MS = 8000;
+/** Đáp án đã gửi mà Annie không phản hồi: sau ngần này bé chọn lại được. */
+export const QUIZ_LOCK_MS = 8000;
+/** Chọn sai trong cảnh: chờ vật lắc xong, diễn lại nhịp dẫn tới đáp án rồi nhịp đáp án, cuối cùng về nhịp cuối. */
+export const REPLAY_MS = [900, 3000, 5800] as const;
 
 export interface TalkError {
   code: VoiceErrorCode;
@@ -46,6 +58,8 @@ export type TalkCue = "waiting" | "redirect" | null;
 
 export interface UseTalkOptions {
   forceMock?: boolean;
+  /** Ba mẹ chọn không dùng mic: hỏi bằng món trên bàn, không bao giờ xin quyền mic. */
+  noMic?: boolean;
   /** [DEMO rảnh tay] Ghi đè NEXT_PUBLIC_VOICE_MODE (test). */
   handsFree?: boolean;
   /** Test hook: thay createVoiceSession. */
@@ -78,6 +92,8 @@ export interface Talk {
   handsFree: boolean;
   /** off = chưa bật (chạm mic để bật) · asleep = chờ "Annie ơi" · awake = đang trò chuyện. */
   hfState: HandsFreeState;
+  /** Bỏ lượt đang nghe (về nhà, ba mẹ mở tờ thông tin). */
+  cancelTurn(): void;
   /** Bấm nút mic: bắt đầu / ngắt lời / tạm dừng. Gọi trực tiếp trong onClick. */
   pressMic(): void;
   /** Nhường loa cho bài làm-cùng-bé: đóng phiên (tắt mic), tắt rảnh tay, cất hình và phụ đề. */
@@ -85,7 +101,7 @@ export interface Talk {
   /** Chạm Annie: ngắt lời nếu Annie đang nói. */
   interrupt(): void;
   ask(text: string): void;
-  /** Bé chạm một đáp án. false = bỏ qua (chạm đúp, đã đúng rồi, Annie chưa phản hồi lượt trước). */
+  /** Bé chạm một đáp án. false = bỏ qua (chạm đúp, đã đúng rồi, Annie chưa phản hồi lượt trước). Chạm lại đáp án sai vẫn được gợi ý lại. */
   answerQuiz(choice: StageChoice): boolean;
   typingFallback(): void;
   dismissError(): void;
@@ -139,7 +155,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [mode, setMode] = useState<"live" | "mock" | null>(null);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const voiceStateRef = useRef<VoiceState>("idle");
-  const [textOnly, setTextOnly] = useState(false);
+  const [textOnly, setTextOnly] = useState(!!opts.noMic);
+  const lastAsk = useRef({ text: "", at: 0 });
   const [childTurn, setChildTurn] = useState(false);
   const [plan, setPlan] = useState<VisualPlan | null>(null);
   const [focusStep, setFocusStep] = useState<number | null>(null);
@@ -157,8 +174,16 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const [quizOpen, setQuizOpen] = useState(false);
   /** Annie đã cất lời kể từ khi có hình mới. */
   const spoke = useRef(false);
-  const quiz = useRef({ locked: false, reacted: false, solved: false, tried: new Set<string>() });
+  const quiz = useRef({ locked: false, lockedAt: 0, reacted: false, solved: false });
   const script = useMemo(() => (plan ? compileStage(plan) : null), [plan]);
+  const scriptRef = useRef(script);
+  scriptRef.current = script;
+  const replay = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stopReplay = useCallback(() => {
+    for (const t of replay.current) clearTimeout(t);
+    replay.current = [];
+  }, []);
+  useEffect(() => stopReplay, [stopReplay]);
 
   useEffect(() => {
     let alive = true;
@@ -180,7 +205,12 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           if (speaking) cancelBrowserSpeechForAnnie();
           voiceStateRef.current = st;
           setVoiceState(st);
-          if (st === "idle" || st === "error") setChildTurn(false);
+ 
+          if (st === "idle" || st === "error") {
+            setChildTurn(false);
+            // Đứt phiên giữa câu đố: mở khoá để bé chạm lại.
+            quiz.current.locked = false;
+          }
           if (st === "speaking" || st === "thinking") {
             setCue(null);
             quiz.current.reacted = true;
@@ -194,14 +224,22 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         s.on("childTurn", (on) => setChildTurn(on)),
         s.on("safetyRedirect", () => setCue("redirect")),
         s.on("showVisual", (p) => {
+          stopReplay();
           setFocusStep(null);
           setPlan(p);
           setPlanId((n) => n + 1);
           setQuizOpen(false);
           spoke.current = voiceStateRef.current === "speaking";
-          quiz.current = { locked: false, reacted: false, solved: false, tried: new Set() };
+          quiz.current = { locked: false, lockedAt: 0, reacted: false, solved: false };
         }),
         s.on("focusStep", (n) => setFocusStep(n)),
+        // Server huỷ đúng lời gọi vẽ đang hiện (bé ngắt lời trước khi Annie kịp kể): cất hình đó đi.
+        s.on("visualCancelled", () => {
+          stopReplay();
+          setPlan(null);
+          setFocusStep(null);
+          setQuizOpen(false);
+        }),
         s.on("transcript", (t) => {
           if (t.role === "child") setCue((c) => (c === "waiting" ? null : c));
           if (t.role === "annie") setCaption(shortCaption(t.text));
@@ -228,7 +266,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         const spk = annieBrowserSpeaker();
         setSpeaker(spk ? (text) => spk.speak(text) : null);
       }
-      if (s.mode === "live" && wantHandsFree && wakewordSupported()) {
+      if (s.mode === "live" && wantHandsFree && !opts.noMic && wakewordSupported()) {
         hfRef.current = new HandsFreeController({
           session: s,
           createListener: createWakeListener,
@@ -262,10 +300,28 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   );
 
   const interrupt = useCallback(() => {
+    lastAsk.current.at = 0; // đã huỷ câu trả lời thì hỏi lại được ngay
     sessionRef.current?.interrupt();
   }, []);
 
+  const cancelTurn = useCallback(() => {
+    sessionRef.current?.cancelChildTurn();
+    setChildTurn(false);
+  }, []);
+
+  /** Gửi chữ cho Annie; phiên đang đóng hay lỗi thì mở lại (đang trong cú chạm), chữ chờ tới khi nối xong. */
+  const send = useCallback(
+    (s: VoiceSession, text: string) => {
+      cancelTurn();
+      const state = voiceStateRef.current;
+      if (s.mode === "live" && (state === "idle" || state === "error")) void s.start(textOnly ? { mic: false } : undefined);
+      s.sendText(text);
+    },
+    [cancelTurn, textOnly],
+  );
+
   const suspend = useCallback(() => {
+    stopReplay();
     hfRef.current?.disable();
     sessionRef.current?.stop();
     voiceStateRef.current = "idle";
@@ -279,7 +335,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     setChildText("");
     setCue(null);
     setError(null);
-  }, []);
+  }, [stopReplay]);
 
   const pressMic = useCallback(() => {
     const s = sessionRef.current;
@@ -297,9 +353,15 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       // awake: nút mic vẫn hoạt động như cũ (dự phòng).
     }
     if (s.mode === "mock") {
-      // Mock = gõ chữ: mic chỉ "bật" phiên; câu hỏi đi qua ô gõ.
+      // Mock không thu tiếng: diễn một lượt nói, gửi câu mẫu đầu tiên.
       if (voiceState === "speaking" || voiceState === "thinking") s.interrupt();
-      else if (voiceState === "idle" || voiceState === "error") void s.start();
+      else if (childTurn) {
+        setChildTurn(false);
+        s.sendText(MOCK_SAMPLE_QUESTIONS[0]!);
+      } else {
+        if (voiceState === "idle" || voiceState === "error") void s.start();
+        setChildTurn(true);
+      }
       return;
     }
     // Live, THEO LƯỢT: bấm = bắt đầu nói, bấm lần nữa = gửi.
@@ -326,34 +388,50 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       const t = text.trim();
       const s = sessionRef.current;
       if (!t || !s) return;
+      const now = Date.now();
+      const since = now - lastAsk.current.at;
+      if (t === lastAsk.current.text && since < SAME_ASK_MS) return;
+      // Annie còn đang nghĩ câu trước: chỉ nhận một câu hỏi.
+      if (s.mode === "live" && voiceStateRef.current === "thinking" && since < ASK_PENDING_MS) return;
+      lastAsk.current = { text: t, at: now };
       setError(null);
-      // Phiên live chưa mở → mở luôn (đang trong cú chạm); text được giữ lại tới khi kết nối xong.
-      if (s.mode === "live" && (voiceState === "idle" || voiceState === "error")) void s.start(textOnly ? { mic: false } : undefined);
-      s.sendText(t);
+      send(s, t);
     },
-    [voiceState, textOnly],
+    [send],
   );
 
-  const answerQuiz = useCallback((choice: StageChoice): boolean => {
-    const q = quiz.current;
-    const s = sessionRef.current;
-    if (!s || q.solved || q.locked || q.tried.has(choice.label)) return false;
-    q.tried.add(choice.label);
-    q.locked = true;
-    q.solved = choice.correct;
-    // Annie đang nói sẵn thì hết câu đó là mở khoá.
-    q.reacted = voiceStateRef.current === "speaking";
-    hfRef.current?.setQuizPending(false);
-    // Bé chạm đáp án khi Annie đang ngủ → đánh thức để Annie khen/gợi ý.
-    if (hfRef.current?.state === "asleep") hfRef.current.wake();
-    s.sendText(quizResultMessage(choice.label, choice.correct));
-    if (choice.correct) {
-      setHappy(true);
-      if (happyTimer.current) clearTimeout(happyTimer.current);
-      happyTimer.current = setTimeout(() => setHappy(false), HAPPY_MS);
-    }
-    return true;
-  }, []);
+  const answerQuiz = useCallback(
+    (choice: StageChoice): boolean => {
+      const q = quiz.current;
+      const s = sessionRef.current;
+      const now = Date.now();
+      if (!s || q.solved || (q.locked && now - q.lockedAt < QUIZ_LOCK_MS)) return false;
+      q.locked = true;
+      q.lockedAt = now;
+      q.solved = choice.correct;
+      // Annie đang nói sẵn thì hết câu đó là mở khoá.
+      q.reacted = voiceStateRef.current === "speaking";
+      hfRef.current?.setQuizPending(false);
+      // Bé chạm đáp án khi Annie đang ngủ → đánh thức để Annie khen/gợi ý.
+      if (hfRef.current?.state === "asleep") hfRef.current.wake();
+      setError(null);
+      send(s, quizResultMessage(choice.label, choice.correct));
+      stopReplay();
+      if (choice.correct) {
+        setHappy(true);
+        if (happyTimer.current) clearTimeout(happyTimer.current);
+        happyTimer.current = setTimeout(() => setHappy(false), HAPPY_MS);
+        const last = scriptRef.current?.beats.length;
+        if (last) setFocusStep((n) => (n === null ? n : last));
+        return true;
+      }
+      // Sai: "mình cùng xem lại" thì phải thấy lại thật.
+      const steps = replayBeats(scriptRef.current);
+      replay.current = steps.map((beat, i) => setTimeout(() => setFocusStep(beat), REPLAY_MS[i + (REPLAY_MS.length - steps.length)]));
+      return true;
+    },
+    [send, stopReplay],
+  );
 
   const typingFallback = useCallback(() => {
     setError(null);
@@ -400,6 +478,7 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     cue,
     handsFree,
     hfState,
+    cancelTurn,
     pressMic,
     suspend,
     interrupt,

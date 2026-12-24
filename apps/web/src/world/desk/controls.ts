@@ -5,13 +5,18 @@
 import * as THREE from "three";
 import type { CameraRig } from "./camera";
 import { SpringVec } from "./camera";
-import { C, Parts, SoftTube, V, canvas, cap, clamp, contact, craft, disposeTree, lathe, mix, rbox, sph, ss } from "./kit";
+import { C, Parts, SoftTube, V, canvas, cap, clamp, contact, craft, disposeTree, lathe, mix, rbox, sph, ss, thinShadows } from "./kit";
 import { boundsOf, grow, overlapDepth, type Pt, type Rect } from "./layout";
 import type { CupMode } from "./types";
 
 const PAPER = () => craft({ rough: 0.94, grain: 0.05, bump: 0.003, rim: 0.18, side: THREE.DoubleSide });
 const WOOD = () => craft({ rough: 0.6, grain: 0.14, bump: 0.004, freq: 5, rim: 0.3 });
 const BRASS = () => craft({ rough: 0.27, metal: 0.72, grain: 0, bump: 0, rim: 0.5, rimColor: 0xffc070, env: 1.9, emissive: 0x6b3c08, emissiveIntensity: 0.35 });
+
+/** Chuông: đồng thau ấm, ít soi gương hơn để khỏi ám xanh của tường; độ sáng do lượt của bé quyết định. */
+const BELL_BRASS = () => craft({ rough: 0.24, metal: 0.62, grain: 0, bump: 0, rim: 0.6, rimColor: 0xffc070, env: 1.5, emissive: 0xc85a08, emissiveIntensity: 0.2 });
+/** Bé im lặng chừng này giây trong lượt của mình thì cốc xin giúp mới sáng lên. */
+const HELP_AFTER = 20;
 
 /** Kích thước cốc: miệng rộng, cao (đơn vị vật). */
 export const CUP = { mouth: 0.692, base: 0.462, height: 1.16 };
@@ -22,9 +27,12 @@ const CUP_REST = Math.asin((CUP.mouth - CUP.base) / CUP.height);
 const REST_YAW = 0.16;
 const LIFT_YAW = 0.3;
 
+/** Bán kính thân cốc ở độ cao y. */
+const cupRadius = (y: number) => mix(0.43, 0.645, y / CUP.height);
+
 /** Cốc giấy: gốc toạ độ ở giữa đáy, miệng hướng +y. */
 export function paperCup(mat: THREE.Material): THREE.Mesh {
-  const r = (y: number) => mix(0.43, 0.645, y / CUP.height);
+  const r = cupRadius;
   const band = (y0: number, y1: number, color: number, out = 0) => lathePart(r(y0) + out, y0, r(y1) + out, y1, color);
   const parts = new Parts();
   function lathePart(r0: number, y0: number, r1: number, y1: number, color: number) {
@@ -131,7 +139,7 @@ function brassBell(brass: THREE.Material, wood: THREE.Material): { group: THREE.
   dome.add(knob);
   new Parts().add(lathe([[0.7, 0], [0.78, 0.015], [0.8, 0.07], [0.78, 0.125], [0.7, 0.16], [0.0001, 0.17]], 44, true, 3), 0x7a4a2e).mesh(wood, group);
   new Parts()
-    .add(lathe([[0.7, 0.2], [0.75, 0.21], [0.765, 0.25], [0.74, 0.34], [0.69, 0.5], [0.5, 0.74], [0.22, 0.865], [0.0001, 0.885]], 52, true, 3), 0xffc552)
+    .add(lathe([[0.7, 0.2], [0.75, 0.21], [0.765, 0.25], [0.74, 0.34], [0.69, 0.5], [0.5, 0.74], [0.22, 0.865], [0.0001, 0.885]], 52, true, 3), 0xffa92c)
     .mesh(brass, dome);
   new Parts()
     .add(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 16), 0xe8b048, { p: [0, 0.93, 0] })
@@ -247,10 +255,12 @@ export class Controls {
   private paper = PAPER();
   private wood = WOOD();
   private brass = BRASS();
+  private bellBrass = BELL_BRASS();
   private windowGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   private glowMat: THREE.MeshBasicMaterial;
+  /** Vũng sáng trên mặt bàn dưới miệng cốc và quanh chuông. */
   private haloMat: THREE.MeshBasicMaterial;
-  private halo: THREE.Mesh;
+  private bellHaloMat: THREE.MeshBasicMaterial;
   private cupBody = new THREE.Group();
   private cupShadow = new THREE.Group();
   private string: SoftTube;
@@ -272,6 +282,9 @@ export class Controls {
   private bellOn = false;
   private bellTurn = false;
   private bellGrow = 0;
+  private bellGlow = 0;
+  /** Số giây bé đã im lặng trong lượt của mình. */
+  private waited = 0;
   private houseOn = false;
   private houseDrop = 0;
   private keyOn = true;
@@ -284,14 +297,28 @@ export class Controls {
   constructor() {
     // cốc của bé
     const cupMesh = paperCup(this.paper);
-    const glowMap = canvas(128, 128, (c) => {
+    // Rọi như đèn thật: nhân sáng chính mặt gỗ bên dưới với màu hổ phách của lòng cốc (đỏ tăng nhiều, lam gần như giữ nguyên),
+    // nên vân gỗ còn nguyên và không cháy thành vàng chanh như khi cộng sáng.
+    const poolMap = canvas(128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-      g.addColorStop(0, "rgba(255,206,120,1)");
-      g.addColorStop(0.45, "rgba(255,160,62,.62)");
-      g.addColorStop(1, "rgba(255,130,40,0)");
+      for (let i = 0; i <= 12; i++) {
+        const k = 1 - ss(0.15, 1, i / 12);
+        g.addColorStop(i / 12, `rgb(${Math.round(112 * k)},${Math.round(54 * k)},${Math.round(6 * k)})`);
+      }
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, 128, 128);
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
     });
+    const pool = (w: number, d: number) => {
+      const mat = new THREE.MeshBasicMaterial({ map: poolMap, color: 0, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 2;
+      m.userData.ghost = true;
+      m.raycast = () => {};
+      return { m, mat };
+    };
     // ánh sáng nằm trên chính lòng cốc: rực ở đáy, tan dần ra miệng
     const hot = new THREE.Color(0xffe58c);
     const warm = new THREE.Color(0xff8412);
@@ -307,19 +334,17 @@ export class Controls {
     glowDisc.userData.ghost = true;
     this.cupBody.add(cupMesh, glowDisc);
     this.cup.add(this.cupBody);
-    this.haloMat = new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.haloMat);
-    this.halo.rotation.x = -Math.PI / 2;
-    this.halo.renderOrder = 2;
-    this.halo.userData.ghost = true;
     contact(this.cupShadow, [[0.1, 0.55, 0.98, 1.05, 0.7]]);
-    this.cupShadow.add(this.halo);
-    this.halo.position.set(0, 0.02, 1.05);
+    const cupPool = pool(2.9, 1.8);
+    this.haloMat = cupPool.mat;
+    cupPool.m.position.set(Math.sin(REST_YAW) * CUP.height, 0.02, Math.cos(REST_YAW) * CUP.height - 0.12);
+    this.cupShadow.add(cupPool.m);
 
     // cốc của Annie
     const hers = paperCup(this.paper);
     hers.scale.setScalar(ANNIE_CUP);
     hers.position.y = -ANNIE_CUP * 0.42; // tay nắm ngang thân cốc
+    this.annieCup.userData.grip = { radius: ANNIE_CUP * cupRadius(0.42), slope: 0.215 / CUP.height };
     this.annieCup.add(hers);
 
     this.string = new SoftTube(48, 6, 0xfff0d2, craft({ rough: 0.8, grain: 0, bump: 0, rim: 0.2, emissive: 0x6b5030, emissiveIntensity: 0.4 }));
@@ -334,8 +359,11 @@ export class Controls {
     const tints = [C.coral, C.mustard, 0xfff1d6, 0x5fa39a];
     tints.forEach((c, i) => this.rings.setColorAt(i, new THREE.Color(c)));
 
-    this.bellParts = brassBell(this.brass, this.wood);
-    this.bell.add(this.bellParts.group);
+    this.bellParts = brassBell(this.bellBrass, this.wood);
+    const bellPool = pool(4.2, 3.3);
+    this.bellHaloMat = bellPool.mat;
+    bellPool.m.position.y = 0.02;
+    this.bell.add(this.bellParts.group, bellPool.m);
     this.world.add(this.cup, this.cupShadow, this.annieCup, this.string.mesh, this.rings, this.bell);
 
     // nhà treo dây
@@ -350,6 +378,8 @@ export class Controls {
     this.key.add(key);
     this.near.add(this.house, this.key);
     this.near.traverse((o) => (o.castShadow = o.receiveShadow = false));
+    thinShadows(this.world);
+    thinShadows(this.annieCup);
   }
 
   get cupMode(): CupMode {
@@ -362,6 +392,7 @@ export class Controls {
   }
 
   setVisible(v: { bell: boolean; bellTurn: boolean; house: boolean; key: boolean }) {
+    if (!v.bellTurn || !this.bellTurn) this.waited = 0;
     this.bellOn = v.bell;
     this.bellTurn = v.bellTurn;
     this.houseOn = v.house;
@@ -400,7 +431,13 @@ export class Controls {
     this.lift = ease(this.lift, this.cupSeat.lifted ? 1 : 0, 6);
     this.loud = ease(this.loud, listening ? this.level : 0, this.level > this.loud ? 16 : 5);
     const breathe = still ? 0.9 : 0.86 + 0.14 * Math.sin(t * 2.6);
-    this.glow = ease(this.glow, listening ? 0.85 + 0.4 * this.loud : this.mode === "invite" ? breathe : this.mode === "busy" ? 0.22 : 0, 8);
+    // lượt làm bài: chuông "xong rồi" là đích chính, cốc "xin giúp" chỉ âm ỉ cho tới khi bé im lặng lâu
+    if (this.mode === "invite") this.waited += dt;
+    else this.waited = 0;
+    const working = this.bellOn && this.bellTurn;
+    const invite = working ? mix(0.3, breathe, ss(HELP_AFTER, HELP_AFTER + 2, this.waited)) : breathe;
+    this.glow = ease(this.glow, listening ? 0.85 + 0.4 * this.loud : this.mode === "invite" ? invite : this.mode === "busy" ? 0.22 : 0, 8);
+    this.bellGlow = ease(this.bellGlow, working && this.mode === "invite" ? breathe : 0, 6);
 
     this.tickCup(t, dt, still);
     this.tickString(t, dt, still);
@@ -449,8 +486,7 @@ export class Controls {
     this.cupShadow.scale.setScalar(Math.max(0.01, this.cupScale * (1 - k)));
     this.cupShadow.visible = k < 0.96;
     this.glowMat.opacity = Math.min(1, this.glow);
-    this.haloMat.opacity = clamp((this.glow - 0.5) * 2) * 0.62 * (1 - k);
-    this.halo.scale.set(2.5, 1.9, 1);
+    this.haloMat.color.setScalar(clamp((this.glow - 0.4) * 1.8) * 0.8 * (1 - k));
     this.cup.updateMatrixWorld(true);
   }
 
@@ -502,10 +538,12 @@ export class Controls {
     this.bell.visible = this.bellGrow > 0.01;
     this.bell.position.copy(this.bellSeat.position);
     this.bell.scale.setScalar(this.bellSeat.scale * Math.max(0.01, this.bellGrow));
+    this.bellBrass.emissiveIntensity = 0.2 + 0.55 * this.bellGlow;
+    this.bellHaloMat.color.setScalar(this.bellGlow);
     // tới lượt bé: cứ gần ba giây chuông khẽ rung một nhịp mời bấm
     const u = (t % 2.8) / 0.9;
     const ring = this.bellTurn && !still && u < 1 ? (1 - u) * (1 - u) : 0;
-    this.bellParts.dome.rotation.z = 0.07 * ring * Math.sin(u * 34);
+    this.bellParts.dome.rotation.z = 0.12 * ring * Math.sin(u * 34);
     this.bellParts.knob.position.y = -0.07 * ring * Math.max(0, Math.cos(u * 12));
   }
 
@@ -518,7 +556,7 @@ export class Controls {
     disposeTree(this.world);
     disposeTree(this.near);
     disposeTree(this.annieCup);
-    for (const m of [this.paper, this.wood, this.brass, this.windowGlow]) m.dispose();
+    for (const m of [this.paper, this.wood, this.brass, this.bellBrass, this.windowGlow]) m.dispose();
   }
 }
 

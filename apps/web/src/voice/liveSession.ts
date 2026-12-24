@@ -229,8 +229,30 @@ export class LiveVoiceSession implements VoiceSession {
     if (!t) return;
     // Text mở một lượt mới của bé → không được bỏ câu trả lời của nó.
     this.dropModelTurn = false;
-    if (this.session && this.open) this.session.sendRealtimeInput({ text: t });
-    else this.pendingTexts.push(t);
+    if (this.session && this.open) {
+      this.session.sendRealtimeInput({ text: t });
+      // Sang "thinking" ngay: bé thấy Annie đang nghĩ, không tưởng cú chạm bị lỡ mà hỏi thêm câu nữa.
+      this.signal("childSpoke");
+    } else this.pendingTexts.push(t);
+  }
+
+  /**
+   * Bỏ lượt đang mở: đóng activity, vứt phần audio còn đệm, bỏ luôn câu trả lời cho lượt đó.
+   * sendText() gọi ngay sau sẽ mở lượt mới và lại nghe Annie.
+   */
+  cancelChildTurn(): void {
+    if (!this.childTurn) return;
+    voiceDebug({ kind: "turn", status: "bỏ lượt" });
+    this.childTurn = false;
+    this.clearTurnTimer();
+    this.preroll = [];
+    // Chưa kịp gửi activityStart (đang kết nối) thì server chưa biết gì về lượt này.
+    if (this.session && this.open && !this.turnStartPending) {
+      this.sendActivity("activityEnd");
+      this.dropModelTurn = true;
+    }
+    this.turnStartPending = this.turnEndPending = false;
+    this.em.emit("childTurn", false);
   }
 
   /**
@@ -355,6 +377,8 @@ export class LiveVoiceSession implements VoiceSession {
     this.open = true;
     this.flushPendingTurn();
     for (const t of this.pendingTexts) session.sendRealtimeInput({ text: t });
+    // Câu chữ chờ sẵn = một lượt đã gửi: sau "connected" sang "thinking".
+    if (this.pendingTexts.length) this.flushedWholeTurn = true;
     this.pendingTexts = [];
   }
 
@@ -491,10 +515,14 @@ export class LiveVoiceSession implements VoiceSession {
         m.toolCall,
         {
           showVisual: (plan, callId) => {
+            // Lượt bé đã bỏ (về nhà, ngắt lời): hình của nó không được hiện lên bàn. Vẫn trả toolResponse.
+            if (this.dropModelTurn) return;
             this.visualCallId = callId ?? null;
             this.em.emit("showVisual", plan);
           },
-          focusStep: (step) => this.em.emit("focusStep", step),
+          focusStep: (step) => {
+            if (!this.dropModelTurn) this.em.emit("focusStep", step);
+          },
         },
         (functionResponses) =>
           this.session?.sendToolResponse({
@@ -623,6 +651,7 @@ export class LiveVoiceSession implements VoiceSession {
     this.ctx = null;
     this.preroll = [];
     this.pendingTexts = [];
+    this.flushedWholeTurn = false;
     this.childTurn = this.turnStartPending = this.turnEndPending = false;
     this.clearTurnTimer();
     this.childText = this.annieText = "";

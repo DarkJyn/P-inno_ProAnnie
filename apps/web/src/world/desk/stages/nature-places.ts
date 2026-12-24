@@ -4,7 +4,7 @@ import { Parts, V, clamp, craft, lathe, mix, rng, sph, ss } from "../kit";
 import { makeProp } from "../props";
 import { Clay } from "../props/clay";
 import { blade } from "../props/shapes";
-import { airy, airyToy, Swarm, type Air } from "./nature-air";
+import { airy, airyToy, kept, Swarm, type Air, type Slices } from "./nature-air";
 import { makeLand, makeWater, type Ground, type Land, type LandShape } from "./nature-land";
 import { makePlant, type Plant } from "./nature-plant";
 import { lilyPad, makePerformer, reeds, type Performer } from "./nature-pond";
@@ -15,6 +15,10 @@ export interface Spot {
   r: number;
   /** Vật bè ngang thì vòng kéo rộng ra chừng này lần. */
   wide?: number;
+  /** Vòng nằm ngửa trên mặt đất. */
+  flat?: boolean;
+  /** Chính là mặt nước: không đeo vòng, mặt nước tự sáng và gợn sóng trong bầu dục nửa bề [ngang, dọc]. */
+  pool?: [number, number];
   /** Vật thật sẽ nhún theo khi bé chạm. */
   body?: THREE.Object3D;
 }
@@ -76,7 +80,7 @@ function treeGeometry(seed: number, tall: number, tone: [number, number]): THREE
 const leafMaterial = (air: Air, tall: number) => airy(craft({ rough: 0.88, grain: 0.07, bump: 0, freq: 8, rim: 0.3, rimColor: 0xf2ffb8 }), air, { sway: { from: tall * 0.2, amount: 0.07 } });
 
 function trees(parent: THREE.Group, air: Air, land: Land, spots: [number, number, number, number][], tone: [number, number], seed: number): THREE.InstancedMesh {
-  const g = treeGeometry(seed, 1.7, tone);
+  const g = kept(`tree${seed}/${tone.join()}`, () => treeGeometry(seed, 1.7, tone));
   const m = new THREE.InstancedMesh(g, leafMaterial(air, 1.7), spots.length);
   const o = new THREE.Object3D();
   spots.forEach(([x, z, s, turn], i) => {
@@ -93,7 +97,7 @@ function trees(parent: THREE.Group, air: Air, land: Land, spots: [number, number
 
 /** Lá cỏ thon cong nhẹ, ba cạnh: rẻ mà vẫn có khối. */
 function spike(length: number, r: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(r * 0.12, r, length, 4, 3, true).translate(0, length / 2, 0);
+  const g = new THREE.CylinderGeometry(r * 0.12, r, length, 4, 2, true).translate(0, length / 2, 0);
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * 0.6 - 0.35 * length * (p.getY(i) / length) ** 2);
   g.computeVertexNormals();
@@ -102,8 +106,8 @@ function spike(length: number, r: number): THREE.BufferGeometry {
 
 /** Đầu hoa năm cánh tròn, một khối dẹt liền. */
 function daisyHead(R: number): THREE.BufferGeometry {
-  const seg = 30;
-  const rows: [number, number][] = [[0.02, 0.35], [0.45, 0.42], [0.82, 0.34], [1, 0], [0.8, -0.2], [0.02, -0.2]];
+  const seg = 25;
+  const rows: [number, number][] = [[0.02, 0.38], [0.6, 0.42], [1, 0], [0.7, -0.2]];
   const pos: number[] = [];
   const idx: number[] = [];
   rows.forEach(([u, y], j) => {
@@ -155,7 +159,7 @@ const FLOWER_TONES = [0xffffff, 0xf7c548, 0xf08a7a, 0xb79be0];
 function wildflowers(parent: THREE.Group, air: Air, spots: THREE.Vector3[], seed: number) {
   const parts = new Parts().add(new THREE.CylinderGeometry(0.012, 0.016, 0.2, 5, 1, true).translate(0, 0.1, 0), 0x7aa045);
   parts.add(daisyHead(0.105), 0xffffff, { p: [0, 0.21, 0] });
-  parts.add(sph(0.036, 9, 6), 0xf2b632, { p: [0, 0.222, 0], s: [1, 0.7, 1] });
+  parts.add(sph(0.036, 8, 5), 0xf2b632, { p: [0, 0.222, 0], s: [1, 0.7, 1] });
   const swarm = new Swarm(parts.geometry(), airy(craft({ rough: 0.8, grain: 0.05, bump: 0, rim: 0.2 }), air, { sway: { from: 0, amount: 0.4 } }), spots.length, true);
   const r = rng(seed);
   const c = new THREE.Color();
@@ -237,12 +241,14 @@ function coastGround(x: number, z: number): Ground {
   };
 }
 
-function coast(air: Air): Place {
-  const group = new THREE.Group();
-  const shape: LandShape = { a: 4, b: 2.45, n: 3.4, level: 1, ground: coastGround, colors: { grass: GRASS, bare: 0xe9cd94, path: 0xe0bd84, rock: 0xa3968a, soil: SOIL } };
-  const land = makeLand(shape, air, { segs: 144, rings: 38 });
+function* coast(air: Air, group: THREE.Group): Slices<Place> {
+  const shape = SHAPES.coast;
+  const land = yield* makeLand(shape, air, { segs: 144, rings: 38 });
+  group.add(land.mesh);
+  yield;
   const water = makeWater(shape, land, air, { shallow: 0x7fd0cf, deep: 0x2f86a6, clear: 0.5, wall: 0.55 });
-  group.add(land.mesh, water.mesh);
+  group.add(water.mesh);
+  yield;
 
   // sông: dải nước nằm trong lòng máng, vân chảy từ núi ra biển
   const flow = { value: 0 };
@@ -292,25 +298,32 @@ diffuseColor.a = smoothstep(1., .93, vRiver.y);`,
   river.receiveShadow = true;
   river.renderOrder = 2;
   group.add(river);
+  yield;
 
   trees(group, air, land, [[3.05, 0.42, 0.86, 0], [3.42, 0.95, 0.62, 2], [0.72, -0.35, 0.62, 1.2], [0.42, -1.45, 0.72, 4]], [0x5f8f3f, 0x9fc257], 41);
+  yield;
   const at = (x: number, z: number, dy = 0) => V(x, land.height(x, z) + dy, z);
   tufts(group, air, shape, 90, 4, (x, z) => Math.hypot(x - 2.1, z - 1.2) < 0.7);
+  yield;
   wildflowers(group, air, ([[1.15, 1.75], [1.5, 2.0], [3.35, 1.6], [0.95, 0.05], [3.0, 1.95], [1.25, 1.35]] as const).map(([x, z]) => at(x, z)), 2);
   pebbles(group, air, ([[-0.32, 0.25, 0.09], [-0.12, 0.42, 0.06], [0.45, 1.95, 0.08], [-0.75, -1.35, 0.1], [-0.6, -1.12, 0.06]] as const).map(([x, z, s]) => [x, land.height(x, z) + s * 0.25, z, s]), 7);
+  yield;
 
   const toy = airyToy(air);
   const house = makeProp("house", { size: 0.98, detail: 0.5 });
   dressToy(house.group, toy);
   house.group.position.copy(at(2.2, 1.2, -0.04));
   house.group.rotation.y = -0.35;
+  group.add(house.group);
+  yield;
   const boat = makeProp("boat", { size: 1.12, detail: 0.5 });
   dressToy(boat.group, toy);
   const float = new THREE.Group();
   float.add(boat.group);
-  float.position.set(-2.55, 0.83, 1.05);
+  float.position.set(BOAT.x, BOAT.y, BOAT.z);
   float.rotation.y = 0.35;
-  group.add(house.group, float);
+  group.add(float);
+  yield;
 
   const surface = (x: number, z: number) => Math.max(1, land.height(x, z));
   return {
@@ -319,25 +332,28 @@ diffuseColor.a = smoothstep(1., .93, vRiver.y);`,
     land,
     water,
     surface,
-    vapor: { from: V(-2.15, 1.02, 0.1), spread: [1.15, 1.15] },
+    vapor: { from: V(-1.85, 1.02, 0.1), spread: [0.85, 0.8] },
     spots: {
-      sea: { at: V(-1.5, 1.05, 1.5), r: 0.55 },
-      river: { at: V(1.0, 1.32, 0.55), r: 0.42 },
+      sea: { at: V(-1.22, 1.04, 1.24), r: 0.62, wide: 1.6, flat: true, pool: [1.02, 0.7] },
+      river: { at: V(1.15, 1.36, 0.36), r: 0.5, flat: true },
       mountain: { at: V(2.45, 2.4, -1), r: 0.7 },
       tree: { at: at(3.1, 0.45, 0.95), r: 0.6 },
       house: { at: at(2.2, 1.2, 0.45), r: 0.62, body: house.group },
-      boat: { at: V(-2.55, 1.35, 1.05), r: 0.68, body: float },
+      boat: { at: V(BOAT.x, 1.42, BOAT.z), r: 0.68, body: float },
     },
     update(t, dt, mood) {
       flow.value += dt * mix(1.2, 9, mood.flow);
-      float.position.y = 0.83 + 0.025 * Math.sin(t * 1.3);
-      float.rotation.z = 0.04 * Math.sin(t * 1.1) + 0.1 * mood.wind * Math.sin(t * 2.6) - 0.08 * mood.wind;
+      float.position.y = BOAT.y + 0.015 * Math.sin(t * 1.3);
+      float.rotation.z = 0.035 * Math.sin(t * 1.1) + 0.07 * mood.wind * Math.sin(t * 2.6) - 0.06 * mood.wind;
       float.rotation.x = 0.03 * Math.sin(t * 0.8 + 1);
     },
   };
 }
 
 // ---------------------------------------------------------------- đồng cỏ
+
+/** Sàn thuyền cao hơn mặt nước cả lúc chòng chành thấp nhất, nước không bao giờ cắt qua lòng thuyền. */
+const BOAT = { x: -2.92, y: 0.905, z: 0.78 };
 
 const PATH: [number, number][] = [[-1.0, 2.5], [-0.75, 1.75], [-0.15, 1.2], [0.75, 0.95], [1.25, 0.45], [1.05, -0.1], [1.35, -0.6]];
 const PATH_LINE = new THREE.CatmullRomCurve3(PATH.map(([x, z]) => V(x, 0, z))).getPoints(30);
@@ -352,28 +368,33 @@ function meadowGround(x: number, z: number): Ground {
   return { height: h, grass: 1, path: w - d, snow: -1 };
 }
 
-function meadow(air: Air): Place {
-  const group = new THREE.Group();
-  const shape: LandShape = { a: 4, b: 2.45, n: 3.4, ground: meadowGround, colors: { grass: GRASS, bare: 0xb98a58, path: 0xe2c08a, rock: 0xa3968a, soil: SOIL } };
-  const land = makeLand(shape, air);
+function* meadow(air: Air, group: THREE.Group): Slices<Place> {
+  const shape = SHAPES.meadow;
+  const land = yield* makeLand(shape, air, { segs: 108, rings: 21 });
   group.add(land.mesh);
+  yield;
   const at = (x: number, z: number, dy = 0) => V(x, land.height(x, z) + dy, z);
-  trees(group, air, land, [[1.5, -0.62, 0.98, 0], [2.25, -0.95, 0.66, 2], [-0.95, -1.35, 0.56, 4]], [0x5f8f3f, 0xa6c75a], 41);
+  trees(group, air, land, [[0.42, -0.7, 0.92, 0], [3.3, -0.25, 0.58, 2], [-0.8, -1.3, 0.56, 4]], [0x5f8f3f, 0xa6c75a], 41);
+  yield;
   const r = rng(9);
   const spots: THREE.Vector3[] = [];
-  for (let i = 0; i < 600 && spots.length < 26; i++) {
+  for (let i = 0; i < 600 && spots.length < 21; i++) {
     const x = (r() * 2 - 1) * 3.7;
     const z = (r() * 2 - 0.7) * 1.9;
     if (rimOf(x, z, 4, 2.45, 3.4) > 0.93 || meadowGround(x, z).path > -0.12 || Math.hypot(x + 2.25, z - 1.05) < 0.4 || Math.hypot(x - 2.3, z - 1.3) < 0.7) continue;
     if (spots.every((p) => Math.hypot(p.x - x, p.z - z) > 0.36)) spots.push(at(x, z));
   }
   wildflowers(group, air, spots, 2);
-  tufts(group, air, shape, 120, 4, (x, z) => Math.hypot(x - 2.3, z - 1.3) < 0.55);
+  yield;
+  tufts(group, air, shape, 60, 4, (x, z) => Math.hypot(x - 2.3, z - 1.3) < 0.55);
+  yield;
   const toy = airyToy(air);
   const rabbit = makeProp("rabbit", { size: 0.86, detail: 0.5 });
   dressToy(rabbit.group, toy);
   rabbit.group.position.copy(at(2.3, 1.3, -0.02));
   rabbit.group.rotation.y = -0.45;
+  group.add(rabbit.group);
+  yield;
   // bông hoa to cho bé chạm
   const flower = new THREE.Group();
   const tone = [new THREE.Color(0xe8604a), new THREE.Color(0xf99a80)] as const;
@@ -385,14 +406,15 @@ function meadow(air: Air): Place {
   parts.mesh(airy(craft({ rough: 0.7, grain: 0.1, bump: 0, rim: 0.3 }), air, { sway: { from: 0, amount: 0.12 } }), flower);
   flower.position.copy(at(-2.25, 1.05));
   flower.scale.setScalar(1.15);
-  group.add(rabbit.group, flower);
+  group.add(flower);
+  yield;
   return {
     group,
     shape,
     land,
     surface: land.height,
     spots: {
-      tree: { at: at(1.5, -0.62, 1.1), r: 0.72 },
+      tree: { at: at(0.42, -0.7, 1.06), r: 0.74 },
       flower: { at: flower.position.clone().add(V(0, 0.7, 0)), r: 0.48, body: flower },
     },
     update() {},
@@ -406,11 +428,31 @@ function gardenGround(x: number, z: number): Ground {
   return { height: h, grass: 1, path: 0.24 - Math.hypot(x * 0.6, (z - 2.12) * 0.8) + 0.03 * Math.sin(x * 11), snow: -1 };
 }
 
-function garden(air: Air): Place {
-  const group = new THREE.Group();
-  const shape: LandShape = { a: 3.7, b: 2.1, n: 4.6, ground: gardenGround, colors: { grass: GRASS, bare: 0x8a5a38, path: 0x7a4c2e, rock: 0xa3968a, soil: [0x8d5b38, 0x70442a, 0x553220] } };
-  const land = makeLand(shape, air, { segs: 144, rings: 20, rows: 8 });
+/** Giun đất ló đầu khỏi hang: chỉ nặn khúc nhìn thấy, cả con thì bàn khựng gần một phần tư giây. */
+function makeWorm(air: Air): THREE.Group {
+  const worm = new THREE.Group();
+  const line = new THREE.CatmullRomCurve3([V(0.24, 0.0, -0.05), V(0.08, 0.02, 0.01), V(0.0, 0.1, 0.03), V(-0.02, 0.24, 0.05)]);
+  const skin = new THREE.Color(0xe39a86);
+  const fold = new THREE.Color(0xc87766);
+  const parts = new Parts()
+    .add(new THREE.TubeGeometry(line, 26, 0.074, 18, false), (p) => skin.clone().lerp(fold, 0.5 * ss(0.5, 0.95, Math.sin((p.y - p.x) * 62)) * ss(0.2, 0.15, p.y)))
+    .add(sph(0.086, 26, 18), skin.getHex(), { p: [-0.02, 0.25, 0.05] });
+  for (const s of [-1, 1]) {
+    parts.add(sph(0.02, 12, 9), 0x2a1a16, { p: [-0.02 + s * 0.036, 0.272, 0.124] });
+    parts.add(sph(0.0065, 8, 6), 0xffffff, { p: [-0.027 + s * 0.036, 0.281, 0.142] });
+    parts.add(sph(0.02, 12, 8), 0xf07f70, { p: [-0.02 + s * 0.058, 0.234, 0.108], s: [1, 0.75, 0.5] });
+  }
+  const smile = new THREE.CatmullRomCurve3([-0.02, 0, 0.02].map((x) => V(-0.02 + x, 0.229 + 18 * x * x, 0.134)));
+  parts.add(new THREE.TubeGeometry(smile, 8, 0.0045, 6, false), 0x5a2a22);
+  parts.mesh(airy(craft({ rough: 0.6, grain: 0.05, bump: 0, rim: 0.3 }), air, { bare: true }), worm);
+  return worm;
+}
+
+function* garden(air: Air, group: THREE.Group): Slices<Place> {
+  const shape = SHAPES.garden;
+  const land = yield* makeLand(shape, air, { segs: 144, rings: 20, rows: 8 });
   group.add(land.mesh);
+  yield;
   const at = (x: number, z: number, dy = 0) => V(x, land.height(x, z) + dy, z);
 
   // hàng rào gỗ sơn kem phía sau
@@ -425,26 +467,33 @@ function garden(air: Air): Place {
   }
   for (const y of [0.24, 0.52]) fence.add(new THREE.CapsuleGeometry(0.035, 6.1, 5, 10).rotateZ(Math.PI / 2), 0xe2cfa8, { p: [0, 1.82 + y, -1.47] });
   fence.mesh(airy(craft({ rough: 0.7, grain: 0.14, rim: 0.2 }), air), group);
+  yield;
 
   // sỏi và một bạn giun trong vách đất
   const wallZ = (x: number) => shape.b * (1 - (Math.abs(x) / shape.a) ** shape.n) ** (1 / shape.n);
   pebbles(group, air, ([[-2.55, 0.78, 0.13], [-1.75, 0.5, 0.1], [2.1, 0.62, 0.15], [2.75, 1.05, 0.1], [1.55, 0.42, 0.08], [-2.95, 1.2, 0.08], [-1.15, 0.38, 0.06], [3.0, 0.55, 0.07]] as const).map(([x, y, s]) => [x, y, wallZ(x) - s * 0.35, s]), 5, true);
-  const toy = airyToy(air, { bare: true });
-  const worm = makeProp("worm", { size: 0.78, detail: 0.5 });
-  dressToy(worm.group, toy);
-  worm.group.position.set(2.05, 1.16, wallZ(2.05) - 0.02);
-  worm.group.rotation.set(0, 0.1, 0.08);
-  group.add(worm.group);
+  yield;
+  const worm = makeWorm(air);
+  worm.position.set(1.72, 1.2, wallZ(1.72) - 0.02);
+  worm.rotation.set(0, 0.1, 0.08);
+  group.add(worm);
   const burrow = new THREE.Mesh(sph(1, 28, 18), airy(craft({ vc: false, color: 0x442617, rough: 1, grain: 0.2, bump: 0, rim: 0 }), air, { bare: true }));
   burrow.scale.set(0.56, 0.2, 0.05);
   burrow.position.set(2.05, 1.3, wallZ(2.05) - 0.01);
   group.add(burrow);
+  yield;
 
   tufts(group, air, shape, 90, 4, (x, z) => Math.abs(x) < 0.5 && z > 1.3);
+  yield;
   wildflowers(group, air, ([[-2.9, 0.9], [-2.3, 1.45], [2.4, 1.35], [3.0, 0.7], [-1.6, 0.3], [1.7, -0.5], [-2.6, -0.4], [2.9, -0.6], [1.35, 1.5]] as const).map(([x, z]) => at(x, z)), 2);
 
-  const plant = makePlant(air, land.height(0, 1.9), wallZ(0));
+  yield;
+
+  const plant = yield* makePlant(air, land.height(0, 1.9), wallZ(0));
+  // chưa gieo hạt: thu hết về không trước khi vào cảnh
+  plant.update(-1, 0, 0, false);
   group.add(plant.group);
+  yield;
   return {
     group,
     shape,
@@ -453,8 +502,8 @@ function garden(air: Air): Place {
     plant,
     spots: {
       seed: { at: plant.at.seed, r: 0.36 },
-      root: { at: plant.at.root, r: 0.5 },
-      plant: { at: plant.at.plant, r: 0.62 },
+      root: { at: plant.at.root, r: 0.42, wide: 2.1 },
+      plant: { at: plant.at.plant.clone().add(V(0, 0.42, 0)), r: 1.2 },
       flower: { at: plant.at.flower, r: 0.42 },
       fruit: { at: plant.at.fruit, r: 0.4 },
     },
@@ -475,21 +524,22 @@ function pondGround(x: number, z: number): Ground {
   return { height: h, grass: h - POND_LEVEL - 0.05 + 0.02 * Math.sin(x * 7 + z * 5), path: -1, snow: -1 };
 }
 
-function pond(air: Air): Place {
-  const group = new THREE.Group();
-  const shape: LandShape = { a: 3.8, b: 2.3, n: 4, level: POND_LEVEL, ground: pondGround, colors: { grass: GRASS, bare: 0xc9a56c, path: 0xe0bd84, rock: 0xc0a070, soil: SOIL } };
-  const land = makeLand(shape, air, { segs: 136, rings: 32, rows: 8 });
-  const water = makeWater(shape, land, air, { shallow: 0x93e0d6, deep: 0x2f9aa4, clear: 0.24, wall: 0.3 });
+function* pond(air: Air, group: THREE.Group): Slices<Place> {
+  const shape = SHAPES.pond;
+  const land = yield* makeLand(shape, air, { segs: 112, rings: 24, rows: 6 });
+  const water = makeWater(shape, land, air, { shallow: 0xb4e6f2, deep: 0x4db4dc, clear: 0.08, wall: 0.24 });
   group.add(land.mesh, water.mesh);
+  yield;
   const at = (x: number, z: number, dy = 0) => V(x, land.height(x, z) + dy, z);
 
   const pads = new Parts();
   const inner = new THREE.Color(0xa9c95c);
   const outer = new THREE.Color(0x5f9a4c);
-  const list: [number, number, number, number][] = [[1.55, 0.35, 0.86, 2.3], [2.35, -0.42, 0.42, 0.4], [-1.1, -0.65, 0.5, 4.2], [-1.75, -0.2, 0.34, 1.2], [0.45, -0.75, 0.36, 5.4]];
+  const list: [number, number, number, number][] = [[1.55, 0.95, 0.98, 2.3], [2.35, -0.42, 0.42, 0.4], [-1.1, -0.65, 0.5, 4.2], [-1.75, -0.2, 0.34, 1.2], [0.45, -0.75, 0.36, 5.4]];
   for (const [x, z, r, turn] of list) pads.add(lilyPad(r), (p) => inner.clone().lerp(outer, ss(0.05, 0.95, Math.hypot(p.x, p.z) / r) * (0.75 + 0.25 * Math.sin(Math.atan2(p.z, p.x) * 11))), { p: [x, POND_LEVEL + 0.012, z], r: [0, turn, 0] });
   const padMesh = pads.mesh(airy(craft({ rough: 0.55, grain: 0.12, bump: 0.002, rim: 0.25 }), air), group);
   padMesh.renderOrder = 0;
+  yield;
 
   // hoa súng
   const lotus = new Parts();
@@ -500,28 +550,38 @@ function pond(air: Air): Place {
   lotus.add(sph(0.075, 14, 10), 0xf6c23e, { p: [0, 0.09, 0], s: [1, 0.8, 1] });
   const flower = lotus.mesh(airy(craft({ rough: 0.7, grain: 0.06, bump: 0, rim: 0.35 }), air), group);
   flower.position.set(-1.1, POND_LEVEL + 0.06, -0.65);
+  yield;
 
   for (const [x, z, seed, n] of [[-2.95, 0.15, 3, 7], [2.95, 0.75, 8, 5], [-2.35, -1.05, 5, 5]] as const) {
     const m = reeds(seed, n, air);
     m.position.copy(at(x, z, -0.05));
     group.add(m);
   }
+  yield;
 
   // rong và sỏi dưới đáy
   const weed = new Parts();
   const r = rng(31);
   const w0 = new THREE.Color(0x3f7a4a);
   const w1 = new THREE.Color(0x86b85a);
-  for (const [cx, cz] of [[-2.35, 1.3], [2.5, 1.55], [0.35, -0.1]] as const)
-    for (let i = 0; i < 6; i++) weed.add(blade({ length: 0.55 + r() * 0.5, width: 0.05, thick: 0.02, bend: (r() - 0.5) * 0.7, nu: 3, nv: 10 }), (p) => w0.clone().lerp(w1, ss(0, 0.9, p.y)), { p: [cx + (r() - 0.5) * 0.45, land.height(cx, cz) - 0.04, cz + (r() - 0.5) * 0.3], r: [0, r() * 3, (r() - 0.5) * 0.3] });
+  for (const [cx, cz] of [[2.42, 1.5], [2.1, 0.75]] as const)
+    for (let i = 0; i < 6; i++) {
+      // mỗi lá cắm đúng xuống đáy dốc ngay dưới nó
+      const x = cx + (r() - 0.5) * 0.45;
+      const z = cz + (r() - 0.5) * 0.3;
+      weed.add(blade({ length: 0.55 + r() * 0.5, width: 0.05, thick: 0.02, bend: (r() - 0.5) * 0.7, nu: 3, nv: 10 }), (p) => w0.clone().lerp(w1, ss(0, 0.9, p.y)), { p: [x, land.height(x, z) - 0.04, z], r: [0, r() * 3, (r() - 0.5) * 0.3] });
+    }
   weed.mesh(airy(craft({ rough: 0.7, grain: 0.1, bump: 0, rim: 0.2 }), air, { bare: true, sway: { from: 0.5, amount: 0.5 } }), group, false);
+  yield;
   pebbles(group, air, ([[-1.6, 1.75, 0.16], [-1.25, 1.95, 0.1], [0.9, 1.9, 0.13], [1.75, 1.6, 0.18], [2.1, 1.95, 0.09], [-0.35, 1.2, 0.09], [-2.0, 1.95, 0.08], [0.2, 1.98, 0.06]] as const).map(([x, z, s]) => [x, land.height(x, z) + s * 0.35, z, s]), 5, true);
 
-  tufts(group, air, shape, 60, 4, (x, z) => land.height(x, z) < POND_LEVEL + 0.1);
+  tufts(group, air, shape, 45, 4, (x, z) => land.height(x, z) < POND_LEVEL + 0.1);
+  yield;
   wildflowers(group, air, ([[-3.2, -1.2], [-1.4, -1.85], [0.4, -1.95], [1.6, -1.85], [3.2, -1.1], [3.35, 0.1], [-3.4, 0.9]] as const).map(([x, z]) => at(x, z)), 2);
 
-  const performer = makePerformer(air, { level: POND_LEVEL, pad: V(1.55, POND_LEVEL + 0.03, 0.35), open: V(-0.35, 1.3, 1.45), nest: V(-0.5, 1.22, 1.5), bottom: land.height });
+  const performer = makePerformer(air, { level: POND_LEVEL, pad: V(1.55, POND_LEVEL + 0.03, 0.95), open: V(-0.35, 1.3, 1.45), nest: V(-0.5, 1.22, 1.5), bottom: land.height });
   group.add(performer.group);
+  yield;
   return {
     group,
     shape,
@@ -531,11 +591,20 @@ function pond(air: Air): Place {
     surface: (x, z) => Math.max(POND_LEVEL, land.height(x, z)),
     vapor: { from: V(-0.1, POND_LEVEL + 0.02, 0.3), spread: [1.6, 0.9] },
     spots: {
-      water: { at: V(-0.4, POND_LEVEL + 0.05, 0.9), r: 0.55 },
-      lily: { at: V(1.55, POND_LEVEL + 0.08, 0.35), r: 0.8 },
+      water: { at: V(-0.75, POND_LEVEL + 0.04, 0.85), r: 0.62, wide: 1.5, flat: true, pool: [1.0, 0.6] },
+      lily: { at: V(1.55, POND_LEVEL + 0.08, 0.95), r: 1.1, flat: true },
     },
     update() {},
   };
 }
 
+/** Dáng khay của từng nơi: biết ngay từ đầu để đặt máy quay, dù đất còn đang nặn. */
+export const SHAPES = {
+  coast: { a: 4, b: 2.45, n: 3.4, level: 1, ground: coastGround, colors: { grass: GRASS, bare: 0xe9cd94, path: 0xe0bd84, rock: 0xa3968a, soil: SOIL } },
+  meadow: { a: 4, b: 2.45, n: 3.4, ground: meadowGround, colors: { grass: GRASS, bare: 0xb98a58, path: 0xe2c08a, rock: 0xa3968a, soil: SOIL } },
+  garden: { a: 3.7, b: 2.1, n: 4.6, ground: gardenGround, colors: { grass: GRASS, bare: 0x8a5a38, path: 0x7a4c2e, rock: 0xa3968a, soil: [0x8d5b38, 0x70442a, 0x553220] } },
+  pond: { a: 3.8, b: 2.3, n: 4, level: POND_LEVEL, ground: pondGround, colors: { grass: GRASS, bare: 0xf0dcb0, path: 0xe0bd84, rock: 0xe2c896, soil: SOIL } },
+} satisfies Record<string, LandShape>;
+
+/** Mỗi hàm bỏ đồ vào `group` theo từng lát; lát nào xong là có thể hiện lên bàn ngay. */
 export const LANDS = { coast, meadow, garden, pond } as const;

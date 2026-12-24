@@ -86,7 +86,7 @@ export function letterMetrics(text: string, index: number, aspect: number): { si
   const c = document.createElement("canvas").getContext("2d")!;
   c.font = FACE.replace("PX", "100");
   const width = c.measureText(text).width / 100 || 0.6;
-  const size = Math.min(0.78, (aspect * 0.84) / width);
+  const size = Math.min(0.78, (aspect * 0.92) / width);
   const before = c.measureText(text.slice(0, index)).width / 100;
   const own = c.measureText(text.slice(index, index + 1)).width / 100;
   return { size, x: (before + own / 2 - width / 2) * size };

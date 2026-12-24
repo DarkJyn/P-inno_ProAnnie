@@ -3,15 +3,16 @@ import * as THREE from "three";
 import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
 import { finalizeGuide } from "@/howto/finalize";
 import type { HowtoGuide } from "@/howto/schema";
-import { C, Parts, V, contact, craft, disposeTree, lathe, noiseFill, canvas, rbox, ss } from "../kit";
+import { Parts, V, contact, craft, disposeTree, lathe, noiseFill, canvas, rbox, ss } from "../kit";
 import { makeProp } from "../props/index";
 import type { DeskSet, DeskSetContext } from "../set";
 import type { DeskShot } from "../types";
 import { PAPER } from "./folding";
-import { InkPage, paperMap } from "./inkPage";
-import { BOARD_PLANS, crayonStick, disposeMaterials, grownUpHand, holesFor, vivid, makeMaterials, sketchbook, type Materials } from "./props";
+import { Crayon } from "./coloring";
+import { InkPage, PAGE_MARGIN, PAGE_TOP, paperMap } from "./inkPage";
+import { BOARD_PLANS, WAX, HelperPair, crayonStick, disposeMaterials, holesFor, kidScissors, makeMaterials, sketchbook, vivid, type Materials } from "./props";
 import { PuffyStar, starMap } from "./star";
-import { boundsOfGuide, strokesFor, type Pt } from "./strokes";
+import { boundsOfGuide, strokesFor, type InkStroke, type Pt } from "./strokes";
 
 type ShowShot = Extract<DeskShot, { type: "show" }>;
 
@@ -26,13 +27,13 @@ interface Exhibit {
   dispose?(): void;
 }
 
-/** Một tờ giấy thật (dày, góc hơi cong) nằm trên bàn. */
-function sheetOnDesk(w: number, d: number, tone: string, seed: number): THREE.Mesh {
+/** Một tờ giấy thật nằm trên bàn. curl: góc xa cong lên; tờ nằm dưới để phẳng (0) thì không bao giờ đâm xuyên tờ trên. */
+function sheetOnDesk(w: number, d: number, tone: string, seed: number, curl: number): THREE.Mesh {
   const g = new THREE.BoxGeometry(w, 0.03, d, 28, 1, 22);
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const [x, z] = [p.getX(i) / w + 0.5, p.getZ(i) / d + 0.5];
-    p.setY(i, p.getY(i) + 0.02 + 0.5 * Math.pow(ss(0.72, 1.12, x * 0.6 + (1 - z) * 0.55), 1.6) + 0.05 * Math.pow(ss(0.3, 0, x), 2));
+    p.setY(i, p.getY(i) + 0.02 + curl * (0.5 * Math.pow(ss(0.72, 1.12, x * 0.6 + (1 - z) * 0.55), 1.6) + 0.05 * Math.pow(ss(0.3, 0, x), 2)));
   }
   g.computeVertexNormals();
   const map = canvas(512, 400, (c) => {
@@ -53,13 +54,13 @@ function lay(stick: THREE.Object3D, x: number, z: number, yaw: number, r: number
 
 function paperAndCrayon(m: Materials): Exhibit {
   const group = new THREE.Group();
-  const under = sheetOnDesk(4.5, 3.5, "#efe2c6", 5);
+  const under = sheetOnDesk(4.5, 3.5, "#efe2c6", 5, 0);
   under.rotation.y = -0.05;
-  const sheet = sheetOnDesk(4.5, 3.5, "#fdf4e1", 9);
-  sheet.position.y = 0.035;
+  const sheet = sheetOnDesk(4.5, 3.5, "#fdf4e1", 9, 1);
+  sheet.position.y = 0.045;
   sheet.rotation.y = 0.05;
   const big = new THREE.Group();
-  big.add(crayonStick(m, C.coral, 3.5, 0.34));
+  big.add(crayonStick(m, WAX, 3.5, 0.34));
   lay(big, -1.75, 0.95, 0.5, 0.34, 0.08);
   group.add(under, sheet, big);
   contact(group, [[0.05, 0.1, 2.75, 2.2, 0.6]]);
@@ -68,38 +69,17 @@ function paperAndCrayon(m: Materials): Exhibit {
     half: 2.55,
     height: 1.1,
     depth: 1.9,
-    pitch: 0.5,
+    pitch: 0.46,
     tick(t) {
       big.position.y = 0.42 + 0.06 * Math.max(0, Math.sin(t * 1.7));
     },
   };
 }
 
-/** Kéo tròn đầu của bé, đang mở, cạnh dải giấy màu vừa cắt. */
+/** Kéo của bé cạnh dải giấy màu vừa cắt. */
 function scissorsAndStrip(m: Materials): Exhibit {
   const group = new THREE.Group();
-  const kit = new THREE.Group();
-  const metal = new Parts();
-  const grip = new Parts();
-  for (const s of [-1, 1]) {
-    const a = s * 0.2;
-    const blade = new THREE.Shape();
-    blade.moveTo(-0.04 * s, -0.2);
-    blade.lineTo(0.17 * s, -0.12);
-    blade.lineTo(0.15 * s, 1.72);
-    blade.quadraticCurveTo(0.1 * s, 1.95, -0.02 * s, 1.88);
-    blade.lineTo(-0.05 * s, 1.7);
-    blade.closePath();
-    const e = new THREE.ExtrudeGeometry(blade, { depth: 0.05, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.018, bevelSegments: 3, curveSegments: 12 });
-    metal.add(e, 0xe4e6e6, { p: [0, 0, s * 0.05], r: [0, 0, a] });
-    const ring = new THREE.TorusGeometry(0.42, 0.125, 18, 56);
-    const cx = -Math.sin(a) * -1.18 - s * 0.32;
-    grip.add(ring, s > 0 ? C.coral : 0xd94f3a, { p: [cx, -1.2, s * 0.05 + 0.02], s: [0.86, 1.12, 1], r: [0, 0, a * 1.2] });
-    grip.add(new THREE.CapsuleGeometry(0.115, 0.62, 8, 20), s > 0 ? C.coral : 0xd94f3a, { p: [Math.sin(a) * 0.4 - s * 0.02, -0.46, s * 0.05 + 0.02], r: [0, 0, a * 1.5] });
-  }
-  metal.add(lathe([[0.13, -0.16], [0.13, 0.14], [0.1, 0.17], [0.0001, 0.18]], 28, false), 0xe9c98a, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.06] });
-  metal.mesh(m.metal, kit);
-  grip.mesh(m.paint, kit);
+  const kit = kidScissors(m);
   kit.rotation.set(-Math.PI / 2, 0, -0.62);
   const lift = new THREE.Group();
   lift.add(kit);
@@ -117,7 +97,7 @@ function scissorsAndStrip(m: Materials): Exhibit {
 /** Ngôi sao phồng thật to tựa trên đế gỗ. */
 function bigStar(m: Materials): Exhibit {
   const group = new THREE.Group();
-  const map = starMap("#ffd040", "#c47a08");
+  const map = starMap("#ffd040", "#c47a08", false);
   const mat = vivid(craft({ map, vc: false, rough: 0.55, grain: 0.04, bump: 0.001, rim: 0.35 }));
   const star = new PuffyStar(mat);
   star.shape({ dents: [1, 1, 1, 1, 1], flat: 0.2 });
@@ -141,11 +121,38 @@ function bigStar(m: Materials): Exhibit {
   };
 }
 
-type Fill = { part: string; color: string; close?: boolean };
+/** Viền nâu của tranh đã tô. */
+const OUTLINE = "#4a2c26";
+
+type Fill = { part: string; color: string; angle: number; close?: boolean };
 const COLORING: Record<string, { guide: () => HowtoGuide | null; fills: Fill[] }> = {
-  cat: { guide: () => finalizeGuide(CAT_GUIDE), fills: [{ part: "ears", color: "#f08a3c", close: true }, { part: "head", color: "#f7a24f" }, { part: "mouth", color: "#ef7f86" }] },
-  house: { guide: () => finalizeGuide(HOUSE_GUIDE), fills: [{ part: "wall", color: "#f7cf74" }, { part: "roof", color: "#e9674b" }, { part: "door", color: "#5f8fd0", close: true }, { part: "window", color: "#9fd3e6" }, { part: "sun", color: "#ffc02e" }] },
+  cat: { guide: () => finalizeGuide(CAT_GUIDE), fills: [{ part: "ears", color: "#ef8433", angle: -1.2, close: true }, { part: "head", color: "#f79a3e", angle: -0.75 }] },
+  house: {
+    guide: () => finalizeGuide(HOUSE_GUIDE),
+    fills: [
+      { part: "wall", color: "#f7c65a", angle: -0.9 },
+      { part: "roof", color: "#e65a40", angle: -0.35 },
+      { part: "door", color: "#4f82c8", angle: -1.4, close: true },
+      { part: "window", color: "#86c8e2", angle: -0.6 },
+      { part: "sun", color: "#ffb91f", angle: -0.8 },
+    ],
+  },
 };
+
+const strokesOfOne = (guide: HowtoGuide, part: string): InkStroke[] =>
+  strokesFor({ ...guide, steps: [{ title: "", detail: "", show: [part], hide: [], focus: [] }] }, 0, 0).fresh;
+
+/** Mũi mèo quá nhỏ cho nét viền thường: phóng to từ chóp dưới (chỗ miệng bắt đầu) rồi tô đặc, viền mảnh. */
+function noseOf(guide: HowtoGuide): { shape: Pt[]; same(s: InkStroke): boolean } | null {
+  const s = strokesOfOne(guide, "mouth")[0];
+  if (!s) return null;
+  const tip = s.pts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const first = s.pts[0]!;
+  return {
+    shape: s.pts.map((p): Pt => [tip[0] + (p[0] - tip[0]) * 1.45, tip[1] + (p[1] - tip[1]) * 1.35]),
+    same: (o) => o.length === s.length && o.pts[0]![0] === first[0] && o.pts[0]![1] === first[1],
+  };
+}
 
 /** Bức tranh vừa vẽ xong, đã tô sáp, dựng trên sổ. */
 function finishedDrawing(m: Materials, key: string, ctx: DeskSetContext): Exhibit | null {
@@ -156,46 +163,26 @@ function finishedDrawing(m: Materials, key: string, ctx: DeskSetContext): Exhibi
   const [W, H] = plan.page;
   const book = sketchbook(m, W, H, plan.book.legs);
   const box = boundsOfGuide(guide);
-  const margin = 0.55;
-  const top = 0.72;
-  const k = Math.min((W - margin * 2) / box.w, (H - margin - top) / box.h);
+  const every = strokesFor(guide, 0, guide.steps.length - 1).fresh;
+  const k = Math.min((W - PAGE_MARGIN * 2) / box.w, (H - PAGE_MARGIN - PAGE_TOP) / box.h);
+  const middle = PAGE_TOP + (H - PAGE_MARGIN - PAGE_TOP) / 2;
+  const nose = key === "cat" ? noseOf(guide) : null;
   const map = paperMap(W, H, holesFor(W), (c, px) => {
-    const at = (p: Pt): Pt => [(W / 2 + (p[0] - box.x - box.w / 2) * k) * px, (H - margin - (H - margin - top) / 2 + (p[1] - box.y - box.h / 2) * k) * px];
+    const at = (p: Pt): Pt => [(W / 2 + (p[0] - box.x - box.w / 2) * k) * px, (middle + (p[1] - box.y - box.h / 2) * k) * px];
+    const crayon = new Crayon(c, px);
     art.fills.forEach((f, n) => {
-      const part = guide.parts.findIndex((p) => p.id === f.part);
-      if (part < 0) return;
-      const { fresh } = strokesFor({ ...guide, steps: [{ title: "", detail: "", show: [f.part], hide: [], focus: [] }] }, 0, 0);
-      for (const s of fresh) {
+      if (!guide.parts.some((p) => p.id === f.part)) return;
+      strokesOfOne(guide, f.part).forEach((s, i) => {
         const [first, end] = [s.pts[0]!, s.pts[s.pts.length - 1]!];
         const closed = Math.hypot(first[0] - end[0], first[1] - end[1]) < 4;
-        if (!closed && !f.close) continue;
-        c.save();
-        c.beginPath();
-        s.pts.forEach((p, i) => (i ? c.lineTo(...at(p)) : c.moveTo(...at(p))));
-        c.closePath();
-        c.clip();
-        c.globalAlpha = 0.92;
-        c.fillStyle = f.color;
-        c.fillRect(0, 0, W * px, H * px);
-        // vệt tô qua lại của bé
-        c.globalAlpha = 0.16;
-        c.lineCap = "round";
-        for (let i = -20; i < 90; i++) {
-          c.strokeStyle = i % 3 ? f.color : "#fff3d8";
-          c.lineWidth = 0.085 * px;
-          c.beginPath();
-          c.moveTo(i * 0.11 * px, -10);
-          c.lineTo((i * 0.11 - 1.6 - 0.1 * Math.sin(i * 2.1 + n)) * px, H * px + 10);
-          c.stroke();
-        }
-        c.restore();
-      }
+        if (closed || f.close) crayon.fill(s.pts.map(at), f.color, f.angle + i * 0.5, 31 + n * 7 + i);
+      });
     });
+    if (nose) crayon.solid(nose.shape.map(at), "#f0808c", OUTLINE);
   });
-  const page = new InkPage(W, H, map, { wax: 0x4a3230 });
-  page.fit(box, margin, top);
-  page.setStrokes([], strokesFor(guide, 0, guide.steps.length - 1).fresh);
-  page.setDrawn(1e6);
+  const page = new InkPage(W, H, map, { lead: Number.parseInt(OUTLINE.slice(1), 16), opaque: true });
+  page.fit(box);
+  page.setStrokes(nose ? every.filter((s) => !nose.same(s)) : every, []);
   page.mesh.position.copy(book.hang);
   book.board.add(page.mesh);
   return {
@@ -233,25 +220,22 @@ export function createShow(shot: ShowShot, ctx: DeskSetContext): DeskSet {
   const wide = ctx.layout === "wide";
   const board = shot.glad && shot.prop in COLORING;
   const plan = BOARD_PLANS[ctx.layout];
-  const scale = wide ? 1.0 : board ? plan.annie.scale : 1.05;
-  // Annie đứng bên phải món đồ; màn dọc thì món đồ ở phía trước, Annie phía sau
-  const x = wide ? -(e.half + 0.1) + 1.0 : 0;
+  // Chuông luôn ở góc trái, cốc luôn ở góc phải (lõi đặt cốc cạnh Annie, chuông phía đối diện): suốt bài Annie đứng bên
+  // phải, và món đồ lùi khỏi hai góc gần. Màn dọc thì món đồ ở phía trước, Annie phía sau.
+  const scale = wide ? 1.0 : board ? plan.annie.scale : 0.94;
   const tall = e.height > 2;
+  /** Nửa chỗ dành cho món đồ: món hẹp cũng chừa bằng món rộng để khung hình, cốc và chuông không xê dịch giữa các màn. */
+  const seat = board ? e.half : Math.max(e.half, wide ? 2.3 : 2.5);
+  const x = wide ? -(seat + 0.1) + 1.0 : tall && !board ? -0.45 : 0;
   const size = wide || board || !tall ? 1 : 0.76;
-  const itemZ = wide || board ? 0 : e.depth + (tall ? 3.4 : 1.3);
+  const itemZ = board ? 0 : wide ? (tall ? 0 : -2.4) : e.depth + (tall ? 3.4 : 1.3);
   e.group.scale.setScalar(size);
   e.group.position.set(x, 0, itemZ);
   group.add(e.group);
-  const annie = board && !wide ? V(...plan.annie.at) : wide ? V(x + e.half + 1.75, 0, board ? 0.7 : 0.2) : V(0, 0, -0.6);
-  let hand: THREE.Group | null = null;
-  if (shot.adult) {
-    hand = new THREE.Group();
-    const palm = grownUpHand(m, wide ? 8 : 20);
-    palm.position.z = -5.4;
-    hand.add(palm);
-    hand.position.set(x - e.half * 0.55, 0, itemZ + e.depth + 6.1);
-    group.add(hand);
-  }
+  const annie = board && !wide ? V(...plan.annie.at) : wide ? V(x + seat + 1.75, 0, board ? 0.7 : 0.2) : V(1.5, 0, -0.6);
+  const pair = new HelperPair(m, 1.1);
+  pair.group.position.set(x - e.half * (wide ? 0.75 : 0.6), 0, itemZ + e.depth + 0.9);
+  group.add(pair.group);
   let state = shot;
   const eye = V();
   const look = () => {
@@ -270,8 +254,8 @@ export function createShow(shot: ShowShot, ctx: DeskSetContext): DeskSet {
   return {
     group,
     staging: {
-      annie: { at: annie, yaw: wide ? -0.24 : board ? plan.annie.yaw : 0, scale },
-      frame: new THREE.Box3(V(x - e.half, 0, itemZ - e.depth), V(x + e.half, e.height * size, itemZ + e.depth + (shot.adult ? 1.5 : 0))),
+      annie: { at: annie, yaw: wide ? -0.24 : board ? plan.annie.yaw : -0.12, scale },
+      frame: new THREE.Box3(V((wide ? x : 0) - seat, 0, itemZ - e.depth), V((wide ? x : 0) + seat, e.height * size, itemZ + e.depth + (shot.adult ? 1.4 : 0))),
       pitch: wide ? e.pitch : board ? plan.pitch : 0.5,
     },
     touchables: () => [{ id: "board", label: state.glad ? "Món vừa làm xong" : "Đồ cần lấy", object: e.group, tap: { on: "board" } }],
@@ -281,7 +265,8 @@ export function createShow(shot: ShowShot, ctx: DeskSetContext): DeskSet {
       look();
       return true;
     },
-    tick(t) {
+    tick(t, dt) {
+      pair.tick(state.adult, t, dt, ctx.still);
       if (!ctx.still) e.tick?.(t);
     },
     dispose() {

@@ -1,6 +1,6 @@
 /**
  * Chụp mọi trạng thái của màn bé dùng ở nhiều cỡ máy và đo lỗi giao diện. Cần dev server đang chạy.
- *   node scripts/ui-audit.mjs <thư mục ra> [--url http://localhost:3000] [--only talk-hero,lesson] [--sizes tablet,phone]
+ *   node scripts/ui-audit.mjs <thư mục ra> [--url http://localhost:3000] [--only talk-hero,lesson-step] [--sizes tablet,phone]
  * Ra: <state>.<size>.png + report.json (chữ đè, chữ bị che/cắt, tràn màn, nút nhỏ, số từ, số tranh/icon). Chỉ dùng ?mock=1 nên không tốn lượt AI.
  */
 import { spawn } from "node:child_process";
@@ -49,6 +49,22 @@ function measure() {
     if (a.size < 16) bad.push({ kind: "chữ nhỏ", what: a.t, px: Math.round(a.size * 10) / 10 });
     for (let e = a.el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (/hidden|clip/.test(s.overflow + s.overflowX + s.overflowY)) { const q = e.getBoundingClientRect(); if (a.r > q.right + 3 || a.b > q.bottom + 5 || a.x < q.left - 3 || a.y < q.top - 5) { bad.push({ kind: "chữ bị cắt", what: a.t }); } break; } }
   }
+  // Câu nói phải nằm trong rãnh khắc của mép bàn 3D (vẽ trong canvas nên đo theo công thức của room.ts).
+  if (document.querySelector(".pa-talk")?.dataset.world === "on") {
+    const groove = Math.max(14, Math.min(W * 0.12, 150));
+    for (const a of vis) if (a.el.closest(".dk-caption") && (a.x < groove + 4 || a.r > W - groove - 4)) bad.push({ kind: "chữ ra ngoài mép khắc", what: a.t, px: Math.round(Math.max(groove - a.x, a.r - (W - groove))) });
+  }
+  // Tương phản chữ trên nút có nền đặc (chuẩn AA 4,5:1; chữ to 3:1).
+  const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const a of vis) {
+    const btn = a.el.closest("button,a");
+    if (!btn || btn.disabled) continue;
+    const back = rgb(getComputedStyle(btn).backgroundColor);
+    if (back.length < 3 || back[3] === 0) continue;
+    const l1 = lum(rgb(getComputedStyle(a.el).color)), l2 = lum(back), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    if (ratio < (a.size >= 18.6 ? 3 : 4.5)) bad.push({ kind: "tương phản thấp", what: a.t, by: ratio.toFixed(1) });
+  }
   const btns = [...document.querySelectorAll("button,a,[role=button]")].filter((e) => shown(e) && !e.closest("nextjs-portal") && !/OpenUI/.test(e.getAttribute("aria-label") ?? "") && (!modal || modal.contains(e)));
   for (const e of btns) { const q = e.getBoundingClientRect(); if (q.width > 2 && q.bottom > 0 && q.top < H && Math.min(q.width, q.height) < 60) bad.push({ kind: "nút nhỏ", what: e.getAttribute("aria-label") ?? e.textContent.trim().slice(0, 40), px: Math.round(Math.min(q.width, q.height)) }); }
   const svgs = [...document.querySelectorAll("svg")].filter((e) => { const q = e.getBoundingClientRect(); return shown(e) && q.width > 8 && q.bottom > 0 && q.top < H && !e.closest("nextjs-portal"); });
@@ -56,13 +72,22 @@ function measure() {
 }
 
 const talk = (q) => `/talk?mock=1${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+/** Nút theo tên đọc (nút trong suốt của bàn 3D) hoặc theo chữ (nút thường khi không có 3D). */
+const button = (label) => `[...document.querySelectorAll('button:not([disabled])')].find((b)=>(b.getAttribute('aria-label')??b.textContent.trim())===${JSON.stringify(label)})`;
 /** Chạm một nút: nút HTML trong suốt của bàn 3D chỉ có sau khi cảnh dựng xong nên phải chờ. */
-const click = (label) => ({ wait: `!!document.querySelector('[aria-label="${label}"]:not([disabled])')`, do: `document.querySelector('[aria-label="${label}"]').click()` });
+const click = (label) => ({ wait: `!!(${button(label)})`, do: `(${button(label)}).click()` });
+/** Chạm một phần tử theo bộ chọn CSS. */
+const press = (css) => ({ wait: `!!document.querySelector(${JSON.stringify(css)})`, do: `document.querySelector(${JSON.stringify(css)}).click()` });
 const wait = (cond) => ({ wait: cond });
 const root = "document.querySelector('.pa-talk')";
 const at = (part, phase) => wait(`${root}?.dataset.part===${JSON.stringify(part)} && ${root}.dataset.doing===${JSON.stringify(phase)}`);
 const answer = wait(`${root}?.dataset.scene==='lesson'`);
 const quiet = wait(`${root}?.dataset.voice==='listening'`);
+/** Bấm chuông (hoặc nút "Xong rồi") mỗi khi tới lượt bé, cho tới khi đúng điều kiện. */
+const ringUntil = (cond) => ({ until: cond, do: `${root}.dataset.doing==='waiting' && (${button("Xong rồi")})?.click()` });
+const drawing = [click("Làm cùng Annie: Vẽ con mèo"), at("material", "waiting"), ringUntil(`${root}.dataset.part==='step' && ${root}.dataset.doing==='demo'`)];
+/** Đáp án của câu đố mưa là các vật ngay trong cảnh: nút trong suốt mang tên đáp án. */
+const pick = (label) => press(`.dk-spot[aria-label="${label}"]`);
 /** Mỗi trạng thái: url, chuỗi bước (chờ / chạm), thời gian lắng. */
 const STATES = {
   consent: { url: "/", fresh: true, settle: 3000 },
@@ -70,12 +95,22 @@ const STATES = {
   "talk-thinking": { url: talk(), steps: [click("Hỏi: Vì sao trời mưa?")], settle: 250 },
   "talk-rain": { url: talk("Vì sao trời mưa?"), steps: [answer], settle: 5000 },
   "talk-rain-quiz": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet], settle: 2500 },
+  "talk-plant-quiz": { url: talk("Cây lớn lên như thế nào?"), steps: [answer, quiet], settle: 9000 },
   "talk-sum": { url: talk("3 cộng 2 bằng mấy?"), steps: [answer], settle: 6000 },
   "talk-frog": { url: talk("Con ếch lớn lên thế nào?"), steps: [answer], settle: 6000 },
+  "talk-listening": { url: talk(), steps: [click("Nói chuyện với Annie")], settle: 2000 },
+  "talk-quiz-right": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet, pick("Đám mây")], settle: 700 },
+  "talk-quiz-wrong": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet, pick("Biển")], settle: 350 },
   "talk-info": { url: talk(), steps: [click("Thông tin cho ba mẹ")], settle: 800 },
   "lesson-material": { url: talk(), steps: [click("Làm cùng Annie: Vẽ con mèo"), at("material", "waiting")], settle: 1500 },
   "lesson-step": { url: talk(), steps: [click("Làm cùng Annie: Vẽ ngôi nhà"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
   "lesson-star": { url: talk(), steps: [click("Làm cùng Annie: Gấp ngôi sao"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
+  "lesson-drawing": { url: talk(), steps: drawing, settle: 900 },
+  "lesson-done": { url: talk(), steps: [click("Làm cùng Annie: Vẽ con mèo"), ringUntil(`['ending','share'].includes(${root}.dataset.doing)`)], settle: 1500 },
+  "fallback-hero": { url: talk(), nogl: true, settle: 1500 },
+  "fallback-rain": { url: talk("Vì sao trời mưa?"), nogl: true, steps: [answer, quiet], settle: 800 },
+  "fallback-lesson": { url: talk(), nogl: true, steps: drawing, settle: 900 },
+  "fallback-consent": { url: "/", nogl: true, fresh: true, settle: 1500 },
   howto: { url: "/howto?mock=1", settle: 3000 },
   "howto-guide": { url: "/howto?mock=1&q=" + encodeURIComponent("Gấp ngôi sao may mắn bằng giấy") + "&step=2", settle: 4000 },
   parents: { url: "/parents", settle: 800 },
@@ -105,15 +140,29 @@ async function browser(size) {
     for (const name of states) {
       const s = STATES[name]; errs = [];
       if (script) await cmd("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
-      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v1","audit")' })).identifier;
+      // nogl: giả máy không có WebGL để soi giao diện dự phòng.
+      const noGl = s.nogl ? ";const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:g.call(this,t,...a)}" : "";
+      // Huy hiệu của máy chủ dev (Next, OpenUI devtools) không có trong bản production: ẩn đi cho ảnh đúng sản phẩm.
+      const noDev = ';addEventListener("DOMContentLoaded",()=>document.head.insertAdjacentHTML("beforeend","<style>nextjs-portal,[data-openui-devtools-auto-mount],[aria-label*=OpenUI]{display:none!important}</style>"))';
+      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: (s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v1","audit")') + noDev + noGl })).identifier;
       await cmd("Page.navigate", { url: URL0 + s.url });
       await sleep(400);
-      await until("document.readyState==='complete' && (!document.querySelector('.pa-talk') || (document.querySelector('.pa-talk').dataset.mode!=='loading' && document.querySelector('.pa-talk').dataset.world==='on'))", 30000);
+      const drawn = s.nogl ? "document.querySelector('.dk-plain')" : "document.querySelector('.pa-talk').dataset.world==='on'";
+      await until(`document.readyState==='complete' && (!document.querySelector('.pa-talk') || (document.querySelector('.pa-talk').dataset.mode!=='loading' && ${drawn}))`, 30000);
       let ok = true;
       for (const step of s.steps ?? []) {
-        ok = (await until(step.wait, 30000)) && ok;
+        if (step.until) {
+          let done = false;
+          for (let t = 0; t < 60000 && !done; t += 300) {
+            done = await ev(`!!(${step.until})`);
+            if (!done) { await ev(step.do); await sleep(300); }
+          }
+          ok = done && ok;
+        } else {
+          ok = (await until(step.wait, 30000)) && ok;
+          if (ok && step.do) await ev(step.do);
+        }
         if (!ok) break;
-        if (step.do) await ev(step.do);
       }
       await sleep(s.settle);
       const m = (await ev(`(${measure})()`)) ?? { bad: [{ kind: "không đo được" }] };

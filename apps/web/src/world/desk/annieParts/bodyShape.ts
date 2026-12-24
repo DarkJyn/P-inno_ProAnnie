@@ -1,6 +1,6 @@
 /** Thân Annie: áo len liền tay, cổ lọ, váy xếp li, tay mập, chân, giày. Gốc toạ độ ở đế giày, tư thế gốc: tay dang ngang, hơi chếch xuống. */
 import * as THREE from "three";
-import { capsule, clamp, ellipsoid, meshField, mix, radialMesh, rayRadius, smax, smin, smooth, type Field } from "./sdf";
+import { capsule, clamp, ellipsoid, len2, len3, meshField, mix, radialMesh, rayRadius, smax, smin, smooth, type Field } from "./sdf";
 import { COLORS, mirrorX, paint, puffyStar, turned, weld } from "./toy";
 
 export const SHOULDER = new THREE.Vector3(0.4, 1.8, 0);
@@ -10,10 +10,10 @@ export const ARM = 0.98;
 export const CHEST_Y = 1.3;
 export const LEG = { x: 0.27, hip: 0.98, knee: 0.56 } as const;
 
-/** Khớp trong bộ xương gộp. Mỗi tay: nửa vai, 4 đốt theo đường cong, bàn tay. */
-export const BONE = { root: 0, chest: 1, skirt: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, armR: 13 } as const;
+/** Khớp trong bộ xương gộp. Mỗi tay: nửa vai, 4 đốt theo đường cong, cổ tay. mittR: riêng bàn tay phải, thu lại khi nắm cốc. */
+export const BONE = { root: 0, chest: 1, skirt: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, armR: 13, mittR: 19 } as const;
 export const ARM_JOINTS = 4;
-export const BONE_COUNT = 19;
+export const BONE_COUNT = 20;
 
 const X = (side: number, v: THREE.Vector3) => new THREE.Vector3(v.x * side, v.y, v.z);
 const along = (s: number, side = 1) => X(side, SHOULDER).addScaledVector(X(side, ARM_DIR), s);
@@ -30,16 +30,16 @@ const softRadius = (y: number) => (torsoRadius(y - 0.07) + torsoRadius(y - 0.035
 const armAxis = (x: number, y: number, z: number) => {
   const qx = Math.abs(x) - SHOULDER.x, qy = y - SHOULDER.y, qz = z - SHOULDER.z;
   const s = qx * ARM_DIR.x + qy * ARM_DIR.y + qz * ARM_DIR.z;
-  return { s, r: Math.hypot(qx - ARM_DIR.x * s, qy - ARM_DIR.y * s, qz - ARM_DIR.z * s) };
+  return { s, r: len3(qx - ARM_DIR.x * s, qy - ARM_DIR.y * s, qz - ARM_DIR.z * s) };
 };
-const torsoField: Field = (x, y, z) => (Math.hypot(x, z / 0.9) - softRadius(y)) * 0.9;
+const torsoField: Field = (x, y, z) => (len2(x, z / 0.9) - softRadius(y)) * 0.9;
 const sleeveField: Field = (x, y, z) => {
   const { s, r } = armAxis(x, y, z);
   const t = clamp(s / ARM);
   // tay áo hơi phồng gần cổ tay
   const R = mix(0.195, 0.148, smooth(0, 0.6, t)) + 0.02 * Math.exp(-(((t - 0.82) / 0.13) ** 2));
   const over = s < 0 ? -s : s > ARM ? s - ARM : 0;
-  return Math.hypot(r, over) - R;
+  return len2(r, over) - R;
 };
 const sweaterField: Field = (x, y, z) => {
   const body = smax(smax(torsoField(x, y, z), 1.1 - y, 0.03), y - 2.08, 0.05);
@@ -104,11 +104,47 @@ function hands(): THREE.BufferGeometry[] {
     const g = right.clone();
     if (side < 0) mirrorX(g);
     g.applyMatrix4(wristFrame(side));
-    out.push(skin(paint(g, COLORS.skin, { rough: 0.56, rim: 0.34 }), () => [[(side < 0 ? BONE.armL : BONE.armR) + 1 + ARM_JOINTS, 1]]));
+    out.push(skin(paint(g, COLORS.skin, { rough: 0.56, rim: 0.34 }), () => [[side < 0 ? BONE.armL + 1 + ARM_JOINTS : BONE.mittR, 1]]));
   }
   right.dispose();
   return out;
 }
+
+/** Thân cốc chỗ tay nắm: bán kính ngang gốc toạ độ và độ loe theo chiều cao. */
+export interface GripShape {
+  radius: number;
+  slope: number;
+}
+/** Từ cổ tay tới trục cốc khi nắm. */
+export const gripReach = (cup: GripShape) => cup.radius + 0.14;
+
+/**
+ * Bàn tay phải đang nắm cốc, nặn theo chính thân cốc nên ôm khít mà không bao giờ lún vào.
+ * Hệ trục của cốc: +y về phía miệng, cổ tay ở phía -x, ngón cái vắt ngang mặt trước (+z), bốn ngón vòng ra sau.
+ */
+export function gripGeometry(cup: GripShape): THREE.BufferGeometry {
+  const reach = gripReach(cup);
+  /** Ngón cong theo thành cốc từ góc a tới b (radian, 0 = +x, dương = về phía +z); mặt cắt bầu dục. */
+  const finger = (x: number, y: number, z: number, a: number, b: number, thick: number, tall: number, lift: number) => {
+    const mid = (a + b) / 2, half = Math.abs(b - a) / 2;
+    const raw = Math.atan2(z, x) - mid;
+    const turn = clamp(Math.atan2(Math.sin(raw), Math.cos(raw)), -half, half);
+    const along = b > a ? (turn + half) / (2 * half) : (half - turn) / (2 * half);
+    const yy = y - lift * along;
+    const R = cup.radius + cup.slope * y + thick * 0.8;
+    return len3(x - R * Math.cos(mid + turn), (yy * thick) / tall, z - R * Math.sin(mid + turn)) - thick * mix(1, 0.86, along);
+  };
+  const field: Field = (x, y, z) => {
+    let d = ellipsoid(x + cup.radius + 0.055, y - 0.005, z, 0.105, 0.135, 0.15);
+    d = smin(d, finger(x, y - 0.01, z, -Math.PI, -0.75, 0.066, 0.115, 0), 0.07);
+    d = smin(d, finger(x, y - 0.035, z, Math.PI, 1.08, 0.06, 0.064, 0.03), 0.06);
+    d = smin(d, capsule(x, y, z, [-reach - 0.1, 0, 0], [-reach + 0.07, 0, 0], 0.128, 0.112), 0.09);
+    return smax(d, cup.radius + cup.slope * y + 0.003 - len2(x, z), 0.012);
+  };
+  const g = meshField(field, { min: [-0.56, -0.24, -0.4], max: [0.36, 0.3, 0.4], cell: 0.03 });
+  return paint(g, COLORS.skin, { rough: 0.56, rim: 0.34 });
+}
+
 /** Hệ trục ở cổ tay: y dọc cánh tay, z gần hướng ra trước. */
 function wristFrame(side: number): THREE.Matrix4 {
   const y = X(side, ARM_DIR);
@@ -172,7 +208,7 @@ const shoeField: Field = (x, y, z) => {
 };
 /** Đế giày: đường viền tròn đều, mép bo, đáy phẳng. */
 function soleGeometry(): THREE.BufferGeometry {
-  const outline: Field = (x, _y, z) => smin(Math.hypot(x, z - 0.2) - 0.232, Math.hypot(x, z + 0.06) - 0.2, 0.22);
+  const outline: Field = (x, _y, z) => smin(len2(x, z - 0.2) - 0.232, len2(x, z + 0.06) - 0.2, 0.22);
   const SEG = 44;
   const rings: [number, number][] = [[0.97, 0], [1.05, 0.012], [1.085, 0.045], [1.05, 0.08], [0.95, 0.092]];
   const pos: number[] = [], idx: number[] = [];

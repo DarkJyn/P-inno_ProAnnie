@@ -8,7 +8,7 @@ import { V, canvas, clamp, contact, craft, disposeTree, mix, noiseFill, rbox, ss
 import type { DeskSet, DeskSetContext, DeskTouchable } from "../set";
 import type { DeskShot } from "../types";
 import { DemoClock, SLOW_FACTOR, STILL_MS } from "./demo";
-import { GlowDot, disposeMaterials, grownUpHand, vivid, makeMaterials } from "./props";
+import { GlowDot, HelperPair, disposeMaterials, kidScissors, makeMaterials, vivid } from "./props";
 import { BAND_ROWS, FLAT_ROWS, LEAN, PENTAGON_R, PITCH, foldPoint, rowsFor, type Crease, type Row, type Vec3 } from "./ribbon";
 import { PuffyStar, starMap } from "./star";
 
@@ -22,8 +22,8 @@ export const isStarGuide = (g: HowtoGuide): boolean => g.steps.length === 10 && 
 /** Bề rộng dải = 1 đơn vị giấy. */
 const THICK = 0.034;
 const LAYER = THICK + 0.012;
-/** Nếp 0 = gập đầu ngắn; 1..3 = nút thắt; 4..7 = quấn; 8 = giấu đuôi. */
-const FOLDS = 9;
+/** Nếp 0 = gập đầu ngắn; 1..3 = nút thắt; 4..5 = quấn; 6 = giấu đuôi. Dải ngắn thì giấy trên màn to, bé dễ nhìn. */
+const FOLDS = 7;
 const LAST = FOLDS - 1;
 const STUB = 0.72;
 const at = (j: number) => STUB + j * PITCH;
@@ -50,17 +50,18 @@ const radii = (loose: number) => Array.from({ length: FOLDS }, (_, j) => (j >= 1
 const POSES: Pose[] = [
   { angle: angles(0, false), radius: radii(1), solid: 0, dents: none },
   { angle: angles(0, false).map((a, j) => (j === 1 ? PI * 1.02 : j === 2 ? PI * 0.62 : a)), radius: radii(1), solid: 0, dents: none },
-  { angle: angles(3, false).map((a, j) => (j >= 1 && j <= 3 ? a * 0.97 : a)), radius: radii(1), solid: 0, dents: none },
+  // nút còn lỏng: thấy rõ cái vòng và đầu ngắn chui qua
+  { angle: angles(3, false).map((a, j) => (j === 3 ? a * 0.72 : j === 1 || j === 2 ? a * 0.94 : a)), radius: radii(1), solid: 0, dents: none },
   { angle: angles(3, false), radius: radii(0), solid: 0, dents: none },
   { angle: angles(3, true), radius: radii(0), solid: 0, dents: none },
   { angle: angles(4, true), radius: radii(0), solid: 0, dents: none },
-  { angle: angles(7, true), radius: radii(0), solid: 0, dents: none },
+  { angle: angles(LAST - 1, true), radius: radii(0), solid: 0, dents: none },
   { angle: angles(LAST, true), radius: radii(0), solid: 0, dents: none },
   { angle: angles(LAST, true), radius: radii(0), solid: 1, dents: [1, 0, 0, 0, 0] },
   { angle: angles(LAST, true), radius: radii(0), solid: 1, dents: [1, 1, 1, 1, 1] },
 ];
 /** Thời gian diễn một bước hình, ms (chưa kể nghỉ). Nhiều nếp thì lâu hơn. */
-const STEP_MS = [1500, 2300, 1900, 1700, 1500, 1700, 4300, 1700, 1700, 3900];
+const STEP_MS = [1500, 2600, 2200, 1900, 1700, 2000, 2200, 1900, 1700, 3900];
 const REST_MS = 420;
 
 const ease = (u: number) => ss(0, 1, clamp(u));
@@ -274,23 +275,25 @@ interface View {
   /** Tâm nội dung dọc dải và số đơn vị thế giới cho một bề rộng dải. */
   center: number;
   scale: number;
+  /** Hạ giấy xuống để ngũ giác (nằm lệch khỏi đường giữa dải) về giữa tấm lót: 0..1. */
+  lower: number;
 }
 function viewOf(k: number, w: number, height: number, turn: number): View {
   // dải nằm chéo thì được dài hơn bề ngang tấm lót
   const width = Math.min(w / Math.cos(turn), turn > 0.1 ? height / Math.sin(turn) : Infinity) - 0.5 * Math.sin(turn);
   const closed = at(LAST) - 0.4;
-  const left = [0, at(1) - 0.6, at(1) + 0.2, at(3) - 0.6, at(3) - 0.5, at(4) - 0.45, at(7) - 0.45, closed, closed, closed][k]!;
+  const left = [0, at(1) - 0.6, at(1) + 0.2, at(3) - 0.6, at(3) - 0.5, at(4) - 0.45, at(LAST - 1) - 0.45, closed, closed, closed][k]!;
   const right = k >= 7 ? at(LAST) + PITCH + 0.2 : STRIP_LENGTH;
-  const most = Math.min(w, height) / (k >= 8 ? 2.05 : 2.5);
-  return { center: k >= 7 ? at(LAST) + PITCH / 2 : (left + right) / 2, scale: Math.min(most, width / (right - left)) };
+  const most = Math.min(w, height) / (k >= 8 ? 2.3 : 2.5);
+  return { center: k >= 7 ? at(LAST) + PITCH / 2 : (left + right) / 2, scale: Math.min(most, width / (right - left)), lower: k >= 7 ? 1 : k === 6 ? 0.6 : 0 };
 }
 
 // ---------------------------------------------------------------- bộ cảnh
 
 const PLANS = {
-  wide: { mat: [7.7, 4.7], x: -1.55, z: -0.55, lift: 0.5, annie: { at: [3.9, 0, 1.0], yaw: -0.32, scale: 1.0 }, pitch: 0.42, turn: 0 },
-  tall: { mat: [6.6, 5.2], x: 0, z: -2.6, lift: 0.42, annie: { at: [1.95, 0, 4.7], yaw: -0.24, scale: 0.86 }, pitch: 0.6, turn: 0.5 },
-  slim: { mat: [5.9, 5.5], x: 0, z: -2.8, lift: 0.42, annie: { at: [1.6, 0, 4.9], yaw: -0.22, scale: 0.9 }, pitch: 0.6, turn: 0.62 },
+  wide: { mat: [7.7, 4.7], x: -1.55, z: -0.55, lift: 0.5, annie: { at: [3.9, 0, 1.0], yaw: -0.32, scale: 1.0 }, pair: { x: -2.0, z: 2.75, size: 0.88 }, scissors: [0.24, -0.24], pitch: 0.42, turn: 0 },
+  tall: { mat: [6.6, 5.2], x: 0, z: -2.6, lift: 0.42, annie: { at: [1.75, 0, 4.6], yaw: -0.24, scale: 0.8 }, pair: { x: -1.5, z: 3.6, size: 0.98 }, scissors: [-0.2, 0.24], pitch: 0.6, turn: 0.5 },
+  slim: { mat: [5.9, 5.5], x: 0, z: -2.8, lift: 0.42, annie: { at: [1.35, 0, 5.0], yaw: -0.22, scale: 0.86 }, pair: { x: -1.4, z: 3.8, size: 1.02 }, scissors: [-0.2, 0.24], pitch: 0.6, turn: 0.62 },
 } as const;
 
 /** Tấm lót cắt giấy: nền xanh lam sẫm, ô kẻ mảnh, mép bo; đặt trên nêm gỗ. */
@@ -356,7 +359,6 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
 
   /** Khung giấy: gốc ở tâm nhìn, x dọc theo dải. */
   const paper = new THREE.Group();
-  paper.rotation.z = plan.turn;
   paper.position.z = 0.02;
   slope.add(paper);
   const strip = new Strip();
@@ -367,14 +369,14 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
   const dot = new GlowDot(0.1);
   slope.add(dot.group);
 
-  const hand = new THREE.Group();
-  hand.position.set(plan.x + (ctx.layout === "wide" ? 1.5 : -0.9), 0, plan.z + back + 7);
-  const tilt = 0.26;
-  const palm = grownUpHand(m, ctx.layout === "wide" ? 8 : 20, tilt);
-  palm.rotation.x = tilt; // tựa lên mép tấm lót
-  hand.add(palm);
-  group.add(hand);
-  let reach = 0;
+  const pair = new HelperPair(m, plan.pair.size);
+  pair.group.position.set(plan.pair.x, 0, plan.pair.z);
+  group.add(pair.group);
+  // kéo nằm cạnh dải giấy lúc giấy vừa cắt xong, bắt đầu gấp thì cất đi
+  const scissors = kidScissors(m);
+  scissors.rotation.z = 1.05;
+  slope.add(scissors);
+  let cut = 0;
 
   let state = shot;
   let timeline: { from: number; to: number; k: number } | null = null;
@@ -410,17 +412,23 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
     return { k: timeline.to, u: 1 };
   }
 
+  /** Bước đầu dải giấy nằm ngang đúng như lời Annie; từ lúc gấp thì nằm chéo cho giấy to hơn trên màn dọc. */
+  const turnOf = (k: number) => (k <= 0 ? 0 : plan.turn);
+
   const spot = V();
   const world = V();
   let shownKey = "";
   function tick(t: number, dt: number) {
     const { k, u } = now();
     const { pose, active } = poseAt(k, u);
-    const a = viewOf(Math.max(0, k - 1), W - 0.55, D - 0.7, plan.turn);
-    const b = viewOf(k, W - 0.55, D - 0.7, plan.turn);
+    const a = viewOf(Math.max(0, k - 1), W - 0.55, D - 0.7, turnOf(k - 1));
+    const b = viewOf(k, W - 0.55, D - 0.7, turnOf(k));
     const go = k === 0 ? 1 : ease(u);
     const scale = mix(a.scale, b.scale, go);
+    const turn = mix(turnOf(k - 1), turnOf(k), go);
+    paper.rotation.z = turn;
     const center = mix(a.center, b.center, go);
+    const lower = mix(a.lower, b.lower, go) * CENTER_OFF;
     // quấn xong thì miết cả xấp: khối ngũ giác liền thay cho chín lớp giấy rời
     const pressed = k === 7 ? ss(0.86, 1, u) : k > 7 ? 1 : 0;
     const solid = pressed > 0;
@@ -434,7 +442,7 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
       else star.shape({ dents: pose.dents, flat: mix(0.3, 0.2, pressed) });
     }
     paper.scale.setScalar(scale);
-    strip.mesh.position.set(-center, 0, THICK / 2 + 0.004);
+    strip.mesh.position.set(-center, -lower, THICK / 2 + 0.004);
     // bước đầu: dải giấy được vuốt phẳng từ cong nhẹ, đưa vào từ phía bé
     const enter = k === 0 && busy ? 1 - ease(u * 1.3) : 0;
     paper.position.y = -enter * 0.9;
@@ -443,9 +451,10 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
     const puff = pose.dents.reduce((x, y) => x + y, 0) / 5;
     star.mesh.scale.setScalar(R * (1 + 0.12 * puff));
     const settle = k === 7 ? 0 : k === 8 ? ease(u * 2) : 1;
-    const off = CENTER_OFF * scale * (1 - settle);
-    const spin = plan.turn * (1 - settle);
-    star.mesh.position.set(-Math.sin(spin) * off, Math.cos(spin) * off, mix(mix(0.3, 0.2, pressed), 0.5, puff) * R + 0.02);
+    const spin = turn * (1 - settle);
+    // đầu cánh trên vươn cao hơn hai cánh dưới: hạ sao xuống cho nằm gọn trong tấm lót
+    const drop = -0.14 * R * puff;
+    star.mesh.position.set(0, drop, mix(mix(0.3, 0.2, pressed), 0.5, puff) * R + 0.02);
     const finished = k === 9 && u >= 1;
     if (!ctx.still && finished) {
       star.mesh.position.z += 0.06 + 0.05 * Math.sin(t * 1.8);
@@ -459,12 +468,13 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
       if (k > 7) {
         const e = ((active + 0.5) * Math.PI * 2) / 5;
         const rr = R * (1 + 0.12 * puff) * mix(0.78, 0.6, pose.dents[active]!);
-        spot.set(Math.sin(e) * rr, Math.cos(e) * rr, R * 0.42 + 0.12);
+        spot.set(Math.sin(e) * rr, drop + Math.cos(e) * rr, R * 0.42 + 0.12);
       } else {
         strip.creasePoint(active, spot);
         spot.x -= center;
+        spot.y -= lower;
         spot.z += 0.22;
-        spot.multiplyScalar(scale).applyAxisAngle(V(0, 0, 1), plan.turn);
+        spot.multiplyScalar(scale).applyAxisAngle(V(0, 0, 1), turn);
       }
       dot.group.position.copy(spot);
     }
@@ -478,10 +488,12 @@ export function createFolding(shot: BoardShot, ctx: DeskSetContext): DeskSet {
       ctx.annie.pointAt(null);
       ctx.annie.lookAt(state.turn === "child" ? null : slope.localToWorld(world.set(0, 0, 0)));
     }
-    const goal = state.adult ? 1 : 0;
-    reach = ctx.still ? goal : reach + (goal - reach) * (1 - Math.exp(-dt * 4));
-    hand.visible = reach > 0.01;
-    palm.position.set(0, 0.34, mix(2, -6.2, reach));
+    pair.tick(state.adult, t, dt, ctx.still);
+    const goal = k === 0 ? 1 : 0;
+    cut = ctx.still || dt === 0 ? goal : cut + (goal - cut) * (1 - Math.exp(-dt * 7));
+    scissors.visible = cut > 0.02;
+    scissors.scale.setScalar(Math.max(0.001, cut) * D * 0.13);
+    scissors.position.set(W * plan.scissors[0], D * plan.scissors[1], 0.1);
   }
 
   function update(next: DeskShot): boolean {

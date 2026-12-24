@@ -167,3 +167,37 @@ describe("tự gửi khi bé im lặng một chút", () => {
     expect(t.turns).toEqual([true]);
   });
 });
+
+describe("bỏ lượt, gửi chữ", () => {
+  it("cancelChildTurn đóng activity, tắt lượt, bỏ câu trả lời của lượt đó và lời gọi vẽ tới trễ", () => {
+    const t = connected();
+    t.internals.session = { sendRealtimeInput: t.sendRealtimeInput, sendToolResponse: vi.fn(), close: vi.fn() };
+    const shown = vi.fn();
+    t.s.on("showVisual", shown);
+    t.s.beginChildTurn();
+    t.s.cancelChildTurn();
+    t.internals.onMic(frame());
+    expect(t.kinds()).toEqual(["start", "end"]);
+    expect(t.turns).toEqual([true, false]);
+    expect(t.states.at(-1)).not.toBe("thinking");
+    const call = { id: "v1", name: "show_visual", args: { topic: "Mưa", ageBand: "5-6", kind: "cycle", keyIdea: "Nước bay lên" } };
+    t.internals.onMessage({ toolCall: { functionCalls: [call] } });
+    expect(shown).not.toHaveBeenCalled();
+    // Câu chữ mở lượt mới → lại nghe Annie.
+    t.s.sendText("Vì sao trời mưa?");
+    t.internals.onMessage({ toolCall: { functionCalls: [{ ...call, id: "v2" }] } });
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelChildTurn ngoài lượt → không gửi gì", () => {
+    const t = connected();
+    t.s.cancelChildTurn();
+    expect(t.kinds()).toEqual([]);
+  });
+
+  it("sendText khi đang nghe → Annie nghĩ ngay", () => {
+    const t = connected();
+    t.s.sendText("Vì sao trời mưa?");
+    expect(t.states.at(-1)).toBe("thinking");
+  });
+});

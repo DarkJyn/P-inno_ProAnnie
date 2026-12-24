@@ -5,8 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lesson } from "@proannie/contracts";
-import { ACTION_MS, SLOW } from "@/world/annieMoves";
-import type { AnnieMove } from "@/world/AnnieWorld";
+import { ACTION_MS, SLOW, type AnnieMove } from "@/world/annieMoves";
 import type { LessonCommand } from "./command";
 import type { LessonEar } from "./ear";
 import { advance, canHear, startLesson, type LessonEvent, type LessonTap, type PlayerState, type Turn } from "./player";
@@ -32,6 +31,8 @@ export interface LessonRun {
   thinking: boolean;
   start(lesson: Lesson): void;
   tap(what: LessonTap): void;
+  /** Ba mẹ đang mở tờ thông tin: Annie ngưng nói, không đếm im lặng, không nghe. Đóng lại thì nói lại câu dở. */
+  setPaused(paused: boolean): void;
   /** Annie 3D hoặc LessonBoard làm mẫu xong. */
   moveEnded(cue: number): void;
 }
@@ -44,6 +45,10 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
   const [move, setMove] = useState<AnnieMove | null>(null);
   const [demo, setDemo] = useState<LessonDemo | null>(null);
   const [thinking, setThinking] = useState(false);
+  const [paused, setPausedState] = useState(false);
+  const paused$ = useRef(false);
+  /** Câu đang nói, để đọc lại sau khi tạm dừng. */
+  const speech = useRef<{ text: string; cue: number } | null>(null);
   const cur = useRef<PlayerState | null>(null);
   const ear$ = useRef(ear);
   ear$.current = ear;
@@ -72,9 +77,8 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
         setLine(e.text);
         setDemo(null);
         if (turn.state.phase === "asleep") setMove({ action: "sleep", slow: false, id: cue });
-        voice$.current!.say(e.text, () => {
-          if (run.current === mine) send({ type: "audioEnded", cue });
-        });
+        speech.current = { text: e.text, cue };
+        if (!paused$.current) utter(e.text, cue);
       } else {
         const { show } = turn.state.lesson.steps[e.step]!;
         if (show.type === "annie") setMove({ action: show.action, slow: e.slow, id: e.cue });
@@ -87,6 +91,28 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
     setState(turn.state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const utter = useCallback((text: string, cue: number) => {
+    const mine = run.current;
+    voice$.current?.say(text, () => {
+      if (run.current === mine) send({ type: "audioEnded", cue });
+    });
+    // send ổn định (khai báo ngay dưới)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const setPaused = useCallback(
+    (next: boolean) => {
+      if (paused$.current === next) return;
+      paused$.current = next;
+      setPausedState(next);
+      const s = cur.current;
+      if (!s) return;
+      if (next) voice$.current?.stop();
+      else if (!s.audioDone && speech.current?.cue === s.cue) utter(speech.current.text, s.cue);
+    },
+    [utter],
+  );
 
   const send = useCallback(
     (ev: LessonEvent) => {
@@ -139,7 +165,7 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
   }, [move, world, moveEnded]);
 
   // Chỉ nghe khi Annie đã nói xong và đang chờ bé; câu nói gắn với bước hiện tại nên không đẩy nhầm bước sau.
-  const token = state?.canTalk && canHear(state) ? tokenOf(state) : null;
+  const token = !paused && state?.canTalk && canHear(state) ? tokenOf(state) : null;
   useEffect(() => ear$.current?.listen(token), [token]);
 
   const active = state !== null;
@@ -147,7 +173,7 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
     if (!active) return;
     // Cộng đúng TICK_MS mỗi nhịp (không theo đồng hồ thật): tab ẩn hay máy ngủ thì im lặng không bị cộng dồn.
     const timer = setInterval(() => {
-      if (!document.hidden) send({ type: "tick", ms: TICK_MS });
+      if (!document.hidden && !paused$.current) send({ type: "tick", ms: TICK_MS });
     }, TICK_MS);
     return () => clearInterval(timer);
   }, [active, send]);
@@ -162,5 +188,5 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
     [],
   );
 
-  return { state, line, move, demo, thinking, start, tap, moveEnded };
+  return { state, line, move, demo, thinking, start, tap, moveEnded, setPaused };
 }

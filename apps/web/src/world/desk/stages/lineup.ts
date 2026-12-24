@@ -62,6 +62,11 @@ function compare(h: Hand): Show {
     group,
     box: boxOf(area.cx, Math.max(full / 2, area.half * 0.72), base + Math.max(...actors.map((a) => a.size.y)) + 0.1, area.z - Math.max(...radii), area.z + Math.max(...radii)),
     pitch: 0.28,
+    // nhẹ tay hơn trên sân khấu: con bé vẫn phải đủ to để chạm
+    relative: (prop) => {
+      const i = items.findIndex((it) => it.prop === prop);
+      return i < 0 ? 1 : Math.max(0.5, Math.sqrt(sizes[i]! / Math.max(...sizes)));
+    },
     beat(i, count) {
       const want = i === count - 1 ? range(n) : script.beats[i]!.items;
       const fresh = want.filter((k) => !seen.has(k));
@@ -216,6 +221,7 @@ function measure(h: Hand): Show {
   const seen = new Set<number>();
   return {
     group,
+    relative: (prop) => 0.45 + (0.55 * (items.find((it) => it.prop === prop)?.units ?? longest)) / longest,
     box: new THREE.Box3(V(x0 - 0.6, 0, area.z - depth / 2 - 0.15), V(x0 + bw - 0.55, 1.2, area.z + depth / 2 + 0.15)),
     pitch: h.ctx.layout === "wide" ? 0.62 : 0.66,
     beat(i, count) {

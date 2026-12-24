@@ -21,9 +21,40 @@ export function createAir() {
     uSunAt: { value: V(-2, 5, 0) },
     uSunGlow: { value: 0 },
     uMoonAt: { value: V(2, 5, 0) },
+    /** Lúc đố: cả khay dịu xuống 0..1, chỉ quanh ba vật bé chọn được là còn sáng. */
+    uHush: { value: 0 },
+    /** Quả cầu sáng quanh từng vật chọn (toạ độ thế giới, bán kính). */
+    uAsk: { value: Array.from({ length: ASKED }, () => new THREE.Vector4(0, -99, 0, 0.01)) },
+    /** Vật thứ i đang được mời nhìn 0..1. */
+    uLit: { value: V() },
   };
 }
 export type Air = ReturnType<typeof createAir>;
+
+/** Số vật bé chọn được nhiều nhất trong một câu đố: quá ba thì bé rối. */
+export const ASKED = 3;
+
+/** Việc dựng cảnh chia thành lát mỏng: mỗi `yield` là một chỗ được phép dừng, nhường máy vẽ khung hình kế tiếp. */
+export type Slices<T> = Generator<void, T, void>;
+
+/** Làm một mạch cho xong, khi không còn chờ được nữa. */
+export function atOnce<T>(work: Slices<T>): T {
+  for (;;) {
+    const r = work.next();
+    if (r.done) return r.value;
+  }
+}
+
+const sculpted = new Map<string, THREE.BufferGeometry>();
+/**
+ * Hình đất nặn tốn vài chục mili giây một khối: nặn một lần, câu hỏi sau dùng lại.
+ * Rời cảnh vẫn được `dispose` như thường: chỉ bản trên card đồ hoạ mất đi, lần vẽ sau three tự nạp lại.
+ */
+export function kept(key: string, sculpt: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  let g = sculpted.get(key);
+  if (!g) sculpted.set(key, (g = sculpt()));
+  return g;
+}
 
 export interface AirOptions {
   /** Đung đưa theo gió: chân cố định ở độ cao này (toạ độ vật), biên độ theo bình phương độ cao. */
@@ -50,7 +81,9 @@ vAir = (modelMatrix * airP).xyz;
 const FRAGMENT_HEAD = `#include <common>
 varying vec3 vAir;
 uniform float uTime, uNight, uWarm, uFlash, uSnow, uWet, uSunGlow;
-uniform vec3 uSunAt, uMoonAt;`;
+uniform vec3 uSunAt, uMoonAt, uLit;
+uniform float uHush;
+uniform vec4 uAsk[${ASKED}];`;
 
 const SNOW = `float snowLie = smoothstep(.0, .2, uSnow * 1.25 - 1.25 + smoothstep(.22, .75, airN.y + gN * .3));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, 1.), snowLie);`;
@@ -62,7 +95,17 @@ outgoingLight *= mix(vec3(1.), vec3(1.12, .8, .62), uWarm);
 float moonLit = saturate(dot(airN, normalize(uMoonAt - vAir)) * .7 + .3);
 vec3 dusk = outgoingLight * vec3(.15, .22, .42) + diffuseColor.rgb * vec3(.2, .29, .5) * moonLit * 1.15;
 outgoingLight = mix(outgoingLight, dusk, uNight);
-outgoingLight += diffuseColor.rgb * vec3(.75, .8, 1.) * uFlash * .5;`;
+outgoingLight += diffuseColor.rgb * vec3(.75, .8, 1.) * uFlash * .5;
+if (uHush > .001) {
+  float seen = 0., called = 0.;
+  for (int i = 0; i < ${ASKED}; i++) {
+    float away = distance(vAir, uAsk[i].xyz) / uAsk[i].w;
+    seen = max(seen, smoothstep(1.5, .8, away));
+    called = max(called, uLit[i] * smoothstep(1.4, .5, away));
+  }
+  outgoingLight *= mix(vec3(1.), mix(vec3(.66, .69, .78), vec3(1.06), seen), uHush);
+  outgoingLight += diffuseColor.rgb * vec3(1., .88, .6) * called * uHush * .3;
+}`;
 
 /** Gắn không khí vào một vật liệu `craft` (hoặc bản sao vật liệu đồ chơi). Trả về chính vật liệu đó. */
 export function airy<M extends THREE.MeshStandardMaterial>(m: M, air: Air, o: AirOptions = {}): M {

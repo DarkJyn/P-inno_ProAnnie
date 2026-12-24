@@ -30,6 +30,12 @@ export function lipHeight(w: number, h: number): number {
   return Math.round(Math.min(136, Math.max(96, h * (layout === "tall" ? 0.1 : 0.122))));
 }
 
+/** Rãnh khắc câu nói cách mỗi mép màn hình chừng này; chữ phải lùi thêm ít nhất LIP_PAD nữa. */
+export function lipInset(w: number): number {
+  return Math.round(w < 520 ? 14 : Math.min(w * 0.1, 150));
+}
+export const LIP_PAD = 12;
+
 /** Bao lồi của các điểm, theo chiều kim đồng hồ trên màn hình. */
 export function hull(points: readonly Pt[]): Pt[] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);

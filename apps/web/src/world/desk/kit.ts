@@ -650,3 +650,67 @@ export function contact(parent: THREE.Object3D, list: [number, number, number, n
   parent.add(m);
   return m;
 }
+
+// ---------------------------------------------------------------- bóng đổ nhẹ
+
+/** Khối ít tam giác hơn mức này thì để nguyên. */
+const THIN_FROM = 900;
+
+/** Bản thưa của lưới: gom đỉnh theo ô vuông cạnh `cell`, giữ một đỉnh có sẵn cho mỗi ô. Trả chỉ số tam giác còn lại. */
+export function thinIndex(g: THREE.BufferGeometry, cell: number): number[] {
+  const pos = g.attributes.position!;
+  const bone = g.attributes.skinIndex;
+  const index = g.index!;
+  const first = new Map<string, number>();
+  const rep = new Int32Array(pos.count).fill(-1);
+  const pick = (v: number) => {
+    if (rep[v]! >= 0) return rep[v]!;
+    const key = `${Math.floor(pos.getX(v) / cell)},${Math.floor(pos.getY(v) / cell)},${Math.floor(pos.getZ(v) / cell)},${bone ? bone.getX(v) : 0}`;
+    const known = first.get(key);
+    if (known === undefined) first.set(key, v);
+    return (rep[v] = known ?? v);
+  };
+  const out: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = pick(index.getX(i)), b = pick(index.getX(i + 1)), c = pick(index.getX(i + 2));
+    if (a !== b && b !== c && c !== a) out.push(a, b, c);
+  }
+  return out;
+}
+
+/**
+ * Bóng đổ không cần lưới mịn: nối bản thưa vào sau chỉ số của lưới, chỉ lúc vẽ bóng mới dùng tới.
+ * Bỏ qua lưới đổi hình mỗi khung (dây, giấy gấp) và lưới đang tự giới hạn phần được vẽ.
+ */
+export function thinShadows(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.castShadow || m.userData.thin) return;
+    m.userData.thin = true;
+    const g = m.geometry;
+    let cut = g.userData.thin as { full: number; low: number } | null | undefined;
+    if (cut === undefined) {
+      cut = null;
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      const steady = pos.usage === THREE.StaticDrawUsage && !g.groups.length && g.drawRange.count === Infinity && Object.keys(g.morphAttributes).length === 0;
+      if (steady && g.index && g.index.count / 3 >= THIN_FROM) {
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        const low = thinIndex(g, g.boundingSphere!.radius / 13);
+        const full = g.index.count;
+        if (low.length < full * 0.7) {
+          const all = pos.count > 65535 ? new Uint32Array(full + low.length) : new Uint16Array(full + low.length);
+          all.set(g.index.array as Uint16Array | Uint32Array);
+          all.set(low, full);
+          g.setIndex(new THREE.BufferAttribute(all, 1));
+          g.setDrawRange(0, full);
+          cut = { full, low: low.length };
+        }
+      }
+      g.userData.thin = cut;
+    }
+    if (!cut) return;
+    const { full, low } = cut;
+    m.onBeforeShadow = () => g.setDrawRange(full, low);
+    m.onAfterShadow = () => g.setDrawRange(0, full);
+  });
+}

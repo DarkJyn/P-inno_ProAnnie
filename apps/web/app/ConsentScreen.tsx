@@ -2,7 +2,7 @@
 /** Màn hình đồng ý của phụ huynh: một tờ giấy đặt trên bàn, Annie đứng bên cạnh. Đã đồng ý trước đó → sang /talk. */
 import { useEffect, useState } from "react";
 import { AnnieAvatar, EduThemeProvider } from "@proannie/edukit";
-import { hasConsent, saveConsent } from "@/session/consent";
+import { GOOGLE_TERMS, hasConsent, saveConsent } from "@/session/consent";
 import { AnnieDesk } from "@/world/AnnieDesk";
 import type { DeskShot } from "@/world/desk/types";
 
@@ -30,14 +30,14 @@ export function ConsentScreen() {
     // Không lưu được (chặn localStorage) → vẫn vào được trong tab này qua query.
     const q = new URLSearchParams();
     if (typing) q.set("typing", "1");
-    if (!saveConsent()) q.set("consent", "1");
+    if (!saveConsent(!typing)) q.set("consent", "1");
     const qs = q.toString();
     window.location.assign(qs ? `/talk?${qs}` : "/talk");
   };
 
   return (
     <EduThemeProvider>
-      <main className="dk dk-aside" aria-busy={!show} data-world={world === true ? "on" : "off"}>
+      <main className="dk dk-aside" aria-busy={!show} data-world={world === true ? "on" : world === false ? "none" : "off"}>
         {show ? (
           <>
             <AnnieDesk shot={ASIDE} annie="idle" onReady={setWorld} />
@@ -47,7 +47,13 @@ export function ConsentScreen() {
               {POINTS.map((p) => (
                 <p key={p}>{p}</p>
               ))}
-              <p className="dk-legal">Theo Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025. Bản v1, sẽ được luật sư rà soát.</p>
+              <p className="dk-legal">
+                Theo Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025. Google xử lý dữ liệu theo{" "}
+                <a href={GOOGLE_TERMS} target="_blank" rel="noreferrer">
+                  điều khoản riêng của Google
+                </a>
+                . Rút lại đồng ý: giữ chìa khóa một giây.
+              </p>
               <label className="dk-check">
                 <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
                 Tôi là cha/mẹ/người giám hộ và đồng ý
@@ -56,8 +62,9 @@ export function ConsentScreen() {
                 Đồng ý và bắt đầu
               </button>
               <button type="button" className="dk-link" disabled={!checked} onClick={() => go(true)}>
-                Không dùng mic (bé chạm món đồ trên bàn)
+                Bắt đầu mà không dùng mic
               </button>
+              <p className="dk-legal dk-center">Không mic: chỉ gửi chữ câu hỏi tới Google.</p>
             </section>
           </>
         ) : null}

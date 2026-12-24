@@ -9,10 +9,11 @@ import type { AnnieState } from "@proannie/edukit";
 import type { DeskAnnie } from "./set";
 import { ACTION_MS, SLOW, poseFor, wristsOf, type Point, type Pose } from "./annieMoves";
 import { act, blink, type Acting } from "./annieParts/acting";
-import { ARM, ARM_DIR, ARM_JOINTS, BONE, BONE_COUNT, CHEST_Y, LEG, SHOULDER, bodyGeometry } from "./annieParts/bodyShape";
+import { ARM, ARM_DIR, ARM_JOINTS, BONE, BONE_COUNT, CHEST_Y, LEG, SHOULDER, bodyGeometry, gripGeometry, gripReach, type GripShape } from "./annieParts/bodyShape";
 import { faceMaterial, NEUTRAL, type Expression } from "./annieParts/face";
 import { faceGeometry, hairGeometry, headGeometry, helmetGeometry } from "./annieParts/headShape";
 import { clamp, mix, smooth } from "./annieParts/sdf";
+import { thinShadows } from "./kit";
 import { COLORS, hairDepthMaterial, paint, toyMaterial, type ToyUniforms } from "./annieParts/toy";
 
 /** Điểm xoay của cổ và tâm đầu so với cổ. */
@@ -79,6 +80,9 @@ export function createDeskAnnie(): DeskAnnie {
     return { side, dir, shoulder, half, joints, wrist: new THREE.Vector3(side * 0.87, 1.13, 0.27), tip: dir.clone() };
   });
 
+  const mitt = bone(BONE.mittR);
+  arms[1]!.joints[ARM_JOINTS]!.add(mitt);
+
   const body = new THREE.SkinnedMesh(
     own(bodyGeometry()),
     own(toyMaterial("body", uniforms, { shoulder: SHOULDER, dir: ARM_DIR })),
@@ -134,9 +138,24 @@ export function createDeskAnnie(): DeskAnnie {
     return helmet;
   };
 
+  thinShadows(group);
+
   const grip = new THREE.Group();
   chest.add(grip);
   let held: THREE.Object3D | null = null;
+  /** Vật đang cầm có thân tròn (`userData.grip`): bàn tay thường được thay bằng bàn tay nặn ôm đúng thân đó. */
+  let cup: GripShape | null = null;
+  let fist: THREE.Mesh | null = null;
+  function wrapHand(o: THREE.Object3D | null) {
+    cup = (o?.userData.grip as GripShape | undefined) ?? null;
+    if (cup && !fist) {
+      fist = new THREE.Mesh(own(gripGeometry(cup)), headMesh.material);
+      fist.castShadow = fist.receiveShadow = true;
+      grip.add(fist);
+    }
+    if (fist) fist.visible = !!cup;
+    mitt.scale.setScalar(cup ? 1e-3 : 1);
+  }
 
   // ---------------------------------------------------------------- trạng thái
   let state: AnnieState = "idle";
@@ -174,21 +193,38 @@ export function createDeskAnnie(): DeskAnnie {
     a.half.quaternion.identity().slerp(a.joints[0]!.quaternion, 0.5);
   }
 
+  const gx = new THREE.Vector3(), gy = new THREE.Vector3(), gz = new THREE.Vector3(), basis = new THREE.Matrix4();
+  /** Hướng cốc khi nắm (hệ ngực): gy = trục cốc về phía miệng, gx = từ cổ tay sang cốc, gz = mặt có ngón cái. */
+  function aimCup(toward: THREE.Vector3) {
+    if (state === "listening") gy.set(-0.8, 0.52, -0.3).normalize().applyEuler(neck.rotation);
+    else gy.set(0.05, 1, 0.1).normalize();
+    gx.copy(toward).addScaledVector(gy, -toward.dot(gy)).normalize();
+    gz.crossVectors(gx, gy);
+  }
+
+  /** Nghe: cốc áp vào tai trước, rồi mới tìm chỗ cho cổ tay. */
+  function reachEar(goal: Acting) {
+    if (!cup || state !== "listening") return;
+    aimCup(tmp.set(0.35, 1, 0.12));
+    tmp.set(1.17, -0.36 + HEAD_UP, 0.24).applyEuler(neck.rotation);
+    tmp.y += NECK_Y - CHEST_Y;
+    tmp.addScaledVector(gy, -0.29).addScaledVector(gx, -gripReach(cup));
+    goal.wristR = [tmp.x, tmp.y + CHEST_Y, tmp.z];
+  }
+
   function placeGrip() {
     if (!held) return;
     const a = arms[1]!;
-    grip.position.copy(a.joints[ARM_JOINTS]!.position).addScaledVector(a.tip, 0.17);
-    if (state === "listening") {
-      // miệng cốc (trục +y của vật) úp vào tai
-      tmp.set(1.0, -0.06, 0.12).applyEuler(neck.rotation).add(tmp2.set(0, NECK_Y - CHEST_Y, 0)).add(tmp2.set(0, HEAD_UP, 0).applyEuler(neck.rotation));
-      grip.position.x += 0.1;
-      grip.position.y += 0.06;
-      tmp.sub(grip.position).normalize();
-      grip.quaternion.setFromUnitVectors(UP, tmp);
-    } else {
-      grip.position.z += 0.07;
-      grip.quaternion.identity();
+    grip.position.copy(a.joints[ARM_JOINTS]!.position);
+    if (cup) {
+      aimCup(state === "listening" ? tmp.set(0.35, 1, 0.12) : tmp.set(0.4, 0, 0).add(a.tip));
+      grip.position.addScaledVector(gx, gripReach(cup));
+      grip.quaternion.setFromRotationMatrix(basis.makeBasis(gx, gy, gz));
+      return;
     }
+    grip.position.addScaledVector(a.tip, 0.17);
+    grip.position.z += 0.07;
+    grip.quaternion.identity();
   }
 
   function travel(dt: number) {
@@ -277,7 +313,7 @@ export function createDeskAnnie(): DeskAnnie {
     chest.updateWorldMatrix(true, false);
 
     const goal = act(state, T, { since, holding: !!held, greet: !still && state === "idle" && clock < greetUntil && !move && !point });
-    if (held && state !== "listening") goal.wristR = [0.92, 1.72 + 0.02 * Math.sin(T * 2), 0.62];
+    if (held && state !== "listening") goal.wristR = cup ? [1.0, 1.6 + 0.02 * Math.sin(T * 2), 0.34] : [0.92, 1.72 + 0.02 * Math.sin(T * 2), 0.62];
     aim(goal);
     const pose = applyMove(goal, dt);
 
@@ -314,6 +350,7 @@ export function createDeskAnnie(): DeskAnnie {
     neck.rotation.set(cur.pitch, cur.yaw * 0.8, cur.tilt, "YXZ");
     neck.position.y = NECK_Y - CHEST_Y + 0.008 * breath;
 
+    reachEar(goal);
     for (const a of arms) {
       const w = a.side < 0 ? goal.wristL : goal.wristR;
       a.wrist.lerp(tmp.set(w[0], w[1], w[2]), k);
@@ -397,6 +434,7 @@ export function createDeskAnnie(): DeskAnnie {
       if (held) grip.remove(held);
       held = o;
       if (o) grip.add(o);
+      wrapHand(o);
     },
     play(action, slow, onEnd) {
       if (action !== "helmet") helmetOn = false;

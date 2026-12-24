@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { Parts, V, canvas, craft, lathe, mix, rng, sph } from "../kit";
-import { airy, halo, type Air } from "./nature-air";
+import { airy, halo, type Air, type Slices } from "./nature-air";
 import { outline } from "./nature-land";
 import { makeMoon, makeSun } from "./nature-sky";
 import type { Spot } from "./nature-places";
@@ -119,8 +119,7 @@ export interface Space {
   update(t: number, dt: number, mood: { spin: number; orbit: number; lunar: number }, still: boolean, asking: boolean): void;
 }
 
-export function makeSpace(air: Air): Space {
-  const group = new THREE.Group();
+export function* makeSpace(air: Air, group: THREE.Group): Slices<Space> {
   const brass = airy(craft({ rough: 0.3, metal: 0.5, grain: 0.04, bump: 0, rim: 0.4 }), air, { bare: true, extra: { key: "brasslit", light: "outgoingLight += diffuseColor.rgb * .14;" } });
 
   // mặt bàn: đĩa phẳng bo mép
@@ -150,6 +149,7 @@ export function makeSpace(air: Air): Space {
   const plate = new THREE.Mesh(g, airy(craft({ vc: false, map: plateMap(), rough: 0.5, grain: 0.08, bump: 0, rim: 0.1 }), air, { bare: true }));
   plate.receiveShadow = true;
   group.add(plate);
+  yield;
 
   // ray đồng và trụ đỡ Mặt Trời
   const railCurve = new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, i) => V(RAIL.x + Math.cos((i / 64) * Math.PI * 2) * RAIL.rx, TOP + 0.02, RAIL.z + Math.sin((i / 64) * Math.PI * 2) * RAIL.rz)), true);
@@ -157,15 +157,16 @@ export function makeSpace(air: Air): Space {
     .add(new THREE.TubeGeometry(railCurve, 160, 0.045, 10, true), 0xe0ae50)
     .add(lathe([[0.62, TOP - 0.02], [0.6, TOP + 0.06], [0.34, TOP + 0.14], [0.13, TOP + 0.34], [0.085, TOP + 0.8], [0.075, 1.4], [0.075, 1.7]], 40), 0xd9a441)
     .mesh(brass, group);
+  yield;
 
   const sun = makeSun(air, 0.76);
   sun.group.position.set(0, 2.36, 0);
   sun.glow.material.uniforms.uPower!.value = 0.62;
   group.add(sun.group);
+  yield;
 
   // Trái Đất: trụ đồng trượt trên ray, trục nghiêng 23 độ
   const carriage = new THREE.Group();
-  group.add(carriage);
   const stand = new Parts()
     .add(lathe([[0.24, TOP + 0.0], [0.25, TOP + 0.09], [0.14, TOP + 0.16], [0.05, TOP + 0.26], [0.042, EARTH_Y - 0.6]], 28), 0xd9a441)
     .add(sph(0.07, 16, 12), 0xe6b95c, { p: [0, EARTH_Y - 0.6, 0] })
@@ -194,6 +195,7 @@ outgoingLight += vec3(.35, .6, 1.) * pow(1. - saturate(dot(normal, normalize(vVi
     },
   });
   spin.add(new THREE.Mesh(sph(R, 64, 44), earthMat));
+  yield;
   // ngôi nhà nhỏ ở Việt Nam: bé theo dõi nhà mình đi từ ngày sang đêm
   const home = new Parts()
     .add(new THREE.BoxGeometry(0.09, 0.08, 0.08), 0xfff3df, { p: [0, 0.04, 0] })
@@ -232,6 +234,8 @@ outgoingLight += vec3(.35, .6, 1.) * pow(1. - saturate(dot(normal, normalize(vVi
   const earthGlow = halo(0x5fa8ff, 1.15, 0.3);
   earthGlow.position.z = -0.4;
   globe.add(earthGlow);
+  group.add(carriage);
+  yield;
 
   let where = 0.12;
   let turn = 2.2;
@@ -239,10 +243,13 @@ outgoingLight += vec3(.35, .6, 1.) * pow(1. - saturate(dot(normal, normalize(vVi
   let big = 1;
   let bigMoon = 1;
   const PARK = 0.12;
+  /** Lúc đố: Trái Đất lùi ra trước một chút, Mặt Trăng ra hẳn bên phải và xa hơn, để ba vòng chọn cách nhau. */
+  const PARK_ASKED = 0.42;
+  let far = 1;
   const world = V();
   const spots: Record<string, Spot> = {
-    sun: { at: V(0, 2.36, 0), r: 1.27, body: sun.spin },
-    earth: { at: V(2.6, EARTH_Y, 0.9), r: 0.8, body: spin },
+    sun: { at: V(0, 2.36, 0), r: 1.25, body: sun.spin },
+    earth: { at: V(2.6, EARTH_Y, 0.9), r: 0.74, body: spin },
     moon: { at: V(), r: 0.33, body: moon.spin },
   };
   return {
@@ -253,18 +260,20 @@ outgoingLight += vec3(.35, .6, 1.) * pow(1. - saturate(dot(normal, normalize(vVi
       if (mood.orbit > 0.05) where -= dt * 0.62 * mood.orbit;
       else {
         // về chỗ đỗ gần nhất phía trước, bên phải
-        const goal = PARK + Math.round((where - PARK) / (Math.PI * 2)) * Math.PI * 2;
+        const park = asking ? PARK_ASKED : PARK;
+        const goal = park + Math.round((where - park) / (Math.PI * 2)) * Math.PI * 2;
         where += (goal - where) * ease;
       }
       turn += dt * mix(0.12, 0.95, mood.spin);
       if (asking) {
-        // đang đố: Mặt Trăng đỗ bên trái Trái Đất để ba vòng chọn không chồng nhau
-        const goal = Math.PI + Math.round((lunar - Math.PI) / (Math.PI * 2)) * Math.PI * 2;
+        const goal = Math.round(lunar / (Math.PI * 2)) * Math.PI * 2;
         lunar += (goal - lunar) * ease;
       } else lunar -= dt * mix(0.06, 0.95, mood.lunar);
       const close = 1 - mood.orbit;
       big += ((1 + 0.42 * close * Math.max(mood.spin > 0.5 ? 1 : 0, 0.25)) - big) * ease;
       bigMoon += ((mood.lunar > 0.5 ? 1.45 : 1) - bigMoon) * ease;
+      far += ((asking ? 1.18 : 1) - far) * ease;
+      ring.scale.setScalar(far);
       carriage.position.set(RAIL.x + Math.cos(where) * RAIL.rx, 0, RAIL.z + Math.sin(where) * RAIL.rz);
       globe.scale.setScalar(big);
       spin.rotation.y = turn;

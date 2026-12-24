@@ -4,7 +4,7 @@ import "./howto.css";
 
 export const metadata: Metadata = {
   title: "Làm theo Annie · ProAnnie",
-  description: "Hỏi cách làm một việc ngoài đời, xem nó được dựng lên từng bước bằng hình động.",
+  description: "Cho ba mẹ: xem cách làm một việc ngoài đời, từng bước bằng hình động.",
 };
 
 export default function HowtoPage() {

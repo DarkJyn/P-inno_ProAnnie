@@ -47,6 +47,8 @@ export interface VoiceSession {
    */
   beginChildTurn(): void;
   endChildTurn(): void;
+  /** Bỏ lượt đang nghe mà không chờ trả lời (bé chạm đáp án, chạm món, về nhà, ba mẹ mở tờ thông tin). Ngoài lượt: không làm gì. */
+  cancelChildTurn(): void;
   /** [DEMO rảnh tay] Tự mở lượt của bé khi phát hiện tiếng nói (chỉ phiên live). */
   setAutoTurn?(on: boolean): void;
   /** Dùng cho kết quả quiz (`quizResultMessage`) & ô gõ ở chế độ mock. */

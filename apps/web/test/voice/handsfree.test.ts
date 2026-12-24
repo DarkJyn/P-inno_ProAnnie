@@ -43,6 +43,7 @@ class FakeSession implements VoiceSession {
   interrupt = vi.fn();
   beginChildTurn = vi.fn();
   endChildTurn = vi.fn();
+  cancelChildTurn = vi.fn();
   sendText = vi.fn();
   setAutoTurn = vi.fn();
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void) {

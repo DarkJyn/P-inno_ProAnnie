@@ -6,6 +6,7 @@ import { roundedPoly, slab } from "../props/shapes";
 import { Actor, countOff } from "./actor";
 import { boxOf, felt, plinth, range, tone, type Show, type Stagehand } from "./common";
 import { addNumber } from "./glyphs";
+import { EDGE_COLOR, OUTLINES, SHAPE_COLOR, addDisc, edgeBars, polygonSlab } from "./solids";
 
 type Hero = HeroStage["hero"];
 type Hand = Stagehand & { script: StageBase & HeroStage };
@@ -188,34 +189,47 @@ function wedge(R: number, H: number, span: number, parts: number): THREE.BufferG
     }, Math.round(around * 1.5), 24),
     ICING,
   );
-  // hai mặt cắt: bánh, mứt, bánh, kem
+  // hai mặt cắt: bánh, mứt, bánh; quanh là kem vani và lớp phủ, viền ngoài đi đúng theo mặt cong của bánh nên không hở góc
+  const low = drip(0);
+  const inner = R - 0.07;
+  const bend = 0.16;
+  const quarter = (cx: number, cy: number, r: number, from: number) => range(9).map((i) => new THREE.Vector2(cx + Math.cos(from - (i / 8) * (Math.PI / 2)) * r, cy + Math.sin(from - (i / 8) * (Math.PI / 2)) * r));
+  const icing = [
+    new THREE.Vector2(0, H - 0.1), new THREE.Vector2(0, H),
+    ...quarter(R + lip - bend, H - bend, bend, Math.PI / 2),
+    ...quarter(R, low + lip, lip, 0),
+    new THREE.Vector2(inner, low), new THREE.Vector2(inner, H - 0.1),
+  ];
+  const cream = [
+    new THREE.Vector2(inner, 0),
+    ...range(6).map((i) => new THREE.Vector2(R - 0.05 * Math.pow(1 - i / 5, 2), ((H - 0.1) * i) / 40)),
+    new THREE.Vector2(R, low), new THREE.Vector2(inner, low),
+  ];
   for (const s of [-1, 1]) {
-    const layers: [number, number, number, number][] = [
-      [0, H * 0.4, R - 0.07, SPONGE],
-      [H * 0.4, H * 0.52, R - 0.07, 0xd9554c],
-      [H * 0.52, H - 0.1, R - 0.07, SPONGE],
-      [H - 0.1, H, R + lip - 0.14, ICING],
-    ];
-    const cut = (g: THREE.BufferGeometry, color: number) => p.add(s > 0 ? g.rotateY(span / 2 - Math.PI / 2) : g.rotateY(-span / 2 - Math.PI / 2), color);
-    // mặt phẳng dựng theo +x; một bên quay lưng nên lật bằng cách đảo chiều chỉ số
-    for (const [y0, y1, r, color] of layers) {
-      const g = new THREE.PlaneGeometry(r, y1 - y0, 6, 1).translate(r / 2, (y0 + y1) / 2, 0);
+    const cut = (g: THREE.BufferGeometry, color: number) => {
+      // mặt phẳng dựng theo +x; một bên quay lưng nên lật lại
       if (s > 0) flip(g);
-      cut(g, color);
+      p.add(g.rotateY((s * span) / 2 - Math.PI / 2), color);
+    };
+    for (const [y0, y1, color] of [[0, H * 0.4, SPONGE], [H * 0.4, H * 0.52, 0xd9554c], [H * 0.52, H - 0.1, SPONGE]] as const) {
+      cut(new THREE.PlaneGeometry(inner, y1 - y0, 6, 1).translate(inner / 2, (y0 + y1) / 2, 0), color);
     }
-    // mép ngoài mặt cắt: dưới là kem vani, từ chỗ lớp phủ trở lên là hồng, để bánh chưa cắt không lộ vệt trắng
-    const seam = H * 0.72;
-    for (const [y0, y1, color] of [[0, seam, VANILLA], [seam, H - 0.1, ICING]] as const) {
-      const rim = new THREE.PlaneGeometry(0.07, y1 - y0, 1, 1).translate(R - 0.035, (y0 + y1) / 2, 0);
-      if (s > 0) flip(rim);
-      cut(rim, color);
-    }
+    cut(new THREE.ShapeGeometry(new THREE.Shape(icing)), ICING);
+    cut(new THREE.ShapeGeometry(new THREE.Shape(cream)), VANILLA);
   }
   // mỗi phần một bông kem và một quả dâu: phần nào cũng y như nhau
   const rr = R * (parts <= 2 ? 0.52 : 0.66);
   const k = parts > 8 ? 0.85 : 1.45;
   p.add(lathe([[0.27, H - 0.02], [0.3, H + 0.05], [0.24, H + 0.13], [0.2, H + 0.14], [0.2, H + 0.18], [0.12, H + 0.26], [0.0001, H + 0.28]].map(([r, y]) => [r! * k, H + (y! - H) * k] as [number, number]), 30, true, 3), 0xfff6e4, { p: [0, 0, rr] });
-  p.add(lathe([[0.0001, 0.36], [0.1, 0.33], [0.165, 0.2], [0.15, 0.06], [0.08, 0], [0.0001, -0.01]].reverse().map(([r, y]) => [r! * k, y! * k] as [number, number]), 24, true, 3), 0xd8382f, { p: [0, H + 0.2 * k, rr], r: [0.12, 0, 0.08] });
+  // dâu tây: vai rộng, chóp nhọn hướng lên, lấm tấm hạt
+  const berry: [number, number][] = [[0.0001, -0.01], [0.1, 0], [0.17, 0.06], [0.175, 0.13], [0.13, 0.26], [0.06, 0.36], [0.0001, 0.395]];
+  p.add(lathe(berry.map(([r, y]) => [r * k, y * k] as [number, number]), parts > 6 ? 16 : 26, true, parts > 6 ? 2 : 3), 0xd8382f, { p: [0, H + 0.19 * k, rr] });
+  for (let i = 0; i < (parts > 6 ? 6 : 12); i++) {
+    const y = [0.12, 0.2, 0.28][i % 3]!;
+    const r = [0.178, 0.158, 0.118][i % 3]!;
+    const a = i * 2.4;
+    p.add(sph(0.013 * k, 6, 4), 0xffd98a, { p: [Math.sin(a) * r * k, H + (0.19 + y) * k, rr + Math.cos(a) * r * k], s: [1, 1.5, 1] });
+  }
   const g = p.geometry();
   g.computeBoundingBox();
   return g;
@@ -297,11 +311,21 @@ function cake(h: Hand, hero: Only<"cake">): Show {
         },
         run: (u) => {
           knife.position.y = top + 0.08 + (H + 0.7) * (1 - ss(0, 0.5, u) + ss(0.55, 1, u));
-          if (u > 0.4) open(Math.max(gap, mix((i / parts) * 0.035, ((i + 1) / parts) * 0.035, ss(0.4, 0.7, u))));
+          if (u > 0.4) open(Math.max(gap, mix((i / parts) * 0.09, ((i + 1) / parts) * 0.09, ss(0.4, 0.7, u))));
         },
       });
     }
     reel.push({ dur: 0, end: () => (knife.visible = false) });
+  };
+  let whole = false;
+  /** Nhịp đầu: cái bánh còn nguyên, cả bánh cùng nhún chào. */
+  const greet = () => {
+    if (whole) return;
+    whole = true;
+    reel.push(
+      { dur: 0, end: () => focus(at.clone().setY(1.2)) },
+      { dur: 0.55, run: (u) => wedges.forEach((w) => (w.root.position.y = 0.5 * 4 * u * (1 - u))), end: () => wedges.forEach((w) => w.thud(0.5)) },
+    );
   };
   let served = false;
   const serve = () => {
@@ -315,7 +339,7 @@ function cake(h: Hand, hero: Only<"cake">): Show {
         dur: Math.min(0.9, 2.4 / taken),
         start: () => (z = w.root.position.z),
         run: (u) => {
-          w.root.position.z = z + (taken === parts ? 0.12 : 0.5) * ss(0.1, 0.9, u);
+          w.root.position.z = z + (taken === parts ? 0.12 : 0.62) * ss(0.1, 0.9, u);
           w.root.position.y = 0.34 * Math.sin(Math.PI * u);
         },
         end: () => w.thud(0.5),
@@ -327,9 +351,11 @@ function cake(h: Hand, hero: Only<"cake">): Show {
     box: boxOf(at.x, Math.max(S, area.half * 0.72), top + H + 0.7, at.z - S, at.z + S),
     pitch: 0.46,
     beat(i, count) {
+      // đủ ba nhịp: nguyên cái → cắt đều → lấy phần
+      if (i === 0 && count > 2) return greet();
       const again = cut && served;
       slice();
-      if (i >= Math.min(1, count - 1)) serve();
+      if (i === count - 1 || i > 1) serve();
       if (again) countOff(reel, i === count - 1 ? wedges.slice(0, Math.max(1, taken)) : wedges, 2.4, 0.24);
     },
     recount: () => countOff(reel, wedges, 3, 0.26),
@@ -339,21 +365,16 @@ function cake(h: Hand, hero: Only<"cake">): Show {
 
 // ---------------------------------------------------------------- hình khối
 
-type P2 = readonly [number, number];
-const OUTLINES: Record<string, P2[]> = {
-  square: [[-1, 0], [1, 0], [1, 2], [-1, 2]],
-  triangle: [[-1.2, 0], [1.2, 0], [0, 2.08]],
-  rectangle: [[-1.45, 0], [1.45, 0], [1.45, 1.75], [-1.45, 1.75]],
-};
-const SHAPE_COLOR: Record<string, number> = { circle: 0xe06a50, square: 0x3d6fc0, triangle: 0xe5a035, rectangle: 0x6f9b45 };
-
 function shapes(h: Hand, hero: Only<"shapes">): Show {
   const { area, reel, M, focus } = h;
   const group = new THREE.Group();
   const keys = hero.shapes;
   const n = keys.length;
   const alone = n === 1;
-  const step = (area.half * 2) / n;
+  // chừa chỗ cho tay Annie ở bên trái
+  const room = h.ctx.layout === "wide" && !alone ? 0.8 : 0;
+  const cx = area.cx + room / 2;
+  const step = (area.half * 2 - room) / n;
   const scale = alone ? Math.min(1.75, area.half * 0.42) : Math.min(1.3, (step * 0.92) / 2.5);
   const bars: { mat: THREE.MeshStandardMaterial; mid: THREE.Vector3; mesh: THREE.Object3D }[][] = [];
   const base = 0.3;
@@ -367,31 +388,22 @@ function shapes(h: Hand, hero: Only<"shapes">): Show {
     const outline = OUTLINES[key];
     const color = SHAPE_COLOR[key];
     if (outline && color !== undefined) {
-      const shape = roundedPoly(outline, 0.1);
-      new Parts().add(slab(shape, 0.52, 0.09, 10, 0.7), color).mesh(M.paint, holder);
-      // mỗi cạnh một thanh bo tròn nằm trên mặt hình: sáng lên từng cái để đếm
-      const cx = outline.reduce((s, q) => s + q[0], 0) / outline.length;
-      const cy = outline.reduce((s, q) => s + q[1], 0) / outline.length;
-      const inset = outline.map(([x, y]) => [mix(cx, x, 0.8), mix(cy, y, 0.8)] as const);
-      inset.forEach((a, k) => {
-        const b = inset[(k + 1) % inset.length]!;
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.3;
+      new Parts().add(polygonSlab(outline), color).mesh(M.paint, holder);
+      // thanh cạnh sáng lên từng cái để đếm
+      for (const { geo, at } of edgeBars(outline)) {
         const mat = craft({ rough: 0.4, grain: 0.03, bump: 0, rim: 0.3, emissive: 0xffc04a, emissiveIntensity: 0 });
-        const g = new THREE.CapsuleGeometry(0.075, len, 6, 14).rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2);
-        const m = new Parts().add(g, 0xfff1d6).mesh(mat, holder, false);
-        m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.265);
-        mine.push({ mat, mid: V(m.position.x * scale, m.position.y * scale + base, 0.4), mesh: m });
-      });
+        const m = new Parts().add(geo, EDGE_COLOR).mesh(mat, holder, false);
+        m.position.set(...at);
+        mine.push({ mat, mid: V(at[0] * scale, at[1] * scale + base, 0.4), mesh: m });
+      }
       holder.scale.setScalar(scale);
       width = (Math.max(...outline.map((q) => q[0])) - Math.min(...outline.map((q) => q[0]))) * scale;
       height = Math.max(...outline.map((q) => q[1])) * scale;
       actor = new Actor(holder, V(width, height, 0.52 * scale));
     } else if (key === "circle") {
-      const disc = lathe([[0.0001, -0.26], [0.91, -0.26], [0.97, -0.235], [1, -0.17], [1, 0.17], [0.97, 0.235], [0.91, 0.26], [0.0001, 0.26]], 100, false).rotateX(Math.PI / 2);
-      new Parts()
-        .add(disc, SHAPE_COLOR.circle!)
-        .add(new THREE.TorusGeometry(0.78, 0.075, 14, 90), 0xfff1d6, { p: [0, 0, 0.265], s: [1, 1, 0.9] })
-        .mesh(M.paint, holder);
+      const p = new Parts();
+      addDisc(p);
+      p.mesh(M.paint, holder);
       holder.position.y = scale;
       holder.scale.setScalar(scale);
       const wrap = new THREE.Group();
@@ -405,7 +417,7 @@ function shapes(h: Hand, hero: Only<"shapes">): Show {
     }
     bars.push(mine);
     tallest = Math.max(tallest, height);
-    const x = area.cx + (i - (n - 1) / 2) * step;
+    const x = cx + (i - (n - 1) / 2) * step;
     actor.at(x, base, area.z).hide();
     actor.root.rotation.y = alone ? -0.14 : 0;
     // máng gỗ giữ hình đứng thẳng
@@ -503,6 +515,7 @@ function thing(h: Hand, hero: Only<"thing">): Show {
   const small = Math.min(1.35, step * 0.72);
   const pr = small * 0.56;
   const row = z + r + 1.1;
+  const pads: THREE.Group[] = [];
   const actors = parts.map((key, i) => {
     const c = i - (n - 1) / 2;
     const at = V(area.cx + c * step, 0, row - 0.14 * c * c);
@@ -513,12 +526,14 @@ function thing(h: Hand, hero: Only<"thing">): Show {
     contact(s, [[0.03, 0.04, pr * 1.2, pr * 1.14, 0.6]]);
     s.position.copy(at);
     group.add(s);
+    pads.push(s);
     const a = Actor.prop(key, { size: small }).at(at.x, 0.2, at.z).hide();
     group.add(a.root);
     return a;
   });
   const seen = new Set<number>();
   let entered = false;
+  let cleared = false;
   return {
     group,
     box: boxOf(area.cx, Math.max((n * step) / 2, r + 0.3, area.half * 0.66), base + main.size.y + 0.1, z - r, n ? row + pr + 0.1 : z + r + 0.3),
@@ -536,7 +551,17 @@ function thing(h: Hand, hero: Only<"thing">): Show {
         reel.push({ dur: 0, end: () => focus(a.root.position.clone().setY(0.9)) }, again ? a.hop(0.42, 0.4) : a.pop(0.5), { dur: 0.2 });
       }
     },
-    recount: () => countOff(reel, [main, ...actors], 2.4, 0.4),
+    makeRoom(answers) {
+      if (!n || !answers.length || !answers.every((k) => parts.includes(k))) return null;
+      cleared = true;
+      reel.push({
+        dur: 0.35,
+        run: (u) => [...pads, ...actors.map((a) => a.root)].forEach((o) => o.scale.setScalar(Math.max(0.01, 1 - ss(0, 1, u)))),
+        end: () => [...pads, ...actors.map((a) => a.root)].forEach((o) => (o.visible = false)),
+      });
+      return boxOf(area.cx, Math.max(r + 0.3, area.half * 0.6), base + main.size.y + 0.1, z - r, z + r + 0.3);
+    },
+    recount: () => countOff(reel, cleared ? [main] : [main, ...actors], 2.4, 0.4),
     tick(_t, dt) {
       main.tick(dt);
       actors.forEach((a) => a.tick(dt));

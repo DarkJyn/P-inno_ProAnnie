@@ -1,9 +1,9 @@
 /** Cư dân ao: ổ trứng ếch, nòng nọc, nòng nọc mọc chân, ếch con còn đuôi, ếch lớn; và vật nổi / chìm của câu hỏi. */
 import * as THREE from "three";
 import { Parts, V, clamp, craft, mix, rng, sph, ss } from "../kit";
-import { makeProp } from "../props";
+import { makeProp, propParts } from "../props";
 import { Clay } from "../props/clay";
-import { airy, airyToy, Swarm, type Air } from "./nature-air";
+import { airy, airyToy, atOnce, kept, Swarm, type Air, type Slices } from "./nature-air";
 import type { Actor } from "./nature-plan";
 
 export interface PondPlaces {
@@ -22,6 +22,8 @@ export interface Performer {
   /** Chỗ đang ở, để Annie nhìn theo. */
   at: THREE.Vector3;
   show(actor: Actor | null): void;
+  /** Nặn sẵn một vai để lúc tới lượt không khựng hình. Trả về vật mới nặn (chưa vào cảnh), null nếu đã có. */
+  prepare(actor: Actor): Slices<THREE.Object3D | null>;
   update(t: number, dt: number, still: boolean): void;
   /** Vật tự tạo của các diễn viên cũ đã rời cảnh. */
   dispose(): void;
@@ -75,25 +77,88 @@ function spawnCluster(air: Air): { group: THREE.Group; tick(t: number): void } {
   };
 }
 
-/** Bốn cái chân nhỏ hoặc cái đuôi gắn thêm cho nòng nọc / ếch con. */
-function extraLimbs(air: Air, kind: "legs" | "tail", color: number): THREE.Mesh {
-  const clay = new Clay(color, 0.06);
-  if (kind === "legs") {
-    for (const s of [-1, 1]) {
-      clay.limb([s * 0.1, 0.3, 0.02], [s * 0.3, 0.16, -0.06], 0.075, 0.06).limb([s * 0.3, 0.16, -0.06], [s * 0.27, 0.03, 0.12], 0.06, 0.045);
-      clay.ball([s * 0.28, 0.025, 0.17], [0.085, 0.035, 0.08]);
-      clay.limb([s * 0.12, 0.26, 0.3], [s * 0.28, 0.1, 0.38], 0.05, 0.04).ball([s * 0.29, 0.075, 0.42], [0.06, 0.032, 0.06]);
+/**
+ * Nòng nọc: đầu tròn, mắt to, đuôi mềm có vây quẫy phía sau; cùng màu da với ếch để bé nhận ra vẫn là một bạn.
+ * `legs`: đã mọc bốn chân và đuôi ngắn lại. Mũi hướng +z.
+ */
+function* sculptTadpole(air: Air, legs: boolean): Slices<{ group: THREE.Group; tick(t: number): void }> {
+  const group = new THREE.Group();
+  const [cy, cz] = [0.42, 0.3];
+  const R = [0.5, 0.43, 0.47] as const;
+  /** Điểm trên mặt đầu theo hướng (x, y, z). */
+  const skin = (x: number, y: number, z: number, out = 1) => {
+    const k = out / Math.hypot(x / R[0], y / R[1], z / R[2]);
+    return V(x * k, cy + y * k, cz + z * k);
+  };
+  const top = new THREE.Color(0x5f9238);
+  const side = new THREE.Color(0x86b84c);
+  const belly = new THREE.Color(0xf1ecc0);
+  const mat = airy(craft({ rough: 0.5, grain: 0.06, bump: 0, rim: 0.35, rimColor: 0xf4ffc8 }), air, { bare: true });
+  const clay = new Clay(0x86b84c, 0.08).ball([0, cy, cz], [...R]).ball([0, 0.42, -0.12], [0.27, 0.27, 0.3], { k: 0.2 });
+  if (legs) {
+    // chân sau to, gập như chân ếch; chân trước nhỏ: xoè ra hai bên cho bé đếm đủ bốn chân
+    const both = (k: number) => ({ mirror: true, k });
+    clay.limb([0.26, 0.28, -0.05], [0.66, 0.36, -0.2], 0.13, 0.1, both(0.08)).limb([0.66, 0.36, -0.2], [0.62, 0.02, -0.12], 0.09, 0.065, both(0.05));
+    clay.limb([0.3, 0.2, 0.48], [0.62, 0.04, 0.58], 0.085, 0.065, both(0.06));
+    // bàn chân nào cũng có ba ngón tròn đầu, không chân nào cụt
+    for (const [x, z, size] of [[0.64, -0.08, 1], [0.65, 0.61, 0.86]] as const) {
+      clay.ball([x, -0.02, z], [0.1 * size, 0.055, 0.1 * size], both(0.05));
+      for (const turn of [-0.75, 0, 0.75]) {
+        const a = 0.75 + turn;
+        const reach = 0.2 * size;
+        clay.limb([x, -0.03, z], [x + Math.cos(a) * reach, -0.035, z + Math.sin(a) * reach], 0.04, 0.05, both(0.03));
+      }
     }
-  } else clay.rope([[0, 0.24, -0.3], [0.05, 0.2, -0.5], [0.14, 0.2, -0.72]], [0.13, 0.09, 0.03]);
-  const m = new THREE.Mesh(clay.geometry(0.035, { cell: 0.045, detail: 1 }), airy(craft({ rough: 0.78, grain: 0.1, bump: 0, rim: 0.26 }), air, { bare: true }));
+  }
+  clay.paint((p, n, base) => void base.copy(side).lerp(top, ss(0.1, 0.95, n.y)).lerp(belly, ss(0.36, 0.16, p.y) * ss(0.42, 0.3, Math.abs(p.x)) * ss(-0.15, 0.2, p.z)));
+  const body = new THREE.Mesh(kept(`tadpole${legs}`, () => clay.geometry(0.05, { cell: 0.06, detail: 1 })), mat);
+  body.castShadow = true;
+  yield;
+
+  // đuôi quay quanh gốc nằm trong bụng nên không bao giờ hở
+  const long = legs ? 0.72 : 1.18;
+  const fin = new Clay(0x86b84c, 0.1)
+    .rope([[0, 0, 0.1], [0, 0, -long * 0.5], [0, 0.03, -long]], [0.2, 0.1, 0.035], { k: 0.1 })
+    .ball([0, 0.02, -long * 0.62], [0.05, legs ? 0.15 : 0.24, long * 0.36], { k: 0.09 });
+  fin.paint((p, _n, base) => void base.copy(side).lerp(new THREE.Color(0xb9d583), ss(0.08, 0.2, Math.abs(p.y)) * ss(-0.1, -0.4, p.z)));
+  const tail = new THREE.Mesh(kept(`fin${legs}`, () => fin.geometry(0.045, { cell: 0.055, detail: 1 })), mat);
+  tail.position.set(0, 0.42, -0.22);
+  tail.castShadow = true;
+
+  const face = new Parts();
+  for (const s of [-1, 1]) {
+    const eye = skin(s * 0.55, 0.36, 0.78, 0.94);
+    const n = V(s * 0.32, 0.16, 0.93).normalize();
+    const on = (d: number, x = 0, y = 0): [number, number, number] => [eye.x + n.x * d + x, eye.y + n.y * d + y, eye.z + n.z * d];
+    face.add(sph(0.145, 18, 12), 0xfffdf4, { p: on(0) });
+    face.add(sph(0.1, 16, 10), 0x231a18, { p: on(0.062) });
+    face.add(sph(0.032, 10, 8), 0xffffff, { p: on(0.148, -0.03, 0.045) });
+    const cheek = skin(s * 0.72, -0.12, 0.7, 0.985);
+    face.add(sph(0.08, 14, 10), 0xf29a86, { p: [cheek.x, cheek.y, cheek.z], s: [0.9, 0.7, 0.35], r: [0, s * 0.8, 0] });
+  }
+  const smile = new THREE.CatmullRomCurve3([-0.2, -0.1, 0, 0.1, 0.2].map((x) => skin(x, -0.13 + 1.6 * x * x, 0.9, 1.0)));
+  face.add(new THREE.TubeGeometry(smile, 16, 0.017, 7, false), 0x33401f);
+  group.add(body, tail);
+  face.mesh(airy(craft({ rough: 0.3, grain: 0, bump: 0, rim: 0.1 }), air, { bare: true }), group, false, false);
+  return { group, tick: (t) => void (tail.rotation.y = 0.42 * Math.sin(t * 6.5)) };
+}
+
+/** Cái đuôi còn sót của ếch con. */
+function stubTail(air: Air): THREE.Mesh {
+  const clay = new Clay(0x7fb548, 0.06).rope([[0, 0.24, -0.25], [0.3, 0.17, -0.42], [0.66, 0.13, -0.34], [0.88, 0.2, -0.16]], [0.17, 0.13, 0.085, 0.03], {}, 6);
+  const m = new THREE.Mesh(kept("stub", () => clay.geometry(0.04, { cell: 0.048, detail: 1 })), airy(craft({ rough: 0.78, grain: 0.1, bump: 0, rim: 0.26 }), air, { bare: true }));
   m.castShadow = true;
   return m;
 }
+
+const keyOf = (a: Actor) => `${a.kind}:${a.prop}:${a.mode}`;
 
 export function makePerformer(air: Air, place: PondPlaces): Performer {
   const group = new THREE.Group();
   const at = place.open.clone();
   const roles: Role[] = [];
+  /** Vai đã nặn mà chưa tới lượt, hoặc diễn xong đang nghỉ: diễn lại không phải nặn lại. */
+  const resting = new Map<string, Role>();
   const mat = airyToy(air, { bare: true });
   let clock = 0;
 
@@ -101,9 +166,9 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
   const bubbles = new Swarm(sph(1, 12, 9), bubbleMat, 10);
   group.add(bubbles.mesh);
 
-  function build(a: Actor): Role {
+  function* build(a: Actor): Slices<Role> {
     const body = new THREE.Group();
-    const role: Role = { key: `${a.kind}:${a.prop}:${a.mode}`, body, actor: a, k: 0, goal: 1, born: clock };
+    const role: Role = { key: keyOf(a), body, actor: a, k: 0, goal: 1, born: clock };
     if (a.kind === "spawn") {
       const s = spawnCluster(air);
       s.group.scale.setScalar(1.55);
@@ -111,8 +176,17 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
       role.tick = s.tick;
       return role;
     }
-    const size = a.kind === "froglet" ? 0.86 : a.kind === "frog" ? 1.42 : a.kind === "tadpole" ? 1.35 : a.kind === "legs" ? 1.5 : 1.15;
-    const prop = makeProp(a.prop, { size, detail: a.kind === "prop" ? 1 : 2 });
+    if (a.kind === "tadpole" || a.kind === "legs") {
+      const s = yield* sculptTadpole(air, a.kind === "legs");
+      s.group.scale.setScalar(a.kind === "legs" ? 0.86 : 0.88);
+      body.add(s.group);
+      role.tick = s.tick;
+      return role;
+    }
+    const size = a.kind === "froglet" ? 1.1 : a.kind === "frog" ? 1.62 : 1.15;
+    propParts(a.prop);
+    yield;
+    const prop = makeProp(a.prop, { size, detail: 1 });
     const toy = mat;
     prop.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -120,21 +194,14 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
       if (m.isMesh && m.geometry.getAttribute("aFinish")) m.material = toy;
     });
     body.add(prop.group);
-    if (a.kind === "legs") {
-      const legs = extraLimbs(air, "legs", 0x5f8a3c);
-      legs.scale.setScalar(1.15);
-      body.add(legs);
-    }
     if (a.kind === "froglet") {
-      const tail = extraLimbs(air, "tail", 0x7fb548);
-      tail.scale.setScalar(0.8);
-      body.add(tail);
+      body.add(stubTail(air));
     }
     return role;
   }
 
   /** Vật của bộ đồ dùng chung hình học: chỉ giải phóng thứ tự tạo. */
-  function drop(r: Role) {
+  function discard(r: Role) {
     r.body.removeFromParent();
     r.body.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -157,12 +224,16 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
       r.tick?.(still ? 1 : t);
     } else if (actor.mode === "swim") {
       const w = still ? 0.6 : t * 0.62;
-      const x = Math.cos(w) * 1.45;
-      const z = Math.sin(w) * 0.3;
-      body.position.set(o.x + x, o.y - 0.36 + 0.1 * Math.sin(w * 2.3), o.z + z);
+      // vòng bơi vừa lòng ao: mũi và chân không thò qua mặt kính phía trước, không cắm vào bờ dốc
+      const legged = actor.kind === "legs";
+      const x = Math.cos(w) * (legged ? 0.75 : 1.25) + 0.1;
+      const z = Math.sin(w) * (legged ? 0.12 : 0.22) - (legged ? 0.25 : 0.2);
+      body.position.set(o.x + x, o.y - (legged ? 0.66 : 0.72) + (legged ? 0.03 : 0.07) * Math.sin(w * 2.3), o.z + z);
       // đầu hướng theo đường bơi, luôn hơi quay về phía bé
-      body.rotation.y = 1.32 * Math.tanh(-2.8 * Math.sin(w)) + (still ? 0 : 0.16 * Math.sin(t * 7));
+      // có chân thì quay về phía bé nhiều hơn, thấy đủ cả hai bên chân
+      body.rotation.y = (legged ? 0.85 : 1.2) * Math.tanh(-2.8 * Math.sin(w)) + (still ? 0 : 0.06 * Math.sin(t * 6.5 + 2));
       body.rotation.z = 0.05 * Math.sin(t * 7 + 1);
+      r.tick?.(still ? 0.4 : t);
     } else if (actor.mode === "float") {
       body.position.set(o.x, place.level - 0.1 + 0.035 * Math.sin(t * 1.5) + 1.1 * (1 - ss(0, 0.55, age)), o.z);
       body.rotation.z = 0.07 * Math.sin(t * 1.2);
@@ -184,12 +255,26 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
     group,
     at,
     show(actor) {
-      const key = actor ? `${actor.kind}:${actor.prop}:${actor.mode}` : "";
+      const key = actor ? keyOf(actor) : "";
       for (const r of roles) r.goal = r.key === key ? 1 : 0;
       if (!actor || roles.some((r) => r.key === key)) return;
-      const r = build(actor);
+      const r = resting.get(key) ?? atOnce(build(actor));
+      resting.delete(key);
+      Object.assign(r, { k: 0, goal: 1, born: clock });
       roles.push(r);
       group.add(r.body);
+    },
+    *prepare(actor) {
+      const key = keyOf(actor);
+      if (resting.has(key) || roles.some((r) => r.key === key)) return null;
+      const r = yield* build(actor);
+      // trong lúc nặn từng lát, tới lượt vai này thì `show` đã tự nặn rồi
+      if (roles.some((x) => x.key === key)) {
+        discard(r);
+        return null;
+      }
+      resting.set(key, r);
+      return r.body;
     },
     update(t, dt, still) {
       clock += dt;
@@ -201,7 +286,8 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
         if (!wait) r.k = still ? r.goal : r.k + (r.goal - r.k) * (1 - Math.exp(-dt * (r.goal ? 7 : 12)));
         else r.born = clock;
         if (r.goal === 0 && r.k < 0.02) {
-          drop(r);
+          r.body.removeFromParent();
+          resting.set(r.key, r);
           roles.splice(i, 1);
           continue;
         }
@@ -210,21 +296,25 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
         move(r, t, still);
         if (r.goal) lead = r;
       }
+      // bong bóng thoát ra trước miệng, không đậu trên đầu
       bubbles.begin();
       if (lead) {
         at.copy(lead.body.position).setY(lead.body.position.y + 0.4);
         if (lead.actor.mode === "swim" || lead.actor.mode === "sink") {
+          // bong bóng ở hẳn phía trước mũi, không đè lên mắt
+          const ahead = lead.actor.mode === "swim" ? 1.05 * Math.sign(lead.body.rotation.y || 1) : 0.62;
           for (let i = 0; i < 6; i++) {
             const u = (t * 0.32 + i / 6) % 1;
             const y = lead.body.position.y + 0.35 + u * 1.2;
-            if (y < place.level - 0.03) bubbles.put(lead.body.position.x + 0.12 * Math.sin(i * 2.4 + u * 6), y, lead.body.position.z + 0.12, 0.035 + 0.02 * (i % 3), 0, 0, 0);
+            if (y < place.level - 0.03) bubbles.put(lead.body.position.x + ahead + 0.07 * Math.sin(i * 2.4 + u * 6), y, lead.body.position.z + 0.3, 0.02 + 0.012 * (i % 3), 0, 0, 0);
           }
         }
       }
       bubbles.end();
     },
     dispose() {
-      roles.splice(0).forEach(drop);
+      [...roles.splice(0), ...resting.values()].forEach(discard);
+      resting.clear();
       mat.dispose();
     },
   };
@@ -232,19 +322,21 @@ export function makePerformer(air: Air, place: PondPlaces): Performer {
 
 /** Lá súng tròn có khía, mép hơi vểnh. */
 export function lilyPad(r: number, notch = 0.42): THREE.BufferGeometry {
-  const seg = 44;
-  const rows = 7;
+  const seg = 48;
   const pos: number[] = [];
   const idx: number[] = [];
-  const thick = 0.045;
+  // vành lá dày và bo tròn hẳn: nhìn xa vẫn rộng hơn một điểm ảnh, không thành đường chấm chấm
+  const thick = 0.085;
+  const us = [0, 0.45, 0.8, 0.9, 0.955, 0.988, 1];
+  const rows = us.length - 1;
   const point = (u: number, i: number, side: number) => {
     const a = notch / 2 + (i / seg) * (Math.PI * 2 - notch);
     const edge = 1 - 0.12 * Math.exp(-(((i / seg) * 14) ** 2)) - 0.12 * Math.exp(-(((1 - i / seg) * 14) ** 2));
     const q = r * u * edge;
     const lip = 0.075 * ss(0.78, 1, u) * r;
-    return [Math.cos(a) * q, lip + side * thick * 0.5 * Math.sqrt(Math.max(0, 1 - (u * 0.995) ** 12)), Math.sin(a) * q];
+    return [Math.cos(a) * q, lip + side * thick * 0.5 * Math.sqrt(Math.max(0, 1 - (Math.max(0, u - 0.9) / 0.1) ** 2)) * mix(0.55, 1, ss(0.4, 0.9, u)), Math.sin(a) * q];
   };
-  for (const side of [1, -1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) pos.push(...(point(j / rows, i, side) as [number, number, number]));
+  for (const side of [1, -1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) pos.push(...(point(us[j]!, i, side) as [number, number, number]));
   const N = (rows + 1) * (seg + 1);
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < seg; i++) {

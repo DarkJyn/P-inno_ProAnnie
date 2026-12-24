@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { V, craft, clamp, mix, woodTex } from "../kit";
-import { airy, type Air } from "./nature-air";
+import { airy, type Air, type Slices } from "./nature-air";
 
 /** Bốn trường tại một điểm trên mặt đất. */
 export interface Ground {
@@ -78,7 +78,7 @@ function stitch(rings: number, segs: number): number[] {
   return idx;
 }
 
-function landGeometry(shape: LandShape, segs: number, rings: number, rows: number): THREE.BufferGeometry {
+function* landGeometry(shape: LandShape, segs: number, rings: number, rows: number): Slices<THREE.BufferGeometry> {
   const { p, out } = outline(shape.a, shape.b, shape.n, segs);
   const pos: number[] = [];
   const h = (x: number, z: number) => shape.ground(x, z).height;
@@ -90,13 +90,15 @@ function landGeometry(shape: LandShape, segs: number, rings: number, rows: numbe
       const z = p[s]![1] * k;
       pos.push(x, h(x, z), z);
     }
+    if (r % 8 === 7) yield;
   }
   const ARC = 4;
+  const lip = p.map(([x, z]) => h(x * inset, z * inset));
   for (let i = 1; i <= ARC + rows; i++) {
     for (let s = 0; s < segs; s++) {
       const [x, z] = p[s]!;
       const [nx, nz] = out[s]!;
-      const top = h(x * inset, z * inset);
+      const top = lip[s]!;
       const f = Math.min(1, i / ARC) * (Math.PI / 2);
       const pull = BEVEL * (1 - Math.sin(f));
       const edge = top - BEVEL * (1 - Math.cos(f));
@@ -112,12 +114,13 @@ function landGeometry(shape: LandShape, segs: number, rings: number, rows: numbe
 }
 
 /** Tấm trường khoảng cách phủ lên mặt đất: R cỏ, G lối đi, B tuyết, A độ cao. */
-function fieldTexture(shape: LandShape): THREE.DataTexture {
+function* fieldTexture(shape: LandShape): Slices<THREE.DataTexture> {
   const W = 224;
   const H = 144;
   const data = new Uint16Array(W * H * 4);
   const half = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) {
+    if (j % 24 === 23) yield;
     for (let i = 0; i < W; i++) {
       const g = shape.ground(((i + 0.5) / W - 0.5) * 2 * shape.a, ((j + 0.5) / H - 0.5) * 2 * shape.b);
       const k = (j * W + i) * 4;
@@ -140,8 +143,8 @@ export interface Land {
   height(x: number, z: number): number;
 }
 
-export function makeLand(shape: LandShape, air: Air, o: { segs?: number; rings?: number; rows?: number } = {}): Land {
-  const field = fieldTexture(shape);
+export function* makeLand(shape: LandShape, air: Air, o: { segs?: number; rings?: number; rows?: number } = {}): Slices<Land> {
+  const field = yield* fieldTexture(shape);
   const c = shape.colors;
   const uniform = (hex: number) => ({ value: new THREE.Color(hex) });
   const material = airy(craft({ vc: false, rough: 0.9, grain: 0.07, bump: 0, freq: 6, rim: 0.2 }), air, {
@@ -167,6 +170,8 @@ float wob = sin(vObj.x * 3.1 + vObj.z * 2.3) * .5 + sin(vObj.x * 7.3 - vObj.z * 
 // mặt trên
 vec3 bare = mix(uBare, uRock, smoothstep(.35, .75, fd.a - max(uSpan.z, .9) + wob * .06));
 bare = mix(bare, bare * vec3(.72, .8, .82), soft(uSpan.z - fd.a + .02, .05));
+// đáy nước sơn xanh dần theo độ sâu: nước giữ được trong veo mà vật bên trong vẫn nổi rõ màu
+bare = mix(bare, vec3(.32, .66, .74), .8 * smoothstep(.08, .8, uSpan.z - fd.a));
 vec3 turf = mix(uGrassA, uGrassB, smoothstep(-.55, .7, sin(vObj.x * 1.1 + 1.7) * sin(vObj.z * 1.6 + vObj.x * .5) + gN * .35));
 vec3 top = mix(bare, turf, soft(fd.r + gN * .07, .022));
 top *= 1. - .22 * smoothstep(.09, .0, abs(fd.r + gN * .07 + .05)) * step(fd.r, .02);
@@ -175,16 +180,18 @@ top = mix(top, vec3(.95, .96, .98), soft(fd.b + gN * .06, .025));
 // vách cắt: thảm cỏ rủ xuống, rồi tới các lớp đất
 float s1 = down - (.52 + .07 * wob), s2 = down - (1.02 + .08 * wob);
 vec3 cut = mix(mix(uSoilA, uSoilB, soft(s1, .03)), uSoilC, soft(s2, .03));
-float hang = (fd.r > 0. ? .15 : .1) + .035 * sin(vObj.x * 6.3 + vObj.z * 5.) + .02 * sin(vObj.x * 13. - vObj.z * 11.);
+float hang = mix(.1, .15, soft(fd.r, .16)) + .035 * sin(vObj.x * 6.3 + vObj.z * 5.) + .02 * sin(vObj.x * 13. - vObj.z * 11.);
 float under = down - hang;
 cut *= 1. - .38 * smoothstep(.16, .0, under);
 diffuseColor.rgb *= mix(top, cut, soft(under, .012));`,
     },
   });
-  const mesh = new THREE.Mesh(landGeometry(shape, o.segs ?? 136, o.rings ?? 30, o.rows ?? 5), material);
+  // tấm trường nằm trong uniform nên disposeTree không thấy: đi theo vật liệu của nó
+  material.addEventListener("dispose", () => field.dispose());
+  const mesh = new THREE.Mesh(yield* landGeometry(shape, o.segs ?? 136, o.rings ?? 30, o.rows ?? 5), material);
   mesh.receiveShadow = true;
   // đổ bóng bằng bản lưới thưa hơi lún xuống: rẻ bằng một phần mười, và không tự đổ sọc lên mặt đất
-  const caster = new THREE.Mesh(landGeometry(shape, 56, 15, 1).translate(0, -0.04, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  const caster = new THREE.Mesh((yield* landGeometry(shape, 56, 15, 1)).translate(0, -0.04, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   caster.castShadow = true;
   caster.userData.ghost = true;
   caster.raycast = () => {};
@@ -219,6 +226,9 @@ export function makeWater(shape: LandShape, land: Land, air: Air, tint: { shallo
   g.computeVertexNormals();
   const spark = { value: 0 };
   const stir = { value: 0.35 };
+  /** Vùng nước bé chọn được: tâm x, z và nửa bề ngang, dọc; `call` = độ hiện, độ mời. */
+  const pool = { value: new THREE.Vector4(0, 0, 1, 1) };
+  const call = { value: new THREE.Vector2() };
   const material = airy(craft({ vc: false, rough: 0.16, grain: 0, bump: 0, rim: 0.12, rimColor: 0xd8f6ff, env: 1.5 }), air, {
     bare: true,
     extra: {
@@ -228,12 +238,15 @@ export function makeWater(shape: LandShape, land: Land, air: Air, tint: { shallo
         uSpan: { value: V(shape.a * 2, shape.b * 2, level) },
         uShallow: { value: new THREE.Color(tint.shallow) },
         uDeep: { value: new THREE.Color(tint.deep) },
+        uEdge: { value: shape.n },
         uClear: { value: tint.clear },
         uWall: { value: tint.wall },
         uSpark: spark,
         uStir: stir,
+        uPool: pool,
+        uCall: call,
       },
-      head: "uniform sampler2D uField; uniform vec3 uSpan, uShallow, uDeep; uniform float uClear, uWall, uSpark, uStir; float wTop; vec2 wSlope;",
+      head: "uniform sampler2D uField; uniform vec3 uSpan, uShallow, uDeep; uniform float uEdge, uClear, uWall, uSpark, uStir; uniform vec4 uPool; uniform vec2 uCall; float wTop, wLoop; vec2 wSlope;",
       color: `vec4 fd = texture2D(uField, vObj.xz / uSpan.xy + .5);
 float depth = max(0., uSpan.z - fd.a);
 wTop = step(uSpan.z - .012, vObj.y);
@@ -243,18 +256,36 @@ float t = uTime * .55;
 wSlope = vec2(cos(vObj.x * 3.1 + vObj.z * 1.7 + t * 2.) + .7 * cos(vObj.x * 5.3 - vObj.z * 4.1 - t * 2.7), cos(vObj.z * 4.3 - vObj.x * 1.3 + t * 1.8) + .7 * cos(vObj.z * 6.7 + vObj.x * 3.7 - t * 2.3)) * uStir;
 float lace = depth - .045 - .02 * sin(uTime * 1.1 + vObj.x * 2. + vObj.z * 3.) - .018 * sin(vObj.x * 9. + vObj.z * 7.);
 float foam = wTop * (smoothstep(.03, .0, lace) * .8 + .35 * smoothstep(.018, .0, abs(lace - .075)));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .98, .97), foam);
+// viền bọt tan trước khi chạm vách cắt, không thò gai trắng ở góc
+vec2 cutAt = pow(abs(vObj.xz) / (uSpan.xy * .5), vec2(uEdge));
+foam *= smoothstep(.97, .82, cutAt.x + cutAt.y);
+wLoop = 0.;
+if (uCall.x > .001) {
+  // chính mặt nước trả lời: vành vàng nằm trên sóng, gợn sáng loang từ giữa ra
+  vec2 off = (vObj.xz - uPool.xy) / uPool.zw;
+  float far = length(off) + .01 * sin(atan(off.y, off.x) * 3. + uTime * 1.7);
+  float px = fwidth(far) * 1.1;
+  float inPool = wTop * uCall.x * smoothstep(1.05, .97, far);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .84, .95), inPool * (.62 + .3 * uCall.y));
+  float wave = abs(fract(far * 2.4 - uTime * .42) - .5) / 2.4;
+  foam = max(foam, inPool * smoothstep(.042 + px, .042 - px, .5 / 2.4 - wave) * smoothstep(.1, .35, far) * smoothstep(1., .8, far) * (.8 + .2 * uCall.y));
+  wLoop = wTop * uCall.x * smoothstep(.075 + px, .075 - px, abs(far - 1.));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .98, .97), foam);
+  foam = max(foam, max(wLoop, inPool * .9));
+} else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .98, .97), foam);
 diffuseColor.a = max(foam, mix(uClear, .93, murk * (wTop > .5 ? 1. : uWall)));`,
       normal: "normal = normalize(normal + (viewMatrix * vec4(wSlope.x, 0., wSlope.y, 0.)).xyz * .055 * wTop);",
       light: `float glint = pow(saturate(dot(reflect(-normalize(cameraPosition - vAir), airN), normalize(uSunAt - vAir))), 26.);
-outgoingLight += vec3(1., .84, .5) * wTop * uSpark * (glint * 1.6 + .06);`,
+outgoingLight += vec3(1., .84, .5) * wTop * uSpark * (glint * 1.6 + .06);
+// cùng màu sơn vàng với các vòng gỗ, không để nắng và trời làm nhạt
+outgoingLight = mix(outgoingLight, vec3(1., .53, .07) * (1. + .35 * uCall.y), wLoop);`,
     },
   });
   material.transparent = true;
   const mesh = new THREE.Mesh(g, material);
   mesh.receiveShadow = true;
   mesh.renderOrder = 4;
-  return { mesh, spark, stir };
+  return { mesh, spark, stir, pool, call };
 }
 
 /** Khay gỗ óc chó tiện liền khối, lòng khay sâu, mép tròn. */

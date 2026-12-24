@@ -10,7 +10,7 @@ export const TONES = [0xdf5b45, 0x3d6fc0, 0x6f9b45, 0xe0932c, 0x8a5fa8] as const
 /** Màu nỉ lót dưới đồ vật, cùng thứ tự với TONES. */
 export const FELTS = [0xd9674f, 0x4f7fc4, 0x7f9f4c, 0xe2a23a, 0x9470b0] as const;
 /** Màu kem sáng hơn 1: chữ, chấm trên mặt đứng (khuất nắng) vẫn ra trắng ngà chứ không xám. */
-export const BRIGHT = (): THREE.Color => new THREE.Color(0xfff6e2).multiplyScalar(1.5);
+export const BRIGHT = (): THREE.Color => new THREE.Color(0xfff6e2).multiplyScalar(2.1);
 export const tone = (i: number): number => TONES[i % TONES.length]!;
 export const felt = (i: number): number => FELTS[i % FELTS.length]!;
 
@@ -27,15 +27,15 @@ export interface Area {
 }
 
 export const AREAS: Record<DeskLayout, Area> = {
-  wide: { cx: 1.75, half: 4.9, z: -0.7, pitch: 0.36, quizPitch: 0.5, annie: { at: V(-4.55, 0, -2.5), yaw: 0.3, scale: 1.3 } },
-  tall: { cx: 0, half: 4.2, z: 0.6, pitch: 0.42, quizPitch: 0.5, annie: { at: V(0, 0, -4.4), yaw: 0, scale: 1.4 } },
-  slim: { cx: 0, half: 3.45, z: 0.6, pitch: 0.42, quizPitch: 0.5, annie: { at: V(0, 0, -4), yaw: 0, scale: 1.25 } },
+  wide: { cx: 1.75, half: 4.9, z: -0.7, pitch: 0.36, quizPitch: 0.54, annie: { at: V(-4.55, 0, -2.5), yaw: 0.3, scale: 1.3 } },
+  tall: { cx: 0, half: 4.2, z: 0.6, pitch: 0.42, quizPitch: 0.54, annie: { at: V(0, 0, -4.4), yaw: 0, scale: 1.4 } },
+  slim: { cx: 0, half: 3.45, z: 0.6, pitch: 0.42, quizPitch: 0.54, annie: { at: V(0, 0, -4), yaw: 0, scale: 1.25 } },
 };
 
-/** Máy dọc, đồ cao (kệ, đồng hồ): Annie đứng cạnh thay vì đứng sau, kẻo bị che mất mặt. */
+/** Máy dọc, đồ cao (kệ, đồng hồ, một vật lớn): Annie đứng cạnh thay vì đứng sau, kẻo bị che mất mặt. */
 export const BESIDE: Record<"tall" | "slim", Area> = {
-  tall: { cx: 1.55, half: 2.75, z: 0.4, pitch: 0.34, quizPitch: 0.5, annie: { at: V(-2.75, 0, -1.4), yaw: 0.3, scale: 1.2 } },
-  slim: { cx: 1.4, half: 2.2, z: 0.4, pitch: 0.34, quizPitch: 0.5, annie: { at: V(-2.2, 0, -1.4), yaw: 0.3, scale: 1 } },
+  tall: { cx: 1.55, half: 2.75, z: 0.4, pitch: 0.34, quizPitch: 0.54, annie: { at: V(-2.75, 0, -1.4), yaw: 0.3, scale: 1.2 } },
+  slim: { cx: 1.4, half: 2.2, z: 0.4, pitch: 0.34, quizPitch: 0.54, annie: { at: V(-2.2, 0, -1.4), yaw: 0.3, scale: 1 } },
 };
 
 export function stageMaterials() {
@@ -69,6 +69,13 @@ export interface Show {
   beat(i: number, count: number): void;
   /** Đếm / điểm lại từng món sau khi bé trả lời. */
   recount(): void;
+  /**
+   * Gọi lúc mở câu đố: cất những món sắp xuất hiện lại ở hàng đáp án, để mỗi vật chỉ có MỘT bản trên bàn.
+   * Trả về hộp của phần còn lại; null = giữ nguyên.
+   */
+  makeRoom?(answers: readonly string[]): THREE.Box3 | null;
+  /** Cỡ tương đối 0..1 của một vật khi làm đáp án: kiến không thể to bằng voi. */
+  relative?(prop: string): number;
   touchables?(): DeskTouchable[];
   tick?(t: number, dt: number): void;
   /** Việc dọn riêng (font đang nạp...); hình học và vật liệu đạo diễn đã lo. */

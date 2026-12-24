@@ -52,7 +52,7 @@ function buildTray(h: Hand, count: number, rows: number, cell: number, color: nu
     for (let c = 0; c < here; c++) {
       const x = (c - (cols - 1) / 2) * cell;
       // vết lõm tròn: món đi rồi vẫn thấy chỗ trống
-      cloth.add(lathe([[0.0001, 0.006], [cell * 0.3, 0.006], [cell * 0.345, 0.012], [cell * 0.36, 0]], 34, false), new THREE.Color(color).multiplyScalar(0.62).getHex(), { p: [x, top + 0.043, z] });
+      cloth.add(lathe([[cell * 0.36, 0], [cell * 0.345, 0.012], [cell * 0.3, 0.006], [0.0001, 0.006]], 34, false), new THREE.Color(color).multiplyScalar(0.62).getHex(), { p: [x, top + 0.043, z] });
       seats.push(V(x, top + 0.052, z));
     }
   });
@@ -80,7 +80,8 @@ function trays(h: Hand, split: boolean): Show {
   const group = new THREE.Group();
   const total = script.groups.reduce((n, g) => n + g.count, 0);
   const narrow = h.ctx.layout === "slim";
-  const rows = total <= (narrow ? 4 : 6) ? 1 : total <= (narrow ? 10 : 16) ? 2 : total <= 15 ? 3 : 4;
+  // máy ngang luôn tối đa hai hàng: 10 thành 5 trên 5, dễ đếm hơn 3-3-3-1
+  const rows = h.ctx.layout === "wide" && total > 6 ? 2 : total <= (narrow ? 4 : 6) ? 1 : total <= (narrow ? 10 : 16) ? 2 : total <= 15 ? 3 : 4;
   const cols = script.groups.map((g) => Math.ceil(g.count / rows));
   const allCols = cols.reduce((a, b) => a + b, 0);
   const n = script.groups.length;
@@ -283,7 +284,7 @@ function plates(h: Hand): Show {
         return [Math.cos(a) * rr, Math.sin(a) * rr];
       })
     : DICE[each - 1]!.map(([x, z]) => [(x / (each === 5 ? 2.75 : 2.2)) * 0.98, (z / 2.2) * 0.92]);
-  const size = R * (ring ? 0.46 : [1.15, 0.86, 0.78, 0.76, 0.52][each - 1]!);
+  const size = R * (ring ? 0.46 : [1.15, 0.82, 0.72, 0.7, 0.5][each - 1]!);
 
   const lineGap = R * 2.15;
   const front = area.z + ((lines - 1) * lineGap) / 2 + (lines === 1 ? 0.3 : 0.4);
@@ -305,12 +306,14 @@ function plates(h: Hand): Show {
 
   // cả đống chờ sẵn ở khay phía sau, rồi phát từng cái một ra đĩa
   const heapZ = front - (lines - 1) * lineGap - R;
-  const heapCols = Math.min(total, h.ctx.layout === "slim" ? 7 : 10);
+  // hai hàng bằng nhau khi đông, để không có vài món lẻ đứng chen phía trước
+  const heapCols = total <= (h.ctx.layout === "slim" ? 6 : 8) ? total : Math.ceil(total / (h.ctx.layout === "slim" && total > 14 ? 3 : 2));
   const heapRows = Math.ceil(total / heapCols);
-  const heapStep = Math.min(0.9, (area.half * 2 - 0.4) / heapCols);
+  const heapStep = Math.min(1.15, (area.half * 2 - 0.4) / heapCols);
+  const heapLane = heapStep * 0.86;
   const board = new THREE.Group();
   const bw = heapCols * heapStep + 0.4;
-  const bd = heapRows * 0.62 + 0.45;
+  const bd = heapRows * heapLane + 0.35;
   new Parts().add(rbox(bw, 0.16, bd, 0.07, 4), C.oakLight, { p: [0, 0.08, 0] }).mesh(M.wood, board);
   new Parts().add(rbox(bw - 0.2, 0.05, bd - 0.2, 0.024, 3), felt(3), { p: [0, 0.165, 0] }).mesh(M.felt, board, false);
   contact(board, [[0.02, 0.04, bw * 0.55, bd * 0.68, 0.58]]);
@@ -322,7 +325,7 @@ function plates(h: Hand): Show {
     const a = Actor.crowd(script.groups[0]!.prop, size, total);
     const row = Math.floor(i / heapCols);
     const here = Math.min(heapCols, total - row * heapCols);
-    a.at(area.cx + ((i % heapCols) - (here - 1) / 2) * heapStep, 0.19, board.position.z + (row - (heapRows - 1) / 2) * 0.62).hide();
+    a.at(area.cx + ((i % heapCols) - (here - 1) / 2) * heapStep, 0.19, board.position.z + (row - (heapRows - 1) / 2) * heapLane).hide();
     a.body.position.y = 0;
     group.add(a.root);
     return a;
@@ -410,7 +413,8 @@ function shelf(h: Hand): Show {
   // cột đứng ngăn các nhóm, đầu bo tròn
   const post = (i: number) => -width / 2 + 0.08 + i * (bay + 0.16);
   for (let i = 0; i <= n; i++) wood.add(rbox(0.16, height + 0.14, depth, 0.07, 4), C.oakLight, { p: [post(i), (height + 0.14) / 2, 0] }, 0.05);
-  wood.add(rbox(width + 0.24, 0.16, depth + 0.16, 0.075, 4), C.oak, { p: [0, height + 0.2, 0] });
+  // mái đưa ra trước để nắng không lọt thành vệt vuông ở góc ngăn trên cùng
+  wood.add(rbox(width + 0.24, 0.16, depth + 0.5, 0.075, 4), C.oak, { p: [0, height + 0.2, 0.17] });
   for (let t = 1; t < tiers; t++) for (let i = 0; i < n; i++) wood.add(rbox(bay + 0.02, 0.075, depth - 0.1, 0.034, 3), C.oakLight, { p: [post(i) + 0.08 + bay / 2, base + t * cell - 0.02, 0] });
   wood.mesh(M.wood, cabinet);
   // lưng kệ: mỗi cột một màu
@@ -484,7 +488,7 @@ function baskets(h: Hand): Show {
   const items = script.groups.flatMap((g, gi) => (g.items ?? range(g.count).map(() => g.prop)).map((key, k, all) => ({ key, gi, k, of: all.length })));
   // xếp hàng xen kẽ phía trước để không lộ nhóm
   const order = [...items].sort((a, b) => a.k - b.k || b.gi - a.gi);
-  const lineZ = z + r + 1.25;
+  const lineZ = z + r + 1.75;
   const lineStep = Math.min(size * 1.2, (area.half * 2) / items.length);
   const small = Math.min(1, (lineStep * 0.95) / size);
   const actors = order.map((it, i) => {
@@ -495,7 +499,9 @@ function baskets(h: Hand): Show {
   const seat = (it: { gi: number; k: number; of: number }) => {
     if (it.of === 1) return spots[it.gi]!.clone().add(V(0, 0.3, 0.05));
     const spot = DICE[Math.min(5, it.of) - 1]![it.k]!;
-    return spots[it.gi]!.clone().add(V((spot[0] / 2.55) * r * (it.of === 2 ? 1.15 : 1), 0.3, (spot[1] / 2.9) * r));
+    // con ngồi sau được kê cao hơn, nhìn qua đầu các bạn phía trước vẫn thấy
+    const lift = it.of > 2 && spot[1] < 0 ? size * 0.34 : 0;
+    return spots[it.gi]!.clone().add(V((spot[0] / 2.4) * r * (it.of === 2 ? 1.15 : 1), 0.3 + lift, (spot[1] / 2.9) * r));
   };
   let lined = false;
   const home = new Set<number>();

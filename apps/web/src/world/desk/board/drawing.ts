@@ -4,12 +4,12 @@
  */
 import * as THREE from "three";
 import type { HowtoGuide } from "@/howto/schema";
-import { V, contact, disposeTree, mix, ss } from "../kit";
+import { V, disposeTree, mix, ss } from "../kit";
 import type { DeskSet, DeskSetContext, DeskTouchable } from "../set";
 import type { DeskShot } from "../types";
 import { DemoClock, STILL_MS, planDrawing, type DrawPlan } from "./demo";
 import { InkPage, paperMap } from "./inkPage";
-import { BOARD_PLANS, CRAYON, GlowDot, crayonStick, disposeMaterials, grownUpHand, holesFor, makeMaterials, sketchbook } from "./props";
+import { BOARD_PLANS, CRAYON, GlowDot, HelperPair, crayonStick, disposeMaterials, holesFor, makeMaterials, sketchbook } from "./props";
 import { boundsOfGuide, pointAt, strokesFor, type InkStroke } from "./strokes";
 
 type BoardShot = Extract<DeskShot, { type: "board" }>;
@@ -54,20 +54,9 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
   const restTurn = new THREE.Quaternion().setFromUnitVectors(UP, V(1, 0.012, 0).normalize());
   const holdTurn = new THREE.Quaternion().setFromUnitVectors(UP, HOLD);
 
-  let hand: THREE.Group | null = null;
-  let reach = 0;
-  function setAdult(on: boolean) {
-    if (on && !hand) {
-      hand = new THREE.Group();
-      hand.position.set(plan.book.x - W * 0.28, 0, plan.book.z + 6);
-      const palm = grownUpHand(m, ctx.layout === "wide" ? 8 : 20);
-      palm.position.set(0, 0, -4.35);
-      hand.add(palm);
-      contact(palm, [[0.1, -0.2, 0.95, 1.2, 0.6], [0, 1.6, 0.8, 1.2, 0.4]]);
-      group.add(hand);
-    }
-    if (hand) hand.userData.on = on;
-  }
+  const pair = new HelperPair(m, plan.annie.scale);
+  pair.group.position.set(plan.book.x - W * 0.3, 0, ctx.layout === "wide" ? 1.7 : plan.annie.at[2]);
+  group.add(pair.group);
 
   let guide: HowtoGuide = shot.guide;
   let state = shot;
@@ -83,7 +72,7 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
   const allInk = () => fresh.reduce((n, s) => n + s.length * page.unit, 0);
 
   function load(target: InkPage, s: BoardShot) {
-    target.fit(boundsOfGuide(s.guide), 0.55, 0.72);
+    target.fit(boundsOfGuide(s.guide));
     const { old, fresh: next } = strokesFor(s.guide, s.from, s.to);
     target.setStrokes(old, next);
     return next;
@@ -122,7 +111,6 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
   if (drawable(guide)) fresh = load(page, shot);
   finishTurn();
   settle();
-  setAdult(shot.adult);
   if (shot.cue !== null) startDemo(shot.cue);
 
   // ---------------------------------------------------------------- mỗi khung hình
@@ -214,13 +202,7 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
       if (state.turn === "child") ctx.annie.lookAt(null);
       else ctx.annie.lookAt(book.board.localToWorld(world.set(0, H * 0.5, 0)));
     }
-    if (hand) {
-      const goal = hand.userData.on ? 1 : 0;
-      reach = ctx.still ? goal : reach + (goal - reach) * (1 - Math.exp(-dt * 4));
-      hand.visible = reach > 0.01;
-      hand.children[0]!.position.z = mix(1.5, -4.35, reach);
-      if (!ctx.still) hand.children[0]!.position.y = 0.012 * Math.sin(t * 1.6);
-    }
+    pair.tick(state.adult, t, dt, ctx.still);
   }
 
   function update(next: DeskShot): boolean {
@@ -231,7 +213,6 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
     const cue = next.cue !== null && next.cue !== state.cue ? next.cue : null;
     state = next;
     guide = next.guide;
-    setAdult(next.adult);
     if (moved) {
       clock.stop();
       settle();
@@ -242,11 +223,13 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
         page.mesh.castShadow = false;
         spare.mesh.visible = true;
         spare.mesh.castShadow = true;
+        // tờ đang lật cong sát chính nó: nhận bóng sẽ thành sọc
+        spare.mesh.receiveShadow = false;
         spare.mesh.position.z = book.hang.z + 0.012;
         turnFor = TURN_MS;
       }
       fresh = load(page, next);
-      page.mesh.visible = true;
+      page.mesh.visible = page.mesh.receiveShadow = true;
       if (cue === null) settle();
     }
     if (cue !== null) startDemo(cue);

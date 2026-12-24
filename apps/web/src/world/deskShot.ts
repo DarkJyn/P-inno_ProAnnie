@@ -3,6 +3,7 @@
  * Hàm THUẦN: không React, không three, không DOM.
  */
 import type { StageScript } from "@proannie/edukit/stage";
+import { DIORAMA_TARGETS } from "../../../../packages/edukit/src/diorama/vocab";
 import { CAT_GUIDE, HOUSE_GUIDE } from "@/howto/drawGuides";
 import { finalizeGuide } from "@/howto/finalize";
 import { STAR_GUIDE } from "@/howto/mockGuides";
@@ -32,6 +33,20 @@ const cache = new Map<string, HowtoGuide | null>();
 export function guideById(id: string): HowtoGuide | null {
   if (!cache.has(id)) cache.set(id, id in RAW ? finalizeGuide(RAW[id as keyof typeof RAW]) : null);
   return cache.get(id) ?? null;
+}
+
+/**
+ * Bé chọn sai vật trong cảnh: các nhịp (từ 1) diễn lại, kết thúc ở nhịp cuối để câu đố đủ vật như cũ.
+ * Rỗng khi câu đố không nằm trong cảnh (khối đáp án đã được đếm lại bởi chính sân khấu).
+ */
+export function replayBeats(script: StageScript | null): number[] {
+  if (script?.quiz?.mode !== "scene") return [];
+  const target = script.quiz.choices.find((c) => c.correct)?.target;
+  const when = (target && DIORAMA_TARGETS[target]?.when) || [];
+  const at = script.beats.findIndex((b) => b.fx?.some((fx) => when.includes(fx))) + 1;
+  const last = script.beats.length;
+  if (!at) return [last];
+  return [...new Set([Math.max(1, at - 1), at]), last];
 }
 
 export interface DeskInput {

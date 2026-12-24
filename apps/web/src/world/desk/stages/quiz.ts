@@ -11,7 +11,9 @@ import type { DeskLayout, DeskTouchable } from "../set";
 import { Actor } from "./actor";
 import { BRIGHT, plinth, tone, type StageMaterials } from "./common";
 import { addNumber, letterFace, numberWidth, pips, type LetterFace } from "./glyphs";
+import { pondling } from "./pondlings";
 import type { Reel } from "./reel";
+import { shapeSolid } from "./solids";
 
 const HINT_AFTER = 2;
 /** [bề ngang khối, khoảng cách tâm] sao cho mỗi khối ≥ 96 px trên máy nhỏ nhất của khổ đó. */
@@ -19,7 +21,9 @@ const ROW: Record<DeskLayout, [number, number]> = { wide: [1.62, 2.35], tall: [1
 
 export class QuizRow {
   readonly group = new THREE.Group();
-  readonly box: THREE.Box3;
+  readonly box = new THREE.Box3();
+  /** Khóa các vật làm đáp án. */
+  readonly props: string[];
   private readonly slots: { actor: Actor; holder: THREE.Group; home: THREE.Vector3; back: number; backGoal: number }[] = [];
   private readonly faces: LetterFace[] = [];
   private readonly spots: DeskTouchable[];
@@ -33,26 +37,30 @@ export class QuizRow {
     M: StageMaterials,
     private readonly reel: Reel,
     layout: DeskLayout,
-    cx: number,
-    z: number,
+    private readonly cx: number,
+    /** Chỗ đứng tạm theo trục z; ai biết mép trước của đồ thì gọi `place` sau. */
+    z = 0,
+    private readonly relative: (prop: string) => number = () => 1,
   ) {
     const list = quiz.choices;
+    this.props = list.flatMap((c) => c.prop ?? []);
     const [width, wanted] = ROW[layout];
     const gap = Math.min(wanted, (ROW[layout][1] * 3) / Math.max(3, list.length));
     const w = Math.min(width, gap - 0.3);
     list.forEach((choice, i) => {
       const x = cx + (i - (list.length - 1) / 2) * gap;
-      const actor = this.build(choice, i, w, M);
+      const actor = this.build(choice, i, w, gap, M);
       const holder = new THREE.Group();
-      holder.position.set(x, 0, z);
+      holder.position.set(x, 0, 0);
       holder.add(actor.root);
       actor.hide();
       this.group.add(holder);
       this.slots.push({ actor, holder, home: holder.position.clone(), back: 0, backGoal: 0 });
     });
-    const half = ((list.length - 1) * gap + w) / 2 + 0.12;
-    const top = Math.max(...this.slots.map((s) => s.actor.size.y), 1);
-    this.box = new THREE.Box3(V(cx - half, 0, z - w * 0.5), V(cx + half, top, z + w * 0.5));
+    const widest = Math.max(w, ...this.slots.map((s) => s.actor.size.x));
+    this.half = ((list.length - 1) * gap + widest) / 2 + 0.12;
+    this.width = w;
+    this.stand(z);
     this.spots = list.map((choice, index) => ({
       id: `choice-${index}`,
       label: choice.label,
@@ -61,7 +69,23 @@ export class QuizRow {
     }));
   }
 
-  private build(choice: StageChoice, i: number, w: number, M: StageMaterials): Actor {
+  private readonly half: number;
+  private readonly width: number;
+
+  /** Đặt hàng đáp án trước đồ: đủ xa để đỉnh khối, nhìn từ góc `pitch`, không che chân đồ phía sau. */
+  place(front: number, pitch: number): void {
+    const top = Math.max(...this.slots.map((s) => s.actor.size.y), 1);
+    // hàng đáp án nằm dưới tâm khung hình nên tia nhìn dốc hơn máy quay một chút
+    this.stand(front + top / Math.tan(pitch + 0.12) + this.width * 0.36 + 0.6);
+  }
+
+  private stand(z: number): void {
+    const top = Math.max(...this.slots.map((s) => s.actor.size.y), 1);
+    for (const s of this.slots) s.holder.position.z = s.home.z = z;
+    this.box.set(V(this.cx - this.half, 0, z - this.width * 0.5), V(this.cx + this.half, top, z + this.width * 0.5));
+  }
+
+  private build(choice: StageChoice, i: number, w: number, gap: number, M: StageMaterials): Actor {
     const g = new THREE.Group();
     const size = V(w, w, w);
     if (choice.number !== undefined) {
@@ -71,16 +95,18 @@ export class QuizRow {
       const p = new Parts().add(rbox(w, h, d, w * 0.13, 4), tone(i), { p: [0, h / 2, 0] }, 0.14);
       const n = choice.number;
       const face = d / 2 + 0.005;
-      const dots = n > 0 ? pips(n, w * 0.8, h * (n > 10 ? 0.4 : 0.34)) : { at: [], r: 0 };
-      const digit = Math.min(h * (n > 10 ? 0.44 : 0.5), (w * 0.8) / numberWidth(n));
-      addNumber(p, n, digit, BRIGHT, [0, h * (n > 0 ? 0.68 : 0.5), face]);
-      for (const [x, y] of dots.at) p.add(sph(1, 16, 10), BRIGHT, { p: [x, h * 0.245 + y, face - dots.r * 0.12], s: [dots.r, dots.r, dots.r * 0.5] });
+      const dots = n > 0 ? pips(n, w * (n > 10 ? 0.88 : 0.8), h * (n > 10 ? 0.44 : 0.34)) : { at: [], r: 0 };
+      const digit = Math.min(h * (n > 10 ? 0.38 : 0.5), (w * 0.8) / numberWidth(n));
+      addNumber(p, n, digit, BRIGHT, [0, h * (n > 10 ? 0.735 : n > 0 ? 0.68 : 0.5), face]);
+      for (const [x, y] of dots.at) p.add(n > 8 ? sph(1, 12, 6) : sph(1, 16, 10), BRIGHT, { p: [x, h * (n > 10 ? 0.3 : 0.245) + y, face - dots.r * 0.12], s: [dots.r, dots.r, dots.r * 0.5] });
       p.mesh(M.paint, g);
     } else if (choice.glyph) {
       const d = w * 0.8;
-      size.set(w, w, d);
-      new Parts().add(rbox(w, w, d, w * 0.13, 5), tone(i), { p: [0, w / 2, 0] }, 0.14).add(rbox(w * 0.8, w * 0.8, 0.08, 0.036, 3), () => new THREE.Color(0xfdf0d4).multiplyScalar(1.22), { p: [0, w / 2, d / 2] }).mesh(M.paint, g);
-      const f = letterFace(choice.glyph, w * 0.8, w * 0.8, "#2c3550");
+      // tiếng dài ("trường") thì khối rộng thêm, chữ mới đủ to để đọc
+      const bw = [...choice.glyph].length > 3 ? Math.max(w, Math.min(gap - 0.25, w * 1.3)) : w;
+      size.set(bw, w, d);
+      new Parts().add(rbox(bw, w, d, w * 0.13, 5), tone(i), { p: [0, w / 2, 0] }, 0.14).add(rbox(bw - w * 0.2, w * 0.8, 0.08, 0.036, 3), () => new THREE.Color(0xfdf0d4).multiplyScalar(1.5), { p: [0, w / 2, d / 2] }).mesh(M.paint, g);
+      const f = letterFace(choice.glyph, bw - w * 0.2, w * 0.8, "#2c3550");
       f.mesh.position.set(0, w / 2, d / 2 + 0.046);
       g.add(f.mesh);
       this.faces.push(f);
@@ -90,7 +116,8 @@ export class QuizRow {
       const p = new Parts();
       plinth(p, r, base, tone(i));
       p.mesh(M.wood, g);
-      const thing = makeProp(choice.prop ?? "gift", { size: w * 0.98 });
+      const key = choice.prop ?? "gift";
+      const thing = shapeSolid(key, w * 0.98, M) ?? pondling(this.quiz, choice, w * 0.94) ?? makeProp(key, { size: w * 1.06 * this.relative(key) });
       thing.group.position.y = base + 0.02;
       g.add(thing.group);
       size.set(Math.max(r * 2, thing.size.x), base + thing.size.y, Math.max(r * 2, thing.size.z));
@@ -124,12 +151,12 @@ export class QuizRow {
     if (correct) {
       this.solved = true;
       this.hintAt = 0;
-      this.slots.forEach((s, i) => (s.backGoal = i === index ? -0.25 : 0.7));
+      this.slots.forEach((s, i) => (s.backGoal = i === index ? -0.25 : 0.35));
       this.reel.push(slot.actor.hop(0.5, 0.85), slot.actor.hop(0.42, 0.5));
       return true;
     }
     slot.actor.shake();
-    slot.backGoal = 0.6;
+    slot.backGoal = 0.3;
     if (++this.wrong >= HINT_AFTER) this.hintAt = 1e-6;
     return false;
   }

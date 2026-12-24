@@ -2,9 +2,12 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { CameraRig, cornersOf, fitCamera } from "@/world/desk/camera";
+import { gripGeometry } from "@/world/desk/annieParts/bodyShape";
+import { createDeskAnnie } from "@/world/desk/annie";
 import { findSpot } from "@/world/desk/controls";
-import { MIN_TOUCH, hull, layoutOf, lipHeight, overlapDepth, tidyHotspots } from "@/world/desk/layout";
-import { qualityFor } from "@/world/desk/quality";
+import { thinShadows } from "@/world/desk/kit";
+import { LIP_PAD, MIN_TOUCH, hull, layoutOf, lipHeight, lipInset, overlapDepth, tidyHotspots } from "@/world/desk/layout";
+import { BUDGET, createLoadMeter, createQuality, qualityFor, sharpRatio } from "@/world/desk/quality";
 import type { DeskHotspot } from "@/world/desk/types";
 
 const SCREENS = [[1280, 800], [1024, 768], [800, 1280], [390, 844], [1920, 1080], [844, 390]] as const;
@@ -15,6 +18,11 @@ describe("khung hình bàn học", () => {
     expect(layoutOf(800, 1280)).toBe("tall");
     expect(layoutOf(390, 844)).toBe("slim");
     for (const [w, h] of SCREENS) expect(lipHeight(w, h)).toBeGreaterThanOrEqual(64);
+  });
+
+  it("rãnh câu nói: điện thoại sát hai mép, vẫn đủ rộng cho chữ sau khi lùi vào", () => {
+    expect(lipInset(390)).toBe(14);
+    for (const [w] of SCREENS) expect(w - 2 * (lipInset(w) + LIP_PAD)).toBeGreaterThan(w * 0.68);
   });
 
   it("máy quay thấy trọn mọi điểm, đúng trong lề, và đứng sát nhất có thể", () => {
@@ -88,5 +96,78 @@ describe("thang chất lượng", () => {
     expect(qualityFor(1, 2).shadowSize).toBeLessThan(qualityFor(0, 2).shadowSize);
     expect(qualityFor(3, 2).pixelRatio).toBe(1.25);
     expect(qualityFor(3, 1).pixelRatio).toBe(1);
+  });
+
+  it("màn hình thưa điểm ảnh được vẽ dư, có trần diện tích, không bao giờ dưới độ nét gốc", () => {
+    expect(sharpRatio(1, 0, 1280 * 800)).toBe(2);
+    expect(sharpRatio(1, 0, 1920 * 1080)).toBeGreaterThan(1.4);
+    expect(sharpRatio(1, 0, 3840 * 2160)).toBe(1);
+    expect(sharpRatio(2, 0, 800 * 1280)).toBe(2);
+    expect(sharpRatio(1, 2, 1280 * 800)).toBe(1);
+  });
+
+  it("máy chậm bỏ phần vẽ dư trước khi giảm bóng", () => {
+    const seen: { pixelRatio: number; shadowSize: number }[] = [];
+    const q = createQuality((x) => seen.push(x));
+    q.resize(1280, 800);
+    for (let i = 0; i < 400; i++) q.sample(50);
+    expect(seen.slice(0, 3).map((x) => [x.pixelRatio, x.shadowSize])).toEqual([[1.5, 2048], [1, 2048], [1, 1024]]);
+  });
+});
+
+describe("ngân sách vẽ", () => {
+  it("đồng hồ giữ khung nặng nhất và báo khi vượt", () => {
+    const m = createLoadMeter();
+    expect(m.add(100, 150_000)).toBe(true);
+    expect(m.add(90, 140_000)).toBe(false);
+    expect(m.over()).toBe(false);
+    m.add(80, BUDGET.triangles + 1);
+    expect(m.text()).toBe(`100 lệnh, ${BUDGET.triangles + 1} tam giác VƯỢT`);
+    m.reset();
+    expect(m.over()).toBe(false);
+  });
+
+  it("bóng đổ vẽ lưới thưa rồi trả lại lưới đầy đủ", () => {
+    const g = new THREE.SphereGeometry(1, 64, 48);
+    const full = g.index!.count;
+    const m = new THREE.Mesh(g);
+    m.castShadow = true;
+    thinShadows(m);
+    const draw = (k: "onBeforeShadow" | "onAfterShadow") => (m[k] as unknown as () => void)();
+    expect(g.drawRange).toMatchObject({ start: 0, count: full });
+    draw("onBeforeShadow");
+    expect(g.drawRange.start).toBe(full);
+    expect(g.drawRange.count).toBeLessThan(full * 0.7);
+    expect(g.index!.count).toBe(full + g.drawRange.count);
+    draw("onAfterShadow");
+    expect(g.drawRange).toMatchObject({ start: 0, count: full });
+  });
+
+  it("Annie kể cả bóng chỉ chiếm một phần ba ngân sách", () => {
+    const annie = createDeskAnnie();
+    let sum = 0;
+    annie.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const { drawRange, index } = m.geometry;
+      sum += Math.min(drawRange.count, index!.count) / 3;
+      if (!m.castShadow) return;
+      (m.onBeforeShadow as unknown as () => void)();
+      sum += Math.min(m.geometry.drawRange.count, index!.count) / 3;
+      (m.onAfterShadow as unknown as () => void)();
+    });
+    annie.dispose();
+    expect(sum).toBeLessThan(BUDGET.triangles / 3);
+  }, 30_000);
+});
+
+describe("tay Annie cầm cốc", () => {
+  it("bàn tay ôm sát mà không lún vào thân cốc", () => {
+    const cup = { radius: 0.193, slope: 0.185 };
+    const p = gripGeometry(cup).attributes.position!;
+    let nearest = Infinity;
+    for (let i = 0; i < p.count; i++) nearest = Math.min(nearest, Math.hypot(p.getX(i), p.getZ(i)) - cup.radius - cup.slope * p.getY(i));
+    expect(nearest).toBeGreaterThan(-0.002);
+    expect(nearest).toBeLessThan(0.02);
   });
 });

@@ -1,12 +1,12 @@
-/** Đồ dùng trong bài: cây sáp, sổ vẽ gáy xoắn, giá gỗ, bàn tay ba mẹ, chấm sáng. */
+/** Đồ dùng trong bài: cây sáp, sổ vẽ gáy xoắn, giá gỗ, kéo, đôi búp bê "ba mẹ giúp bé", chấm sáng. */
 import * as THREE from "three";
-import { capsule, ellipsoid, meshField, smin, type Field } from "../annieParts/sdf";
 import { C, Parts, V, canvas, contact, craft, lathe, mix, rbox, ss } from "../kit";
 import type { DeskLayout } from "../set";
 
 /**
  * Bài làm là thứ bé phải nhìn vào: giấy và đồ gấp giữ đúng màu đã chọn. Nắng cam và phép nén sáng kiểu phim (ACES) làm
  * giấy ngà thành nâu, vàng thành xỉn; ở đây chỉ lấy ĐỘ SÁNG của nắng và bóng, giữ một phần tư sắc ấm của phòng.
+ * Độ sáng còn được nén lại: phòng dịu tối khi tới lượt bé thì giấy vẫn trắng, bóng đổ vẫn thấy.
  */
 export function vivid(m: THREE.MeshStandardMaterial, gain = 1.12): THREE.MeshStandardMaterial {
   const base = m.onBeforeCompile;
@@ -19,7 +19,8 @@ export function vivid(m: THREE.MeshStandardMaterial, gain = 1.12): THREE.MeshSta
       `#include <opaque_fragment>
 {
   vec3 light = min(gl_FragColor.rgb / max(diffuseColor.rgb, vec3(.03)), vec3(1.4));
-  vec3 c = diffuseColor.rgb * mix(vec3(dot(light, vec3(.6, .3, .1))), light, .25) * ${gain.toFixed(3)};
+  float lit = max(dot(light, vec3(.6, .3, .1)), .001);
+  vec3 c = diffuseColor.rgb * mix(vec3(1.), light / lit, .25) * pow(lit, .5) * ${gain.toFixed(3)};
   float peak = max(c.r, max(c.g, c.b));
   gl_FragColor.rgb = peak > .8 ? c * (.8 + .2 * (1. - exp((.8 - peak) / .2))) / peak : c;
 }`,
@@ -35,17 +36,19 @@ export const makeMaterials = () => ({
   card: vivid(craft({ rough: 0.9, grain: 0.05, bump: 0.002, rim: 0.14 })),
   cloth: craft({ rough: 0.95, grain: 0.16, freq: 16, bump: 0.004, rim: 0.4 }),
   metal: craft({ rough: 0.3, metal: 0.72, grain: 0, bump: 0, rim: 0.4, rimColor: 0xffc070, env: 1.7, emissive: 0x5b3408, emissiveIntensity: 0.3 }),
-  skin: craft({ rough: 0.62, grain: 0.03, bump: 0, rim: 0.42, rimColor: 0xffb08a }),
+  wax: vivid(craft({ rough: 0.45, grain: 0.04, bump: 0.001, rim: 0.2 }), 1),
 });
 export type Materials = ReturnType<typeof makeMaterials>;
 export const disposeMaterials = (m: Materials) => Object.values(m).forEach((x) => x.dispose());
 
 // ---------------------------------------------------------------- cây sáp
 
+/** Màu sáp của bài vẽ: cây bút, vỏ bút và nét vẽ ra cùng một màu đỏ. */
+export const WAX = 0xe2301c;
 export const CRAYON = { length: 2.35, radius: 0.19 };
 
 /** Cây sáp: mũi (đã mòn tròn) ở gốc toạ độ, thân hướng +y. */
-export function crayonStick(m: Materials, color: number = C.coral, length = CRAYON.length, r = CRAYON.radius): THREE.Group {
+export function crayonStick(m: Materials, color: number = WAX, length = CRAYON.length, r = CRAYON.radius): THREE.Group {
   const g = new THREE.Group();
   const seg = 40;
   const cone = 0.56;
@@ -57,13 +60,13 @@ export function crayonStick(m: Materials, color: number = C.coral, length = CRAY
   );
   const tone = new THREE.Color(color);
   const deep = tone.clone().multiplyScalar(0.8);
-  new Parts().add(wax, (p) => tone.clone().lerp(deep, ss(0.09, 0, p.y) * 0.7)).mesh(m.paint, g);
+  new Parts().add(wax, (p) => tone.clone().lerp(deep, ss(0.09, 0, p.y) * 0.7)).mesh(m.wax, g);
   // vỏ giấy quấn: hai mép dày thật, dải sóng sẫm ở hai đầu nhãn
   const y0 = cone + 0.13;
   const y1 = end - 0.16;
   const R = r * 1.03;
-  const paper = tone.clone().lerp(new THREE.Color(0xfff1d8), 0.86);
-  const band = new THREE.Color(0x4a2a26);
+  const paper = tone.clone().lerp(new THREE.Color(0xffd9c4), 0.1);
+  const band = new THREE.Color(0xfff1dc);
   const label = lathe([[r * 0.95, y0], [R, y0 + 0.008], [R, y1 - 0.008], [r * 0.95, y1]], seg, false);
   new Parts().add(label, () => paper).mesh(m.card, g);
   const stripes = new Parts();
@@ -156,69 +159,86 @@ export function sketchbook(m: Materials, W: number, H: number, legs: number): Sk
   return { group, board, hang: V(0, H, 0.012), holes };
 }
 
-// ---------------------------------------------------------------- bàn tay ba mẹ
+// ---------------------------------------------------------------- ba mẹ giúp bé
 
-/** Bàn tay người lớn úp nhẹ, các ngón hướng -z, cổ tay áo len chạy về +z (khuất sau mép bàn). Gốc ở lòng bàn tay. */
-export function grownUpHand(m: Materials, sleeve = 7, tilt = 0): THREE.Group {
-  const g = new THREE.Group();
-  const fingers: [number, number, number, number][] = [
-    [-0.33, -1.0, 0.13, 0.35],
-    [-0.115, -1.16, 0.14, 0.4],
-    [0.115, -1.1, 0.138, 0.39],
-    [0.33, -0.88, 0.122, 0.33],
-  ];
-  const hand: Field = (x, y, z) => {
-    let d = ellipsoid(x, y - 0.26, z - 0.06, 0.52, 0.2, 0.62);
-    for (const [fx, tip, r, up] of fingers) {
-      const root: [number, number, number] = [fx * 0.98, 0.28, -0.32];
-      const knuckle: [number, number, number] = [fx * 1.1, up, (tip - 0.32) / 2];
-      const a = capsule(x, y, z, root, knuckle, r * 1.12, r * 1.04);
-      const b = capsule(x, y, z, knuckle, [fx * 1.16, r * 0.98, tip], r * 1.04, r * 0.94);
-      d = smin(d, smin(a, b, 0.05), 0.1);
-    }
-    // bên trái màn hình là ngón cái: khép nhẹ, trỏ chếch lên trước
-    const t1 = capsule(x, y, z, [-0.36, 0.24, 0.26], [-0.7, 0.22, -0.1], 0.19, 0.16);
-    const t2 = capsule(x, y, z, [-0.7, 0.22, -0.1], [-0.72, 0.15, -0.46], 0.16, 0.135);
-    d = smin(d, smin(t1, t2, 0.08), 0.16);
-    return smin(d, capsule(x, y, z, [0, 0.3, 0.4], [0, 0.42, 1.3], 0.33, 0.32), 0.24);
-  };
-  const skin = meshField(hand, { min: [-1, -0.05, -1.45], max: [0.72, 0.85, 1.3], cell: 0.05 });
-  const base = new THREE.Color(0xf2b48f);
-  const warm = new THREE.Color(0xe58f73);
-  const nailAt = fingers.map(([fx, tip]) => V(fx * 1.16, 0.2, tip - 0.02));
-  new Parts()
-    .add(skin, (p) => {
-      let k = 0.35 * ss(-0.45, -1.1, p.z);
-      for (const n of nailAt) k += 0.25 * ss(0.22, 0.05, p.distanceTo(n));
-      return base.clone().lerp(warm, Math.min(0.55, k));
-    })
-    .mesh(m.skin, g);
-  const nails = new Parts();
-  for (const [fx, tip, r] of fingers) nails.add(new THREE.SphereGeometry(1, 18, 12), 0xffdcca, { p: [fx * 1.155, r * 1.78, tip + 0.035], r: [-0.42, 0, 0], s: [r * 0.56, r * 0.2, r * 0.7] });
-  nails.mesh(m.paint, g, false);
-  // cổ tay áo len gân và ống tay
-  const cuff = new THREE.CylinderGeometry(0.5, 0.47, 0.62, 72, 6, false);
-  const ribs = cuff.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < ribs.count; i++) {
-    const a = Math.atan2(ribs.getZ(i), ribs.getX(i));
-    const q = Math.hypot(ribs.getX(i), ribs.getZ(i));
-    if (q < 0.1) continue;
-    const roll = 1 - 0.1 * Math.pow(Math.abs(ribs.getY(i)) / 0.31, 6);
-    const k = roll * (1 + 0.035 * Math.cos(a * 18));
-    ribs.setX(i, ribs.getX(i) * k);
-    ribs.setZ(i, ribs.getZ(i) * k);
+/** Một búp bê gỗ: thân tròn trịa, mặt cười. Chân ở gốc toạ độ, mặt hướng +z, cao khoảng 1,6 đơn vị khi `k` = 1. */
+function pegDoll(parts: Parts, x: number, z: number, k: number, cloth: number, hair: number, bun: boolean): void {
+  const at = (px: number, py: number, pz: number) => V(x + px * k, py * k, z + pz * k);
+  const add = (g: THREE.BufferGeometry, color: number, p: THREE.Vector3, s: [number, number, number] = [1, 1, 1], r: [number, number, number] = [0, 0, 0]) =>
+    parts.add(g, color, { p: [p.x, p.y, p.z], s: [s[0] * k, s[1] * k, s[2] * k], r });
+  add(lathe([[0.0001, 0], [0.34, 0], [0.4, 0.04], [0.42, 0.14], [0.39, 0.42], [0.3, 0.7], [0.2, 0.9], [0.0001, 0.95]], 32, true, 3), cloth, at(0, 0, 0));
+  add(new THREE.SphereGeometry(0.38, 30, 20), 0xffd3b0, at(0, 1.17, 0.02), [1, 0.96, 0.96]);
+  // mái tóc là khối tròn lệch ra sau: chân tóc tự thành một đường cong liền
+  add(new THREE.SphereGeometry(0.41, 32, 20), hair, at(0, 1.3, -0.13), [1.02, 0.96, 1]);
+  if (bun) add(new THREE.SphereGeometry(0.17, 22, 14), hair, at(0, 1.74, -0.16));
+  for (const s of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.043, 12, 8), 0x3a2420, at(s * 0.13, 1.2, 0.372), [1, 1.25, 0.6]);
+    add(new THREE.SphereGeometry(0.06, 12, 8), 0xf59c86, at(s * 0.215, 1.1, 0.315), [1, 0.7, 0.4], [0, s * 0.6, 0]);
   }
-  cuff.computeVertexNormals();
-  new Parts()
-    .add(cuff, 0xf6e7ca, { p: [0, 0.5, 1.22], r: [Math.PI / 2 - 0.08, 0, 0] })
-    .mesh(m.cloth, g);
-  // bàn tay nghiêng theo tấm lót (`tilt`) thì ống tay gập lại ở cổ tay để nằm dọc mặt bàn, không chìm xuống gỗ
-  const arm = new THREE.Group();
-  arm.position.set(0, 0.6, 1.72);
-  arm.rotation.x = -tilt;
-  g.add(arm);
-  new Parts().add(new THREE.CapsuleGeometry(0.56, sleeve, 8, 36), 0x6f8f5a, { p: [0, 0, sleeve / 2], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.92] }).mesh(m.cloth, arm);
-  return g;
+  add(new THREE.TorusGeometry(0.075, 0.016, 6, 12, Math.PI * 0.8), 0xa8483c, at(0, 1.13, 0.385), [1, 1, 1], [0.15, 0, Math.PI * 1.1]);
+}
+
+/**
+ * Dấu hiệu "bước này làm cùng ba mẹ": hai búp bê gỗ, người lớn nắm tay em bé. Nhỏ, trọn vẹn trong hình,
+ * đứng ở khoảng bàn trống nên không che bài. Hiện ra bằng một cú nhún.
+ */
+export class HelperPair {
+  readonly group = new THREE.Group();
+  private readonly dolls = new THREE.Group();
+  private shown = 0;
+
+  constructor(m: Materials, private readonly size = 1) {
+    const parts = new Parts();
+    pegDoll(parts, -0.36, 0, 1, 0x5f9a86, 0x5a3426, true);
+    pegDoll(parts, 0.48, 0.1, 0.64, 0xf2b63c, 0x7a4630, false);
+    const arms = new THREE.CatmullRomCurve3([V(-0.1, 0.68, 0.12), V(0.05, 0.47, 0.26), V(0.17, 0.37, 0.3), V(0.27, 0.42, 0.26), V(0.34, 0.47, 0.18)]);
+    parts.add(new THREE.TubeGeometry(arms, 18, 0.062, 10, false), 0xffd3b0);
+    parts.add(new THREE.SphereGeometry(0.092, 14, 10), 0xffd3b0, { p: [0.17, 0.37, 0.3] });
+    parts.mesh(m.paint, this.dolls);
+    this.group.add(this.dolls);
+    contact(this.group, [[-0.36, 0.02, 0.62, 0.56, 0.6], [0.48, 0.12, 0.44, 0.4, 0.55]]);
+    this.group.visible = false;
+  }
+
+  tick(on: boolean, t: number, dt: number, still: boolean): void {
+    const goal = on ? 1 : 0;
+    this.shown = still ? goal : this.shown + (goal - this.shown) * (1 - Math.exp(-dt * 6));
+    if (on && this.shown > 0.995) this.shown = 1;
+    this.group.visible = this.shown > 0.02;
+    if (!this.group.visible) return;
+    const pop = this.shown + 0.28 * Math.sin(Math.PI * this.shown) * (on ? this.shown : 0);
+    this.group.scale.setScalar(this.size * Math.max(0.001, pop));
+    this.dolls.rotation.z = still ? 0 : 0.03 * Math.sin(t * 1.5);
+  }
+}
+
+// ---------------------------------------------------------------- kéo
+
+/** Kéo tròn đầu của bé, đang mở; nằm trong mặt phẳng xy, mũi hướng +y, chốt ở gốc. */
+export function kidScissors(m: Materials): THREE.Group {
+  const kit = new THREE.Group();
+  const metal = new Parts();
+  const grip = new Parts();
+  for (const s of [-1, 1]) {
+    const a = s * 0.2;
+    const blade = new THREE.Shape();
+    blade.moveTo(-0.04 * s, -0.2);
+    blade.lineTo(0.17 * s, -0.12);
+    blade.lineTo(0.15 * s, 1.72);
+    blade.quadraticCurveTo(0.1 * s, 1.95, -0.02 * s, 1.88);
+    blade.lineTo(-0.05 * s, 1.7);
+    blade.closePath();
+    const e = new THREE.ExtrudeGeometry(blade, { depth: 0.05, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.018, bevelSegments: 3, curveSegments: 12 });
+    metal.add(e, 0xe4e6e6, { p: [0, 0, s * 0.05], r: [0, 0, a] });
+    const ring = new THREE.TorusGeometry(0.42, 0.125, 12, 40);
+    const cx = -Math.sin(a) * -1.18 - s * 0.32;
+    grip.add(ring, s > 0 ? C.coral : 0xd94f3a, { p: [cx, -1.2, s * 0.05 + 0.02], s: [0.86, 1.12, 1], r: [0, 0, a * 1.2] });
+    grip.add(new THREE.CapsuleGeometry(0.115, 0.62, 8, 20), s > 0 ? C.coral : 0xd94f3a, { p: [Math.sin(a) * 0.4 - s * 0.02, -0.46, s * 0.05 + 0.02], r: [0, 0, a * 1.5] });
+  }
+  metal.add(lathe([[0.13, -0.16], [0.13, 0.14], [0.1, 0.17], [0.0001, 0.18]], 28, false), 0xe9c98a, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.06] });
+  metal.mesh(m.metal, kit);
+  grip.mesh(m.paint, kit);
+  return kit;
 }
 
 // ---------------------------------------------------------------- chấm sáng
@@ -272,6 +292,6 @@ export interface BoardPlan {
 export const BOARD_PLANS: Record<DeskLayout, BoardPlan> = {
   // Annie đứng bên phải: nắng tới từ trái nên bóng của Annie không bao giờ đổ lên trang
   wide: { page: [6.2, 5.2], book: { x: -1.75, z: 0, legs: 0 }, annie: { at: [3.55, 0, 0.7], yaw: -0.3, scale: 1.02 }, pitch: 0.2 },
-  tall: { page: [5.7, 5.0], book: { x: 0, z: 0, legs: 2.5 }, annie: { at: [1.75, 0, 4.7], yaw: -0.22, scale: 0.84 }, pitch: 0.3 },
-  slim: { page: [5.2, 4.9], book: { x: 0, z: 0, legs: 2.9 }, annie: { at: [1.4, 0, 5.0], yaw: -0.2, scale: 0.88 }, pitch: 0.3 },
+  tall: { page: [6.7, 5.1], book: { x: 0, z: 0, legs: 1.9 }, annie: { at: [1.95, 0, 3.4], yaw: -0.22, scale: 0.68 }, pitch: 0.3 },
+  slim: { page: [5.8, 5.2], book: { x: 0, z: 0, legs: 1.9 }, annie: { at: [1.5, 0, 3.4], yaw: -0.2, scale: 0.68 }, pitch: 0.3 },
 };

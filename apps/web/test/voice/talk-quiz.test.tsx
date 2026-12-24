@@ -16,6 +16,7 @@ class FakeSession implements VoiceSession {
   interrupt = vi.fn();
   beginChildTurn = vi.fn();
   endChildTurn = vi.fn();
+  cancelChildTurn = vi.fn();
   sendText = vi.fn();
   on<K extends keyof VoiceEvents>(ev: K, cb: (p: VoiceEvents[K]) => void) {
     return this.em.on(ev, cb);
@@ -31,7 +32,7 @@ afterEach(() => {
 });
 
 const PLAN = matchMockAnswer("Vì sao trời mưa?").plan!;
-const right = { label: "Hơi nước", correct: true };
+const right = { label: "Đám mây", correct: true };
 const wrong = { label: "Đá", correct: false };
 
 async function answered() {
@@ -85,15 +86,17 @@ describe("useTalk: answerQuiz chỉ gửi một kết quả", () => {
     s.setState("thinking");
     s.setState("speaking");
     s.setState("listening");
-    answer(wrong); // lựa chọn đã thử: không gửi lại
+    answer(wrong); // chạm lại đáp án sai: Annie gợi ý lại
+    s.setState("speaking");
+    s.setState("listening");
     answer(right);
-    expect(s.sendText).toHaveBeenCalledTimes(2);
-    expect(s.sendText).toHaveBeenLastCalledWith("[Bé chọn: Hơi nước — đúng]");
+    expect(s.sendText).toHaveBeenCalledTimes(3);
+    expect(s.sendText).toHaveBeenLastCalledWith("[Bé chọn: Đám mây — đúng]");
     expect(r.result.current.annieState).toBe("happy");
     s.setState("speaking");
     s.setState("listening");
     answer({ label: "Khác", correct: false });
-    expect(s.sendText).toHaveBeenCalledTimes(2);
+    expect(s.sendText).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -104,5 +107,59 @@ describe("useTalk: mic bị chặn", () => {
     s.setState("error");
     act(() => r.result.current.ask("Vì sao trời mưa?"));
     expect(s.start).toHaveBeenLastCalledWith({ mic: false });
+  });
+});
+
+describe("useTalk: đáp án khi cốc đang nghe, khi đứt phiên", () => {
+  it("bỏ lượt đang nghe trước khi gửi (đáp án và món trên bàn)", async () => {
+    const { s, r, answer } = await answered();
+    act(() => s.em.emit("childTurn", true));
+    answer(wrong);
+    expect(s.cancelChildTurn).toHaveBeenCalled();
+    expect(r.result.current.childTurn).toBe(false);
+    expect(s.cancelChildTurn.mock.invocationCallOrder[0]!).toBeLessThan(s.sendText.mock.invocationCallOrder[0]!);
+    act(() => s.em.emit("childTurn", true));
+    act(() => r.result.current.ask("3 cộng 2 bằng mấy?"));
+    expect(r.result.current.childTurn).toBe(false);
+  });
+
+  it("phiên lỗi giữa câu đố: chạm đáp án thì mở lại phiên và khoá được nhả", async () => {
+    const { s, answer } = await answered();
+    s.setState("speaking");
+    answer(wrong);
+    s.setState("error");
+    answer(wrong);
+    expect(s.start).toHaveBeenCalledTimes(1);
+    expect(s.sendText).toHaveBeenCalledTimes(2);
+  });
+
+  it("đang nghĩ thì chỉ nhận một câu hỏi", async () => {
+    const { s, r } = await answered();
+    s.setState("listening");
+    act(() => r.result.current.ask("Vì sao trời mưa?"));
+    s.setState("thinking");
+    act(() => r.result.current.ask("3 cộng 2 bằng mấy?"));
+    expect(s.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it("chọn sai trong cảnh: diễn lại nhịp dẫn tới đáp án rồi về nhịp cuối", async () => {
+    const { s, r, answer } = await answered();
+    s.setState("speaking");
+    s.setState("listening");
+    vi.useFakeTimers();
+    answer(wrong);
+    const seen: (number | null)[] = [];
+    for (const ms of [900, 2100, 2800]) {
+      act(() => void vi.advanceTimersByTime(ms));
+      seen.push(r.result.current.focusStep);
+    }
+    vi.useRealTimers();
+    expect(seen).toEqual([2, 3, 4]);
+  });
+
+  it("server huỷ lời gọi vẽ → cất hình", async () => {
+    const { s, r } = await answered();
+    act(() => s.em.emit("visualCancelled", undefined));
+    expect(r.result.current.plan).toBeNull();
   });
 });

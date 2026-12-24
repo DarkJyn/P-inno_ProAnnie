@@ -4,11 +4,13 @@
  */
 import * as THREE from "three";
 import { C, V, canvas, craft, disposeTree, noiseFill, rng, woodTex } from "./kit";
-import type { Rect } from "./layout";
+import { lipInset, type Rect } from "./layout";
 
 export const WALL_Z = -8.5;
 /** Hướng nắng: từ cửa sổ bên trái, trên cao, hơi chếch về phía bé. */
 const SUN_FROM = V(-13.5, 17, 11.5);
+/** Bán kính vệt nắng thường dùng. */
+const SUN_REACH = 12.5;
 
 /** Vẽ ở độ phân giải thấp rồi phóng lên: mờ mềm mà không cần ctx.filter (Safari không có). */
 function soft(c: CanvasRenderingContext2D, w: number, h: number, scale: number, paint: (s: CanvasRenderingContext2D) => void) {
@@ -192,8 +194,8 @@ export interface Room {
   scene: THREE.Scene;
   sun: THREE.SpotLight;
   environment: THREE.Texture;
-  /** Hướng nắng vào giữa cảnh. */
-  aimSun(center: THREE.Vector3): void;
+  /** Hướng nắng vào giữa cảnh; `spread` = nửa bề sâu của cảnh, vệt nắng toả rộng cho vừa. */
+  aimSun(center: THREE.Vector3, spread?: number): void;
   /** Mức tối phòng 0..1. */
   setDim(dim: number): void;
   dispose(): void;
@@ -208,7 +210,7 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
   const hemi = new THREE.HemisphereLight(0xdcebe6, 0xd08a50, 0.75);
   const fill = new THREE.DirectionalLight(0xffe6cf, 0.75);
   fill.position.set(3, 6, 14);
-  const sun = new THREE.SpotLight(0xffc98c, 5.2, 0, 0.47, 0.3, 0);
+  const sun = new THREE.SpotLight(0xffd3a0, 5.0, 0, 0.47, 0.3, 0);
   sun.map = sunCookie();
   sun.castShadow = true;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -230,7 +232,8 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
     scene,
     sun,
     environment: env.texture,
-    aimSun(center) {
+    aimSun(center, spread = 0) {
+      sun.angle = Math.atan(Math.min(19, Math.max(SUN_REACH, spread * 2.2)) / SUN_FROM.length());
       sun.target.position.copy(center);
       sun.position.copy(center).add(SUN_FROM);
     },
@@ -274,7 +277,7 @@ function lipTexture(w: number, h: number, dpr: number): THREE.CanvasTexture {
     c.fillRect(0, 0, w, h);
 
     // rãnh phay: lòng tối hơn, mép trên đổ bóng, mép dưới hứng sáng
-    const mx = Math.max(14, Math.min(w * 0.12, 150));
+    const mx = lipInset(w);
     const y0 = h * 0.17 + 4;
     const y1 = h - Math.max(7, h * 0.08);
     const rr = Math.min(22, (y1 - y0) / 2);
