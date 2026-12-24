@@ -67,7 +67,8 @@ void eye(vec2 f,float s){
   float px=max(fwidth(e),1e-4);
   float ball=(1.-smoothstep(1.-.75*px,1.+.75*px,e))*vis;
   // lòng mắt: nâu ấm sáng dần xuống dưới, đồng tử sâu, viền sẫm
-  vec2 c=vec2(t,y);
+  // lòng mắt đứng yên, chỉ có mí khép lại che dần: nén cả lòng mắt thì thành ánh nhìn lườm
+  vec2 c=vec2(t,q.y/R.y);
   vec2 g=uGaze.xy*vec2(s,1.)*.16;
   vec3 iris=mix(vec3(.030,.011,.008),vec3(.33,.105,.028),smoothstep(.30,-.95,c.y+.12*t*t));
   float bowl=length((c-vec2(0.,-.42)-g)/vec2(.62,.40));
@@ -77,20 +78,21 @@ void eye(vec2 f,float s){
   iris=mix(iris,vec3(.012,.004,.004),smoothstep(.80,.99,e));
   over(iris,ball); glossy=max(glossy,ball);
   // hai đốm sáng tròn, cùng phía ở cả hai mắt (nắng từ bên trái)
-  vec2 h=vec2(t*s,y)+uGaze.xy*vec2(-.06,-.05);
-  float aspect=R.y*k/R.x;
+  vec2 h=vec2(t*s,c.y)+uGaze.xy*vec2(-.06,-.05);
+  float aspect=R.y/R.x;
   float h1=length((h-vec2(-.30,.37))*vec2(1.,aspect))-.31;
   float h2=length((h-vec2(.34,-.40))*vec2(1.,aspect))-.135;
   float shine=max(edge(h1*R.x),edge(h2*R.x)*.92)*ball*smoothstep(.35,.7,k);
   over(vec3(1.),shine); glow+=vec3(.55)*shine;
-  // mi trên: dày ở giữa, thon hai đầu; đuôi mi hất nhẹ
+  // mi trên: dày ở giữa, thon hai đầu; đuôi mi hất nhẹ khi mở, rũ theo mí khi khép
+  float perk=smoothstep(.35,1.,k);
   vec3 ink=vec3(.022,.008,.007);
   float up=smoothstep(-.40,.60,ye);
-  float th=.155*up*(1.+.25*t);
+  float th=.155*up*(1.+.25*t*perk);
   float lash=smoothstep(1.-.03-px,1.-.03+px,e)*(1.-smoothstep(1.+th-px,1.+th+px,e))*smoothstep(.0,.12,up)*smoothstep(.18,.4,k);
   over(ink,lash); glossy=max(glossy,lash);
   vec2 tip=vec2(R.x*.90,shut*(1.-k)+R.y*k*.50);
-  float fl=min(seg(q,tip,tip+vec2(.052,.040),.02,.005),seg(q,tip+vec2(-.022,.040),tip+vec2(.030,.090),.019,.005));
+  float fl=min(seg(q,tip,tip+vec2(.052,mix(-.022,.040,perk)),.02,.005),seg(q,tip+vec2(-.022,.040)*perk,tip+mix(vec2(.040,-.004),vec2(.030,.090),perk),.019,.005));
   over(ink,edge(fl)*smoothstep(.2,.5,k));
   // mắt nhắm / cười tít: một nét cong đầu tròn
   float tc=clamp(t,-1.,1.), bc=1.-tc*tc;

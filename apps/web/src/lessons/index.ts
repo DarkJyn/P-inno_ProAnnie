@@ -1,6 +1,6 @@
 /** Kho bài Annie làm cùng bé: chỉ việc NGỒI TẠI BÀN trước màn hình (chủ dự án chọn 2026-12-23). Thêm bài: viết file dữ liệu, thêm vào ALL, chạy test/lessons. */
 import type { Lesson } from "@proannie/contracts";
-import { COMMON } from "./common";
+import { COMMON, GUIDES } from "./common";
 import { CAT_LESSON, HOUSE_LESSON } from "./drawing";
 import { STAR_LESSON } from "./star";
 
@@ -23,5 +23,5 @@ export function lessonLines(l: Lesson): string[] {
 
 /** Mọi câu cần thu sẵn (không trùng), kể cả câu chào ghép với lời mở bài. */
 export function allSpokenLines(): string[] {
-  return [...new Set([...Object.values(COMMON), ...ALL.flatMap((l) => [`${COMMON.hello} ${l.intro}`, `${COMMON.helloTalk} ${l.intro}`, ...lessonLines(l)])])];
+  return [...new Set([...Object.values(COMMON), ...Object.values(GUIDES), ...ALL.flatMap((l) => [`${COMMON.hello} ${l.intro}`, `${COMMON.helloTalk} ${l.intro}`, ...lessonLines(l)])])];
 }

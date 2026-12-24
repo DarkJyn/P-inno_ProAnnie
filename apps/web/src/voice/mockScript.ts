@@ -67,7 +67,8 @@ const ENTRIES: Entry[] = [
           kind: "cycle",
           keyIdea: "Ếch lớn lên từ trứng, qua nòng nọc, thành ếch.",
           steps: ["Trứng ếch", "Nòng nọc", "Nòng nọc có chân", "Ếch con", "Ếch trưởng thành"],
-          quiz: { question: "Ếch con lúc nhỏ gọi là gì?", kind: "choose", answer: "Nòng nọc" },
+          // Hỏi một con vật có MỘT đáp án: hai lựa chọn sai không được là giai đoạn khác của chính con ếch.
+          quiz: { question: "Con gì có đuôi, bơi trong nước, rồi mọc chân thành ếch?", kind: "choose", answer: "Nòng nọc", choices: ["Nòng nọc", "Con cá", "Con vịt con"] },
         },
         "Ếch lớn lên kỳ diệu lắm! Bé xem nhé.",
         [
@@ -367,6 +368,15 @@ const QUIZ_RE = /^\[Bé chọn: (.+) — (đúng|sai)\]$/;
 export function parseQuizMessage(text: string): { choice: string; correct: boolean } | null {
   const m = text.trim().match(QUIZ_RE);
   return m ? { choice: m[1]!, correct: m[2] === "đúng" } : null;
+}
+
+/** Sau khi diễn lại cho bé xem: nhờ Annie đọc lại đúng câu đố (một giọng duy nhất). */
+export function quizRepeatMessage(question: string): string {
+  return `[Hỏi lại: ${question}]`;
+}
+
+export function parseQuizRepeat(text: string): string | null {
+  return text.trim().match(/^\[Hỏi lại: (.+)\]$/)?.[1] ?? null;
 }
 
 export function quizReply(choice: string, correct: boolean): string {

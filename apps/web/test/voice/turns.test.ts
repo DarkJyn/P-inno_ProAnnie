@@ -171,7 +171,7 @@ describe("tự gửi khi bé im lặng một chút", () => {
 describe("bỏ lượt, gửi chữ", () => {
   it("cancelChildTurn đóng activity, tắt lượt, bỏ câu trả lời của lượt đó và lời gọi vẽ tới trễ", () => {
     const t = connected();
-    t.internals.session = { sendRealtimeInput: t.sendRealtimeInput, sendToolResponse: vi.fn(), close: vi.fn() };
+    t.internals.session = { sendRealtimeInput: t.sendRealtimeInput, sendClientContent: vi.fn(), sendToolResponse: vi.fn(), close: vi.fn() };
     const shown = vi.fn();
     t.s.on("showVisual", shown);
     t.s.beginChildTurn();
@@ -183,8 +183,9 @@ describe("bỏ lượt, gửi chữ", () => {
     const call = { id: "v1", name: "show_visual", args: { topic: "Mưa", ageBand: "5-6", kind: "cycle", keyIdea: "Nước bay lên" } };
     t.internals.onMessage({ toolCall: { functionCalls: [call] } });
     expect(shown).not.toHaveBeenCalled();
-    // Câu chữ mở lượt mới → lại nghe Annie.
+    // Câu chữ mở lượt mới; server đóng lượt bỏ rồi mới tới lượt này → lại nghe Annie.
     t.s.sendText("Vì sao trời mưa?");
+    t.internals.onMessage({ serverContent: { turnComplete: true } });
     t.internals.onMessage({ toolCall: { functionCalls: [{ ...call, id: "v2" }] } });
     expect(shown).toHaveBeenCalledTimes(1);
   });

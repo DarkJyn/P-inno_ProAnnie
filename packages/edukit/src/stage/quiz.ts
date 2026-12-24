@@ -18,11 +18,21 @@ const UNIT = "(?: (giờ|cái|quả|trái|con|cạnh|góc|phần|bước|màu|ng
 const NUMERIC = new RegExp(`^(\\d+|một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười)${UNIT}$`);
 const EITHER = /(?:^| )(\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười) hay (?:là )?(\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: |$)/;
 
+/** Các tuổi của cùng một con vật. Trứng thuộc cả ba vòng đời. */
+const LIFE_CYCLES: PropKey[][] = [
+  ["egg", "tadpole", "frog"],
+  ["egg", "caterpillar", "cocoon", "chrysalis", "butterfly"],
+  ["egg", "chick", "chicken"],
+];
+/** Phương án sai cho câu hỏi vòng đời: con vật khác hẳn, không nở từ trứng nên không thể đúng lây. */
+const STRANGERS: PropKey[] = ["rabbit", "cat", "pig", "dog", "cow"];
+
 /** Hai vật mà cả hai đều có thể đúng cho cùng một câu hỏi: không đặt cạnh nhau. */
 const CONFUSABLE: PropKey[][] = [
-  ["chicken", "chick"], ["sun", "sunrise", "hot-day"], ["sea", "water-drop", "rain", "glass-water"], ["plant", "sprout", "tree", "seed"],
-  ["thunder", "lightning"], ["cocoon", "chrysalis"], ["moon", "night"], ["cup", "glass-water"], ["boat", "ship"], ["flower", "sunflower"],
-  ["cake", "cookie", "bread", "pizza"], ["square", "rectangle"], ["leg", "foot"], ["hand", "arm"], ["ball", "balloon"], ["tadpole", "frog"],
+  ...LIFE_CYCLES,
+  ["sun", "sunrise", "hot-day"], ["sea", "water-drop", "rain", "glass-water"], ["plant", "sprout", "tree", "seed"],
+  ["thunder", "lightning"], ["moon", "night"], ["cup", "glass-water"], ["boat", "ship"], ["flower", "sunflower"],
+  ["cake", "cookie", "bread", "pizza"], ["square", "rectangle"], ["leg", "foot"], ["hand", "arm"], ["ball", "balloon"],
 ];
 const confusable = (a: PropKey, b: PropKey) => a === b || CONFUSABLE.some((g) => g.includes(a) && g.includes(b));
 
@@ -36,6 +46,8 @@ const PEERS: PropKey[][] = [
 ];
 /** Câu hỏi so sánh, thứ tự hay đặc điểm: nhiều vật cùng nhóm cũng đúng được. */
 const OPEN_QUESTION = /(^| )(biết|sống|ăn|bay|bơi|hơn|nhất|nhiều|ít|trước|sau|đầu tiên|cuối|thích)( |$)/;
+/** Trong câu hỏi vòng đời, từ chỉ thứ tự ("đầu tiên", "sau cùng") không làm con vật khác thành đúng. */
+const OPEN_TRAIT = /(^| )(biết|sống|ăn|bay|bơi|hơn|nhất|nhiều|ít|thích)( |$)/;
 
 /** Xoay vòng ổn định theo câu hỏi để đáp án đúng không luôn đứng đầu. */
 function shuffle<T>(list: T[], seed: string): T[] {
@@ -148,7 +160,12 @@ export function buildQuiz(plan: VisualPlan, scene: QuizScene, badMath: boolean):
     };
     for (const g of given) add(nounOf(g), g);
     for (const k of scene.onStage) add(k);
-    if (!picked.length && !OPEN_QUESTION.test(asked)) {
+    // hỏi về vòng đời: đáp án có tuổi khác của chính nó trên sân khấu hoặc ngay trong câu hỏi
+    const around = [...scene.onStage, ...hitsIn(tokens(question)).map((h) => h.key)];
+    const lifeCycle = LIFE_CYCLES.some((c) => c.includes(noun) && around.some((k) => k !== noun && c.includes(k)));
+    if (lifeCycle) {
+      if (!OPEN_TRAIT.test(asked)) for (const k of shuffle(STRANGERS, question)) add(k);
+    } else if (!picked.length && !OPEN_QUESTION.test(asked)) {
       const peers = PEERS.find((p) => p.includes(noun)) ?? [];
       // lấy các vật đứng sau đáp án trong nhóm, ổn định giữa các lần chạy
       const from = peers.indexOf(noun);

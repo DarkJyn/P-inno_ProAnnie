@@ -2,10 +2,14 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { Beat } from "@proannie/edukit/stage";
-import { clearest } from "@/world/desk/stages/nature";
+import { clearest, createNature, hoopAround } from "@/world/desk/stages/nature";
 import type { Slices } from "@/world/desk/stages/nature-air";
 import { Workshop } from "@/world/desk/stages/nature-build";
 import { askAfter, moodAt } from "@/world/desk/stages/nature-plan";
+
+/** Đủ cho các hàm vẽ vân gỗ chạy ở Node: mọi lệnh vẽ đều bỏ qua. */
+const paper: unknown = new Proxy(() => paper, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : paper), set: () => true });
+(globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => paper }) };
 
 const beat = (...fx: string[]): Beat => ({ items: [], fx });
 
@@ -43,6 +47,64 @@ describe("chọn vật để khoanh", () => {
   it("ba vật trở xuống thì giữ nguyên", () => expect(clearest([at("a", 0), at("b", 0.1, true)])).toHaveLength(2));
 });
 
+describe("vòng ôm đám mây", () => {
+  const puff = [[-1, 0], [1, 0], [0, 0.6], [0, -0.4], [0.9, -0.3]].map(([x, y]) => new THREE.Vector3(3 + x!, 5 + y!, 0));
+  const inside = (eye: THREE.Vector3 | null) => {
+    const f = hoopAround(puff, 0.25, eye);
+    return puff.every((p) => {
+      const k = eye ? (0.25 - eye.z) / (p.z - eye.z) : 1;
+      const at = eye ? [eye.x + (p.x - eye.x) * k, eye.y + (p.y - eye.y) * k] : [p.x, p.y];
+      return Math.abs((at[0]! - f.x) / f.rx) ** 2.5 + Math.abs((at[1]! - f.y) / f.ry) ** 2.5 < 0.97;
+    });
+  };
+  it("vật nằm trọn trong vòng, kể cả khi máy quay nhìn chéo", () => {
+    expect(inside(null)).toBe(true);
+    expect(inside(new THREE.Vector3(-2, 7, 16))).toBe(true);
+  });
+});
+
+describe("chọn sai thì xem lại", () => {
+  const choices = [
+    { label: "Mặt Trời", correct: false, target: "sun" },
+    { label: "Đám mây", correct: true, target: "cloud" },
+    { label: "Biển", correct: false, target: "sea" },
+  ];
+  const story = ["sun_shine", "evaporate", "cloud_form", "rain"].map((fx) => beat(fx));
+  const script = { v: 1, kind: "cycle", stage: "nature", place: "coast", loop: true, gaps: [], beats: story, quiz: { question: "Mưa rơi từ đâu xuống?", mode: "scene", choices } } as const;
+  const annie = { lookAt() {}, pointAt() {}, hold() {}, play() {} };
+  it("vòng cất đi suốt lúc diễn lại, diễn xong mới hiện lại", { timeout: 60_000 }, () => {
+    const shot = (beat: number) => ({ type: "stage", id: 71, script, beat, quizOpen: true }) as never;
+    const set = createNature(shot(4), { layout: "wide", still: false, annie, onDemoEnd() {}, invalidate() {} } as never);
+    let t = 0;
+    const run = (s: number) => {
+      for (const end = t + s; t < end; t += 0.05) set.tick(t, 0.05);
+    };
+    const asked = () => set.touchables().filter((x) => x.tap?.on === "choice").length;
+    for (let i = 0; i < 40 && asked() < 3; i++) run(1);
+    expect(asked()).toBe(3);
+    set.answer!(2, false);
+    run(1);
+    expect(asked()).toBe(0);
+    for (const n of [2, 3]) {
+      set.update(shot(n));
+      run(2.2);
+      expect(asked()).toBe(0);
+    }
+    set.update(shot(4));
+    run(1.5);
+    expect(asked()).toBe(0);
+    run(3);
+    expect(asked()).toBe(3);
+    // ứng dụng không diễn lại nhịp nào: không kẹt
+    set.answer!(0, false);
+    run(1);
+    expect(asked()).toBe(0);
+    run(3);
+    expect(asked()).toBe(3);
+    set.dispose();
+  });
+});
+
 describe("dựng cảnh từng lát", () => {
   const room = () => {
     const root = new THREE.Group();
@@ -78,7 +140,8 @@ describe("dựng cảnh từng lát", () => {
       yield;
     }
     shop.start(work(), () => done++);
-    shop.tick(0.04, false);
+    // qua mấy khung nhường cho món đồ nhún, rồi mới nặn
+    for (let i = 0; i < 6; i++) shop.tick(0.04, false);
     shop.dispose();
     for (let i = 0; i < 40; i++) shop.tick(0.04, false);
     expect([freed, done]).toEqual([1, 0]);

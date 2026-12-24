@@ -7,8 +7,10 @@ import type { DeskLayout } from "../set";
  * Bài làm là thứ bé phải nhìn vào: giấy và đồ gấp giữ đúng màu đã chọn. Nắng cam và phép nén sáng kiểu phim (ACES) làm
  * giấy ngà thành nâu, vàng thành xỉn; ở đây chỉ lấy ĐỘ SÁNG của nắng và bóng, giữ một phần tư sắc ấm của phòng.
  * Độ sáng còn được nén lại: phòng dịu tối khi tới lượt bé thì giấy vẫn trắng, bóng đổ vẫn thấy.
+ * round: vật tròn (cây sáp). Nén như giấy thì thân tròn trông như miếng dán, nên giữ độ sáng gần thật, thêm mặt dưới sẫm
+ * và một vệt bóng mềm phía trên theo hướng nắng.
  */
-export function vivid(m: THREE.MeshStandardMaterial, gain = 1.12): THREE.MeshStandardMaterial {
+export function vivid(m: THREE.MeshStandardMaterial, gain = 1.12, round = false): THREE.MeshStandardMaterial {
   const base = m.onBeforeCompile;
   const key = m.customProgramCacheKey();
   m.toneMapped = false;
@@ -20,15 +22,21 @@ export function vivid(m: THREE.MeshStandardMaterial, gain = 1.12): THREE.MeshSta
 {
   vec3 light = min(gl_FragColor.rgb / max(diffuseColor.rgb, vec3(.03)), vec3(1.4));
   float lit = max(dot(light, vec3(.6, .3, .1)), .001);
-  vec3 c = diffuseColor.rgb * mix(vec3(1.), light / lit, .25) * pow(lit, .5) * ${gain.toFixed(3)};
+  vec3 c = diffuseColor.rgb * mix(vec3(1.), light / lit, .25) * pow(lit, ${round ? "0.9" : "0.5"}) * ${gain.toFixed(3)};
   float peak = max(c.r, max(c.g, c.b));
-  gl_FragColor.rgb = peak > .8 ? c * (.8 + .2 * (1. - exp((.8 - peak) / .2))) / peak : c;
+  gl_FragColor.rgb = peak > .8 ? c * (.8 + .2 * (1. - exp((.8 - peak) / .2))) / peak : c;${round ? ROUND : ""}
 }`,
     );
   };
-  m.customProgramCacheKey = () => `${key}+vivid${gain}`;
+  m.customProgramCacheKey = () => `${key}+vivid${gain}${round ? "+round" : ""}`;
   return m;
 }
+
+/** `normal` là pháp tuyến theo mắt nhìn: nắng tới từ phía trên, hơi lệch trái. */
+const ROUND = `
+  float sun = dot(normal, vec3(-.2, .76, .618));
+  gl_FragColor.rgb *= mix(.6, 1., smoothstep(-.75, .45, sun));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .93, .84), .34 * smoothstep(.86, 1., sun));`;
 
 export const makeMaterials = () => ({
   wood: craft({ rough: 0.58, grain: 0.16, freq: 5, rim: 0.28 }),
@@ -36,7 +44,9 @@ export const makeMaterials = () => ({
   card: vivid(craft({ rough: 0.9, grain: 0.05, bump: 0.002, rim: 0.14 })),
   cloth: craft({ rough: 0.95, grain: 0.16, freq: 16, bump: 0.004, rim: 0.4 }),
   metal: craft({ rough: 0.3, metal: 0.72, grain: 0, bump: 0, rim: 0.4, rimColor: 0xffc070, env: 1.7, emissive: 0x5b3408, emissiveIntensity: 0.3 }),
-  wax: vivid(craft({ rough: 0.45, grain: 0.04, bump: 0.001, rim: 0.2 }), 1),
+  wax: vivid(craft({ rough: 0.45, grain: 0.04, bump: 0.001, rim: 0.2 }), 1.02, true),
+  /** Vỏ giấy của cây sáp: cùng độ khối với sáp bên trong. */
+  wrap: vivid(craft({ rough: 0.7, grain: 0.04, bump: 0.001, rim: 0.14 }), 1.06, true),
 });
 export type Materials = ReturnType<typeof makeMaterials>;
 export const disposeMaterials = (m: Materials) => Object.values(m).forEach((x) => x.dispose());
@@ -68,12 +78,12 @@ export function crayonStick(m: Materials, color: number = WAX, length = CRAYON.l
   const paper = tone.clone().lerp(new THREE.Color(0xffd9c4), 0.1);
   const band = new THREE.Color(0xfff1dc);
   const label = lathe([[r * 0.95, y0], [R, y0 + 0.008], [R, y1 - 0.008], [r * 0.95, y1]], seg, false);
-  new Parts().add(label, () => paper).mesh(m.card, g);
+  new Parts().add(label, () => paper).mesh(m.wrap, g);
   const stripes = new Parts();
   for (const [at, h] of [[y0 + 0.14, 0.075], [y0 + 0.26, 0.03], [y1 - 0.14, 0.075], [y1 - 0.26, 0.03]] as const) {
     stripes.add(lathe([[R, at - h / 2 - 0.004], [R + 0.006, at - h / 2], [R + 0.006, at + h / 2], [R, at + h / 2 + 0.004]], seg, false), () => band);
   }
-  stripes.mesh(m.card, g, false);
+  stripes.mesh(m.wrap, g, false);
   return g;
 }
 
@@ -85,10 +95,14 @@ export interface Sketchbook {
   group: THREE.Group;
   /** Trang giấy treo ở đây: gốc giữa mép trên trang. */
   hang: THREE.Vector3;
+  /** Khay để bút: mặt khay là y = 0, nằm ngang so với mặt bàn, z = 0 là chân trang giấy. */
+  tray: THREE.Group;
   holes: number[];
 }
 
 export const LEAN = 0.2;
+/** Mép trước của khay bút, tính từ chân sổ. */
+export const TRAY_FRONT = 0.78;
 
 /** Tờ bìa mỏng bo góc trong mặt phẳng xy, đáy ở y = 0, dày `d`. */
 function roundedSheet(w: number, h: number, r: number, d: number): THREE.BufferGeometry {
@@ -134,11 +148,16 @@ export function sketchbook(m: Materials, W: number, H: number, legs: number): Sk
   for (const x of holes) coils.add(new THREE.TorusGeometry(0.165, 0.026, 10, 30), 0xe9c98a, { p: [x, H + 0.02, -0.075], r: [0, Math.PI / 2 + 0.14, 0] });
   coils.mesh(m.metal, board);
 
-  // thanh đỡ có rãnh nằm bút, cùng nghiêng với sổ
+  // khay để bút nằm ngang (sổ ngả, khay thì không): từ chỗ bé ngồi thấy được mặt khay, bút nằm trọn trên đó.
+  // Gờ trước chỉ là một đường gỗ tròn thấp, không che thân bút.
+  const tray = new THREE.Group();
+  tray.position.set(0, -0.06, 0);
+  tray.rotation.x = LEAN;
+  board.add(tray);
   const ledge = new Parts();
-  ledge.add(rbox(W + 0.72, 0.2, 0.86, 0.085, 5), 0xd39c5f, { p: [0, -0.16, 0.18] });
-  ledge.add(rbox(W + 0.72, 0.2, 0.15, 0.07, 5), 0xdcaa6e, { p: [0, -0.05, 0.56] });
-  ledge.mesh(m.wood, board);
+  ledge.add(rbox(W + 0.72, 0.2, 1.02, 0.085, 5), 0xd39c5f, { p: [0, -0.1, 0.26] });
+  ledge.add(rbox(W + 0.6, 0.09, 0.09, 0.044, 5), 0xdcaa6e, { p: [0, 0.005, 0.69] });
+  ledge.mesh(m.wood, tray);
   // chân giá
   const frame = new Parts();
   if (legs > 0.2) {
@@ -154,9 +173,18 @@ export function sketchbook(m: Materials, W: number, H: number, legs: number): Sk
     frame.add(rbox(1.5, H * 0.78, 0.16, 0.07, 4), 0xb98450, { p: [0, H * 0.35, -1.42], r: [0.24, 0, 0] });
     for (const s of [-1, 1]) frame.add(rbox(0.36, 0.16, 1.5, 0.07, 4), 0xb97f46, { p: [s * W * 0.36, 0.08, -0.32] });
     frame.mesh(m.wood, group);
-    contact(group, [[0, -0.65, W * 0.66, 1.5, 0.55], [0, 0.32, W * 0.6, 0.5, 0.62]]);
+    contact(group, [[0, -0.65, W * 0.66, 1.5, 0.55], [0, 0.42, W * 0.62, 0.62, 0.8]]);
   }
-  return { group, board, hang: V(0, H, 0.012), holes };
+  return { group, board, hang: V(0, H, 0.012), tray, holes };
+}
+
+/**
+ * Hộp bao sổ, giá và khay, gốc ở chân sổ. Lúc vẽ và lúc khoe tranh dùng chung, để máy quay không xê dịch;
+ * kể cả khay để chuông và cốc không đứng lên nó, kể cả mép trên ngả ra sau để vật treo góc màn không chạm sổ.
+ */
+export function sketchbookBox(W: number, H: number, legs: number): THREE.Box3 {
+  const half = W / 2 + 0.38;
+  return new THREE.Box3(V(-half, 0, -H * Math.sin(LEAN)), V(half, legs + 0.3 + (H + 0.25) * Math.cos(LEAN), TRAY_FRONT));
 }
 
 // ---------------------------------------------------------------- ba mẹ giúp bé

@@ -55,7 +55,7 @@ export interface DeskInput {
   answer: { id: number; script: StageScript | null; beat: number | null; quizOpen: boolean } | null;
   /** Bài đang làm; có bài thì bỏ qua `answer`. */
   lesson: { state: PlayerState; demo: LessonDemo | null; thinking: boolean } | null;
-  voice: { ready: boolean; voiceState: VoiceState; childTurn: boolean; handsFreeAwake: boolean; error: boolean };
+  voice: { ready: boolean; voiceState: VoiceState; childTurn: boolean; handsFreeAwake: boolean; error: boolean; reviewing?: boolean };
 }
 
 export interface DeskView {
@@ -101,6 +101,8 @@ function cupOf({ lesson, voice }: DeskInput): CupMode {
   // Trong bài, cốc = xin giúp: sáng khi tới lượt bé.
   if (lesson) return lesson.thinking ? "busy" : childsTurn(lesson.state) ? "invite" : "off";
   if (voice.error) return "invite";
+  // Đang xem lại sau khi chọn sai: cốc tắt, bé chỉ việc nhìn.
+  if (voice.reviewing) return "off";
   if (!voice.ready) return "busy";
   if (voice.childTurn || (voice.handsFreeAwake && voice.voiceState === "listening")) return "listening";
   if (voice.voiceState === "connecting" || voice.voiceState === "thinking") return "busy";

@@ -217,6 +217,15 @@
 .pa-talk.dk[data-world="off"] {
   background: #5a3322;
 }
+/* Annie vẽ phẳng cùng một người với Annie 3D: tóc nâu, áo len xanh, không vòng tròn xanh nhạt phía sau. */
+.dk .ek-annie {
+  --ek-annie-hair: #7a4729;
+  --ek-annie-line: #4a2a1a;
+  --ek-annie-shirt: #2f6c9a;
+}
+.dk .ek-annie__halo {
+  display: none;
+}
 .dk-plain-annie {
   flex: none;
   padding: 0;
@@ -495,4 +504,8 @@ body:has(.dk-page) {
 }
 .dk-rows span {
   color: var(--dk-ink-soft);
+}
+
+.dk-check {
+  text-wrap: balance;
 }

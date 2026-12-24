@@ -1,5 +1,8 @@
 /** Đồng ý của phụ huynh (v1: lưu cờ trên máy, không gửi đi đâu). localStorage có thể bị chặn → try/catch. */
-export const CONSENT_KEY = "proannie.parentConsent.v1";
+/** v2: bản thử chỉ dành cho người lớn (điều khoản Gemini), nên ai đã đồng ý bản v1 được hỏi lại. */
+export const CONSENT_KEY = "proannie.parentConsent.v2";
+
+export const TRIAL_NOTICE = "Bản thử nghiệm, hiện chỉ dành cho người lớn dùng thử";
 
 export function hasConsent(): boolean {
   try {

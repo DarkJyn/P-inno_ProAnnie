@@ -14,6 +14,8 @@ const SCULPT_MS = 7;
 const COMPILE_MS = 6;
 /** Card đồ hoạ mãi không báo xong thì cứ hiện vật lên. */
 const PATIENCE_S = 4;
+/** Cú chạm của bé phải được thấy trước đã: món đồ nhún xong vài khung đầu rồi mới bắt tay vào nặn. */
+const HOP_FRAMES = 3;
 /** Chạy ngoài vòng vẽ (kiểm thử): sau chừng này khung không thấy máy vẽ thì thôi chờ shader. */
 const BLIND_FRAMES = 20;
 const RISE_S = 0.5;
@@ -54,6 +56,11 @@ export class Workshop {
     this.job = { work, done };
   }
 
+  /** Máy quay của lõi; null khi chưa vẽ khung nào. */
+  get camera(): THREE.Camera | null {
+    return this.gpu?.camera ?? null;
+  }
+
   /** Vật chưa cần hiện: chỉ gửi shader đi biên dịch trước. */
   ahead(object: THREE.Object3D | null): void {
     if (object) this.pieces.push({ object, parent: null, rise: false, materials: null, waited: 0 });
@@ -62,6 +69,7 @@ export class Workshop {
   /** still: người dùng tắt chuyển động → vật hiện thẳng, không mọc. */
   tick(dt: number, still: boolean): void {
     this.meetRenderer();
+    if (this.frames <= HOP_FRAMES) return;
     if (this.job) this.sculpt();
     this.compile();
     this.reveal(dt, still);

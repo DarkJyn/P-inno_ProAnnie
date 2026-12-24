@@ -4,12 +4,12 @@
  */
 import * as THREE from "three";
 import type { HowtoGuide } from "@/howto/schema";
-import { V, disposeTree, mix, ss } from "../kit";
+import { V, contact, disposeTree, mix, ss } from "../kit";
 import type { DeskSet, DeskSetContext, DeskTouchable } from "../set";
 import type { DeskShot } from "../types";
 import { DemoClock, STILL_MS, planDrawing, type DrawPlan } from "./demo";
 import { InkPage, paperMap } from "./inkPage";
-import { BOARD_PLANS, CRAYON, GlowDot, HelperPair, crayonStick, disposeMaterials, holesFor, makeMaterials, sketchbook } from "./props";
+import { BOARD_PLANS, CRAYON, GlowDot, HelperPair, LEAN, crayonStick, disposeMaterials, holesFor, makeMaterials, sketchbook, sketchbookBox } from "./props";
 import { boundsOfGuide, pointAt, strokesFor, type InkStroke } from "./strokes";
 
 type BoardShot = Extract<DeskShot, { type: "board" }>;
@@ -20,6 +20,8 @@ const TURN_MS = 1150;
 /** Thân bút ngả về phía Annie và phía bé để che ít nét nhất. */
 const HOLD = V(0.62, 0.5, 0.82).normalize();
 const UP = V(0, 1, 0);
+/** Góc bút nằm chếch trên khay. */
+const REST_YAW = 0.13;
 
 const easeStroke = (u: number) => mix(u, ss(0, 1, u), 0.6);
 
@@ -49,9 +51,28 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
   const dot = new GlowDot();
   book.board.add(dot.group);
 
-  // chỗ nghỉ của bút: rãnh trên thanh đỡ, mũi quay về phía trang
-  const restAt = V(W / 2 - CRAYON.length - 0.1, 0.13, 0.33);
-  const restTurn = new THREE.Quaternion().setFromUnitVectors(UP, V(1, 0.012, 0).normalize());
+  // chỗ nghỉ của bút: nằm trên mặt khay, đuôi chạm chân trang, mũi chếch ra phía bé
+  const bed = new THREE.Group();
+  bed.position.set(W / 2 - CRAYON.length - 0.12, 0, 0.24 + CRAYON.length * Math.sin(REST_YAW));
+  bed.rotation.y = REST_YAW;
+  book.tray.add(bed);
+  // bóng sát: một vệt dưới thân bút, một vệt mảnh dưới mũi; tan khi bút được nhấc lên
+  const [half, r] = [CRAYON.length / 2, CRAYON.radius];
+  const shade = contact(bed, [[half + 0.24, 0.03, half - 0.12, r * 1.75, 0.9], [half + 0.24, 0.05, half + 0.05, r * 2.5, 0.4]]);
+  const shadeInk = shade.geometry.attributes.color as THREE.BufferAttribute;
+  const shadeFull = Array.from({ length: shadeInk.count }, (_, i) => shadeInk.getW(i));
+  let shadeAt = 1;
+  /** Đổi độ đậm chứ không co vệt bóng: co lại sẽ thành một vạch sẫm sắc cạnh trên khay trống. */
+  function fadeShade(k: number) {
+    if (k === shadeAt) return;
+    shadeAt = k;
+    shadeFull.forEach((a, i) => shadeInk.setW(i, a * k));
+    shadeInk.needsUpdate = true;
+    shade.visible = k > 0.01;
+  }
+  book.board.updateMatrixWorld(true);
+  const restAt = book.board.worldToLocal(bed.localToWorld(V(0, r * 1.06, 0)));
+  const restTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(LEAN, 0, 0)).multiply(bed.quaternion).multiply(new THREE.Quaternion().setFromUnitVectors(UP, V(1, 0, 0)));
   const holdTurn = new THREE.Quaternion().setFromUnitVectors(UP, HOLD);
 
   const pair = new HelperPair(m, plan.annie.scale);
@@ -192,6 +213,7 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
     }
     const glow = placeStick(timeline ? ms : 0);
     dot.tick(glow, t, dt, ctx.still);
+    fadeShade(ss(0.8, 1, resting));
 
     if (timeline && turnFor <= ms) {
       stick.getWorldPosition(world);
@@ -238,15 +260,13 @@ export function createDrawing(shot: BoardShot, ctx: DeskSetContext): DeskSet {
 
   const touch: DeskTouchable = { id: "board", label: "Sổ vẽ của Annie", object: easel, tap: { on: "board" } };
   const { at, yaw, scale } = plan.annie;
-  const top = plan.book.legs + 0.3 + (H + 0.25) * Math.cos(book.board.rotation.x);
-  const back = plan.book.z - H * Math.sin(-book.board.rotation.x);
   tick(0, 0);
 
   return {
     group,
     staging: {
       annie: { at: V(...at), yaw, scale },
-      frame: new THREE.Box3(V(plan.book.x - W / 2 - 0.38, 0, back), V(plan.book.x + W / 2 + 0.38, top, plan.book.z + 0.6)),
+      frame: sketchbookBox(W, H, plan.book.legs).translate(V(plan.book.x, 0, plan.book.z)),
       pitch: plan.pitch,
     },
     touchables: () => [touch],

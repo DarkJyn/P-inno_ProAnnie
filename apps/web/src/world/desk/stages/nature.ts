@@ -46,6 +46,13 @@ const RATE: Partial<Record<MoodKey, number>> = { sunDeg: 1.25, moonDeg: 1.25, ni
 /** Cây lớn đều tay chứ không vọt lên rồi chậm dần: giai đoạn / giây. */
 const PLANT_SPEED = 0.42;
 const POINT_S = 3.2;
+/** Độ dày của mưa trong lúc bé nghĩ. */
+const QUIZ_RAIN = 0.45;
+/** Chọn sai: vòng lắc đầu chừng này giây rồi cất đi cho bé xem lại. */
+const SHAKE_S = 0.6;
+/** Chờ ứng dụng lùi nhịp để diễn lại tối đa chừng này; đang diễn mà nhịp đứng yên quá lâu thì cũng thôi. */
+const REPLAY_WAIT_S = 2.5;
+const REPLAY_LOST_S = 9;
 const SHOWN: Record<string, MoodKey> = { steam: "vapor", rain: "rain", snow: "snow", cloud: "cloud", rainbow: "bow" };
 
 class Ease {
@@ -121,9 +128,6 @@ function lotusUmbrella(): THREE.Group {
   return group;
 }
 
-/** Nửa bề cao vòng ôm đám mây cỡ 1. */
-const CLOUD_R = 0.86;
-
 /**
  * Chọn tối đa ba vật để khoanh: luôn giữ đáp án đúng, các vật còn lại lấy bộ cách xa nhau nhất.
  * `at` là vị trí trên mặt phẳng nhìn, `r` nửa bề [ngang, cao] của vòng.
@@ -147,27 +151,75 @@ export function clearest<T extends { correct: boolean; at: [number, number]; r: 
   return all.filter((c) => c === right || best.includes(c));
 }
 
+/** Độ vuông của vòng: 2 = bầu dục, nhỉnh hơn một chút thì ôm vật bè ngang gọn hơn mà vẫn tròn. */
+const HOOP_N = 2.5;
+/** Lề giữa vật và giữa thân vòng, theo nửa bề cao của vật. */
+const HOOP_ROOM = 0.2;
+
+/**
+ * Vòng nhỏ nhất ôm trọn các điểm (nhìn từ `eye`; null = nhìn thẳng) khi vòng nằm ở mặt phẳng z, chừa lề đều quanh vật.
+ * Trả về tâm x, y và nửa bề ngang, cao tính tới giữa thân vòng.
+ */
+export function hoopAround(points: readonly THREE.Vector3[], z: number, eye: THREE.Vector3 | null): { x: number; y: number; rx: number; ry: number } {
+  const flat = points.map((p): [number, number] => {
+    if (!eye) return [p.x, p.y];
+    const k = (z - eye.z) / (p.z - eye.z);
+    return [eye.x + (p.x - eye.x) * k, eye.y + (p.y - eye.y) * k];
+  });
+  const xs = flat.map((p) => p[0]);
+  const ys = flat.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const x = (x0 + x1) / 2;
+  const w = Math.max(1e-3, (x1 - x0) / 2);
+  const h = Math.max(1e-3, (y1 - y0) / 2);
+  /** Thử vài bề ngang và vài mức hạ tâm, lấy vòng có lề bốn phía đều nhau nhất. */
+  let best = { x, y: (y0 + y1) / 2, rx: 0, ry: 0, cost: Infinity };
+  for (let i = 0; i <= 12; i++) {
+    const y = (y0 + y1) / 2 - (i / 12) * 0.4 * h;
+    for (const wide of [1.04, 1.08, 1.12, 1.16, 1.2]) {
+      // đã biết bề ngang, tìm bề cao vừa đủ chứa mọi điểm
+      const rx = w * wide;
+      const ry = Math.max(...flat.map(([px, py]) => Math.abs(py - y) / (1 - Math.min(1, Math.abs(px - x) / rx) ** HOOP_N) ** (1 / HOOP_N)));
+      const cost = Math.max(rx - w, y + ry - y1, y0 - y + ry);
+      if (cost < best.cost) best = { x, y, rx, ry, cost };
+    }
+  }
+  return { x: best.x, y: best.y, rx: best.rx + HOOP_ROOM * h, ry: best.ry + HOOP_ROOM * h };
+}
+
 interface Marker {
   spot: Spot;
   key: string;
   index: number;
   group: THREE.Group;
   ring: THREE.Group;
+  hoop: THREE.Mesh | null;
+  /** Cỡ lúc nặn vòng, để co giãn theo vật đang trôi. */
+  made: { r: number; wide: number };
   touchedAt: number;
   bodyScale: number;
   verdict: { correct: boolean; at: number } | null;
+  /** Bé đã thử và chưa đúng: vòng mờ đi, vẫn chạm lại được. */
+  spent: boolean;
 }
 
 /** Vật liệu của các vòng chọn, dùng chung cho cả bộ cảnh để biên dịch được từ trước. */
 function markerMaterials(air: Air) {
   // giữ khối tròn (sáng trên, sẫm dưới) nhưng không bị đêm hay bóng mây làm tối
-  const ring = airy(craft({ rough: 0.42, grain: 0.05, bump: 0, rim: 0.3 }), air, {
+  const paint = () => airy(craft({ rough: 0.42, grain: 0.05, bump: 0, rim: 0.3 }), air, {
     glows: true,
     extra: { key: "marker", light: "float lit = dot(normal, normalize(vec3(-.35, .75, .55)));\noutgoingLight = diffuseColor.rgb * mix(vec3(.72, .5, .4), vec3(1.24, 1.14, 1.3), smoothstep(-.8, .5, lit)) + vec3(1., .95, .8) * .4 * pow(saturate(lit), 22.);" },
   });
+  const ring = paint();
+  // vòng đã thử: cùng chất sơn nhưng bạc màu và mờ
+  const spent = paint();
+  spent.color.set(0xb9a99a);
+  spent.opacity = 0.42;
   // nổi trước vật, không bị đất hay tán cây cắt ngang vòng
-  ring.depthTest = false;
-  ring.transparent = true;
+  for (const m of [ring, spent]) {
+    m.depthTest = false;
+    m.transparent = true;
+  }
   // nền trời xanh sẫm sau làn hơi nước: hơi trắng trên bàn gỗ sáng thì bé không thấy gì
   const lens = new THREE.ShaderMaterial({
     vertexShader: "varying vec2 vQ; void main() { vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
@@ -180,18 +232,24 @@ gl_FragColor = vec4(c, .78 * smoothstep(1., .93, r));
     transparent: true,
     depthWrite: false,
   });
-  return { ring, lens, hit: new THREE.MeshBasicMaterial({ visible: false }) };
+  return { ring, spent, lens, hit: new THREE.MeshBasicMaterial({ visible: false }) };
 }
 type MarkerMaterials = ReturnType<typeof markerMaterials>;
 
 /** Vòng gỗ sơn vàng dày như vòng ném đồ chơi, ôm quanh vật bé chọn được. Mặt nước thì không đeo vòng mà tự sáng lên. */
-function makeMarker(M: MarkerMaterials, spot: Spot, key: string, index: number): Marker {
+function makeMarker(M: MarkerMaterials, spot: Spot, key: string, index: number, spent: boolean): Marker {
   const group = new THREE.Group();
   const ring = new THREE.Group();
   const wide = spot.wide ?? 1;
+  let hoop: THREE.Mesh | null = null;
   if (!spot.pool) {
-    const loop = new THREE.CatmullRomCurve3(Array.from({ length: 32 }, (_, i) => V(Math.cos((i / 16) * Math.PI) * spot.r * wide, Math.sin((i / 16) * Math.PI) * spot.r, 0)), true);
-    const mesh = new Parts().add(new THREE.TubeGeometry(loop, 72, Math.min(0.078, spot.r * 0.17), 10, true), 0xffc23c).mesh(M.ring, ring, false, false);
+    // vật bè ngang: vòng hơi vuông vai để ôm gọn
+    const soft = 2 / (wide > 1.5 ? HOOP_N : 2);
+    const pull = (v: number) => Math.sign(v) * Math.abs(v) ** soft;
+    const bend = (a: number) => V(pull(Math.cos(a)) * spot.r * wide, pull(Math.sin(a)) * spot.r, 0);
+    const loop = new THREE.CatmullRomCurve3(Array.from({ length: 32 }, (_, i) => bend((i / 16) * Math.PI)), true);
+    const mesh = new Parts().add(new THREE.TubeGeometry(loop, 72, Math.min(0.078, spot.r * 0.17), 10, true), 0xffc23c).mesh(spent ? M.spent : M.ring, ring, false, false);
+    hoop = mesh;
     if (spot.flat) mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 20;
   }
@@ -204,14 +262,14 @@ function makeMarker(M: MarkerMaterials, spot: Spot, key: string, index: number):
   }
   const size = spot.pool ? [spot.pool[0], 0.3, spot.pool[1]] as const : ([spot.r * wide * 0.96, spot.r * 0.96, spot.r * 0.96] as const);
   group.add(ring, new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8).scale(...size), M.hit));
-  return { spot, key, index, group, ring, touchedAt: -9, bodyScale: spot.body?.scale.x ?? 1, verdict: null };
+  return { spot, key, index, group, ring, hoop, made: { r: spot.r, wide }, touchedAt: -9, bodyScale: spot.body?.scale.x ?? 1, verdict: null, spent };
 }
 
 /** Chỗ của các vật trên trời, tính theo khung hình hiện tại. */
 interface Sky {
   spots: Record<string, Spot>;
   /** Đưa các vòng khoanh tới chỗ của vật ứng với tâm trạng `m`. */
-  locate(m: Mood): void;
+  locate(m: Mood, bob?: number): void;
   tick(t: number, dt: number, m: Mood, still: boolean, since: number, active: Set<string>, ask: Ask): void;
 }
 
@@ -223,16 +281,42 @@ interface Ask {
   joy: number;
 }
 
-function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE.Group, stand: THREE.Group, hasSun: boolean): Slices<Sky> {
+/** Các đỉnh nhô ra xa nhất của khối theo nhiều hướng: đủ để biết hình bóng của nó. */
+function outermost(g: THREE.BufferGeometry): THREE.Vector3[] {
+  const pos = g.attributes.position!;
+  const found = new Set<number>();
+  for (const tilt of [-0.5, 0, 0.5])
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const [dx, dy] = [Math.cos(a), Math.sin(a)];
+      let best = 0;
+      let far = -Infinity;
+      for (let k = 0; k < pos.count; k++) {
+        const d = pos.getX(k) * dx + pos.getY(k) * dy + pos.getZ(k) * tilt;
+        if (d > far) {
+          far = d;
+          best = k;
+        }
+      }
+      found.add(best);
+    }
+  return [...found].map((k) => V().fromBufferAttribute(pos, k));
+}
+
+/** Vòng gỗ đứng trước tâm vật chừng này. */
+const RING_AHEAD = 0.25;
+
+function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE.Group, stand: THREE.Group, hasSun: boolean, hasMoon: boolean, eye: () => THREE.Vector3 | null): Slices<Sky> {
   const cloudY = name === "garden" || name === "pond" ? 4.72 : 4.35;
-  if (hasSun) stand.add(makeHoop(air));
+  if (hasSun) stand.add(makeHoop(air, name === "coast" ? place.shape.level : undefined));
   yield;
 
   const sun = makeSun(air);
   sky.add(sun.group);
   yield;
-  const moon = makeMoon(air);
-  sky.add(moon.group);
+  // nặn trăng mất hơn trăm mili giây một mạch: chuyện không có đêm thì khỏi
+  const moon = hasMoon ? makeMoon(air) : null;
+  if (moon) sky.add(moon.group);
   yield;
   const stars = makeStars(air, starSpots(26));
   const cloud = makeCloud(air);
@@ -259,8 +343,8 @@ function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE
   const world = V();
   const spots: Record<string, Spot> = {
     sun: { at: V(), r: 0.9, body: sun.spin },
-    moon: { at: V(), r: 0.62, body: moon.spin },
-    cloud: { at: V(), r: CLOUD_R, wide: 2.1, body: cloud.mesh },
+    moon: { at: V(), r: 0.62, body: moon?.spin },
+    cloud: { at: V(), r: 0.9, wide: 2.1, body: cloud.mesh },
     rain: { at: V(), r: 0.62 },
     snow: { at: V(), r: 0.6 },
     steam: { at: V(), r: 0.72 },
@@ -272,13 +356,22 @@ function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE
   // đồng cỏ không có gì để nắng rọi vào riêng: chỉ cần cả cảnh sáng lên
   const beaming = !!place.vapor || !!place.plant;
   const cloudAt = (m: Mood) => V(m.cloudX + 0.35 * m.wind, cloudY - 0.26 * m.dark, -0.1);
-  function locate(m: Mood) {
+  const around = outermost(cloud.mesh.geometry);
+  const moved = around.map(() => V());
+  function locate(m: Mood, bob = 0) {
     const size = m.cloud * 1.08;
     const at = cloudAt(m);
     const base = at.y + cloud.bottom * size;
     spots.sun!.at.copy(onHoop(m.sunDeg, HOOP.z + 0.12));
     spots.moon!.at.copy(onHoop(m.moonDeg, HOOP.z + 0.12));
-    spots.cloud!.at.copy(at).add(V(0, 0.26 * size, 0.5));
+    // vòng ôm đúng hình đám mây như máy quay đang thấy: mây to nhỏ, trôi đi đâu vòng theo đó
+    const wide = size * (1 + 0.04 * m.dark);
+    const tall = size * (1 + 0.06 * m.dark);
+    around.forEach((p, i) => moved[i]!.set(at.x + p.x * wide, at.y + bob + p.y * tall, at.z + p.z * size));
+    const fit = hoopAround(moved, at.z, eye());
+    spots.cloud!.at.set(fit.x, fit.y, at.z - RING_AHEAD);
+    spots.cloud!.r = fit.ry;
+    spots.cloud!.wide = fit.rx / fit.ry;
     spots.rain!.at.set(at.x, mix(base, place.surface(at.x, 0), 0.48), 0.3);
     spots.snow!.at.copy(spots.rain!.at);
     if (place.vapor) spots.steam!.at.copy(place.vapor.from).add(V(0.28, 1.2, 0));
@@ -296,9 +389,12 @@ function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE
       sun.heat.value = mix(0.25, 1, m.shine);
       sun.glow.material.uniforms.uPower!.value = mix(0.16, 0.6, m.shine);
       const moonUp = m.moon * up(m.moonDeg);
-      moon.group.position.copy(onHoop(m.moonDeg, HOOP.z + 0.12));
-      moon.group.scale.setScalar(Math.max(0.001, moonUp * 1.2));
-      moon.group.visible = moonUp > 0.01;
+      const moonAt = onHoop(m.moonDeg, HOOP.z + 0.12);
+      if (moon) {
+        moon.group.position.copy(moonAt);
+        moon.group.scale.setScalar(Math.max(0.001, moonUp * 1.2));
+        moon.group.visible = moonUp > 0.01;
+      }
       stars.update(m.night, still ? 0 : t);
 
       const heave = still ? 0 : 0.035 * Math.sin(t * 0.8);
@@ -321,10 +417,10 @@ function* makeSky(air: Air, place: Place, name: NatureStage["place"], sky: THREE
       if (vapor && place.vapor) vapor.update(m.vapor, still ? 4.2 : t, place.vapor.from, place.vapor.spread, V(m.cloudX, cloudY - 0.25, -0.1), { at: spots.steam!.at, r: spots.steam!.r, ...ask });
 
       air.uSunAt.value.copy(sky.localToWorld(world.copy(sun.group.position).multiplyScalar(4).add(V(0, 4, 9))));
-      air.uMoonAt.value.copy(sky.localToWorld(world.copy(moon.group.position).multiplyScalar(4).add(V(0, 4, 9))));
+      air.uMoonAt.value.copy(sky.localToWorld(world.copy(moonAt).multiplyScalar(4).add(V(0, 4, 9))));
       air.uSunGlow.value = sunUp * m.shine * (1 - 0.6 * m.dark);
 
-      locate(m);
+      locate(m, heave);
     },
   };
 }
@@ -346,6 +442,8 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
   // --------------------------------------------------- dựng cảnh
   const scenes = beats.map((_, i) => moodAt(name, beats, i + 1));
   const moods = scenes.map((s) => s.mood);
+  // câu đố có thể hỏi mặt trăng dù chuyện không có đêm
+  const hasMoon = moods.some((m) => m.moon > 0) || !!script.quiz?.choices.some((c) => c.target === "moon");
   const hasSun = moods.some((m) => m.sun > 0 || m.moon > 0);
   const hasSky = hasSun || moods.some((m) => m.cloud > 0 || m.bow > 0 || m.wind > 0);
   const { a, b, n }: Pick<LandShape, "a" | "b" | "n"> = name === "space" ? SPACE : SHAPES[name];
@@ -375,10 +473,15 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
   /** Toạ độ trong khay → toạ độ thế giới. */
   const toWorld = (p: THREE.Vector3) => p.clone().add(layout.center);
 
+  /** Mắt máy quay trong toạ độ của khay. */
+  const eyeAt = V();
+  const eye = () => (shop.camera ? eyeAt.copy(shop.camera.position).sub(layout.center) : null);
   const shop = new Workshop(group, [{ group: solid, rise: true }, { group: above, rise: false }]);
   function* buildWorld(): Slices<void> {
     const base = new THREE.Group();
-    base.add(makeTray(a, b, n, trayMaterial(air)));
+    const wood = trayMaterial(air);
+    yield;
+    base.add(makeTray(a, b, n, wood));
     contact(base, [[0.12, 0.12, a + 1.15, b + 1.0, 0.72], [0, b + 0.1, a * 0.9, 0.4, 0.4]]);
     solid.add(base);
     yield;
@@ -389,7 +492,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       above.add(stars.mesh);
     } else {
       place = yield* LANDS[name](air, solid);
-      sky = yield* makeSky(air, place, name, above, solid, hasSun);
+      sky = yield* makeSky(air, place, name, above, solid, hasSun, hasMoon, eye);
       const actor = scenes[step - 1]?.actor;
       if (actor && place.performer) shop.ahead(yield* place.performer.prepare(actor));
     }
@@ -425,7 +528,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       markerRoot.add(sparkles.mesh);
       const sample = new THREE.Group();
       const speck = new Parts().add(new THREE.SphereGeometry(0.01, 3, 2), 0xffffff).geometry();
-      sample.add(new THREE.Mesh(speck, ringMaterials.ring), new THREE.Mesh(speck, ringMaterials.lens), sparkles.mesh.clone());
+      sample.add(new THREE.Mesh(speck, ringMaterials.ring), new THREE.Mesh(speck, ringMaterials.spent), new THREE.Mesh(speck, ringMaterials.lens), sparkles.mesh.clone());
       shop.ahead(sample);
     }
   }
@@ -454,6 +557,18 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
   let clock = 0;
   let hush = 0;
   let asking = 0;
+  /** Các đáp án bé đã thử mà chưa đúng. */
+  const spent = new Set<number>();
+  /**
+   * Chọn sai: cả cảnh diễn lại, vòng chọn cất đi cho bé xem. Vòng (và nút HTML của các đáp án qua `onHotspots`)
+   * chỉ trở lại khi diễn xong: đó là lúc ứng dụng hỏi lại câu đố.
+   */
+  let replay: { at: number; begun: boolean; moved: boolean; step: number; stepAt: number } | null = null;
+  const watching = () => replay?.begun ?? false;
+  const asks = () => markers.length > 0 && !watching();
+  /** Vòng đang cất đi 0..1; `settling`: đang hiện ra, hiện đủ thì báo lại vùng chạm. */
+  let tucked = 0;
+  let settling = false;
 
   // mưa ngay nhịp đầu ("trời vừa mưa"): mây đã sẫm sẵn, khỏi chờ
   const wetStart = scenes[0]!.mood.rain > 0 ? { cloud: 0.5, dark: 0.6 } : {};
@@ -510,7 +625,10 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       ctx.invalidate();
     }
     const quiz = script.quiz;
-    if (!open) tried = false;
+    if (!open) {
+      tried = false;
+      replay = null;
+    }
     const want = open && quiz?.mode === "scene";
     if (want === markers.length > 0 || !ringMaterials || (want && tried)) return;
     tried = want;
@@ -520,9 +638,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       markers = [];
       quizAt = -1;
     } else {
-      // mưa là một đáp án trong vườn: cho rơi cạnh cây, để vòng mưa không đè lên lá
-      if (place?.plant && quiz!.choices.some((c) => c.target === "rain")) eases.cloudX.goal = 2.15;
-      if (spots.cloud) spots.cloud.r = CLOUD_R * eases.cloud.goal * 1.08;
+      makeWay();
       // chọn theo chỗ các vật SẼ đứng, để mở câu đố lúc nào cũng ra cùng một bộ vòng
       sky?.locate(Object.fromEntries((Object.keys(eases) as MoodKey[]).map((k) => [k, eases[k].goal])) as Record<MoodKey, number>);
       const lean = Math.sin(staging.pitch ?? 0.3);
@@ -532,14 +648,49 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
         const { x, y, z } = spot.at;
         return [{ key: c.target!, spot, index, correct: c.correct, at: [x, y - z * lean] as [number, number], r: [spot.r * (spot.wide ?? 1), spot.r * (spot.flat ? lean : 1)] as [number, number] }];
       });
-      markers = clearest(found).map((c) => makeMarker(M, c.spot, c.key, c.index));
+      markers = clearest(found).map((c) => makeMarker(M, c.spot, c.key, c.index, spent.has(c.index)));
       calm(markers.map((m) => m.key));
       markers.forEach((m) => {
         markerRoot.add(m.group);
       });
       quizAt = since;
+      tucked = ctx.still ? 0 : 1;
+      settling = true;
       placeMarkers(clock, 0);
     }
+  }
+
+  /** Mưa là một đáp án trong vườn: cho rơi cạnh cây, để vòng mưa không đè lên lá. */
+  function makeWay() {
+    if (place?.plant && script.quiz!.choices.some((c) => c.target === "rain")) eases.cloudX.goal = 2.15;
+  }
+
+  /** Theo dõi lần diễn lại sau khi bé chọn sai; diễn xong nhịp cuối thì bày vòng ra hỏi tiếp. */
+  function followReplay(t: number) {
+    if (!replay) return;
+    if (!replay.begun && t - replay.at > SHAKE_S) {
+      replay.begun = true;
+      ctx.invalidate();
+    }
+    if (step !== replay.step) {
+      replay.step = step;
+      replay.stepAt = t;
+      replay.moved = true;
+    }
+    const atEnd = step === wanted() && step === beats.length && since > askAfter(scene);
+    // ứng dụng không cho diễn lại nhịp nào, hoặc bỏ dở giữa chừng: đừng bắt bé chờ mãi
+    const over = replay.moved ? atEnd || t - replay.stepAt > REPLAY_LOST_S : t - replay.at > REPLAY_WAIT_S;
+    if (!over || !replay.begun) return;
+    replay = null;
+    for (const m of markers) {
+      if (!m.verdict) continue;
+      m.verdict = null;
+      m.spent = true;
+      if (m.hoop && ringMaterials) m.hoop.material = ringMaterials.spent;
+    }
+    makeWay();
+    calm(markers.map((m) => m.key));
+    settling = true;
   }
 
   /** Vật liệu của vòng dùng chung cho lần đố sau: chỉ bỏ hình. */
@@ -548,30 +699,35 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     m.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   }
 
-  /** Lúc đố: vật làm phương án phải thấy rõ dù nhịp cuối đã cho nó lùi về nền; mưa gió không ai hỏi tới thì ngớt. */
+  /** Lúc đố: vật làm phương án phải thấy rõ dù nhịp cuối đã cho nó lùi về nền; gió chớp không ai hỏi tới thì ngớt. */
   function calm(asked: string[]) {
     const keep = new Set(asked.map((k) => SHOWN[k]));
     for (const k of keep) if (k) eases[k].goal = Math.max(eases[k].goal, k === "vapor" ? 1 : 0.6);
-    for (const k of ["rain", "wind", "bolt"] as const) if (!keep.has(k)) eases[k].goal = 0;
-    // tạnh rồi thì mây cũng nhẹ bớt, không át các vật đang hỏi
-    if (!keep.has("rain")) eases.dark.goal = Math.min(eases.dark.goal, 0.4);
+    for (const k of ["wind", "bolt"] as const) if (!keep.has(k)) eases[k].goal = 0;
+    if (keep.has("rain")) return;
+    // chuyện kết ở cơn mưa thì mưa vẫn rơi nhẹ dưới mây xám: đó là thứ bé nhìn để nghĩ
+    const raining = scene.mood.rain > 0;
+    eases.rain.goal = raining ? Math.min(scene.mood.rain, QUIZ_RAIN) : 0;
+    eases.dark.goal = Math.min(eases.dark.goal, raining ? 0.8 : 0.4);
   }
 
   function placeMarkers(t: number, dt: number) {
     const fade = (x: number, goal: number) => (ctx.still ? goal : x + (goal - x) * (1 - Math.exp(-dt * 4)));
-    hush = fade(hush, markers.length ? (solved ? 0.45 : 1) : 0);
+    tucked = ctx.still ? +watching() : tucked + (+watching() - tucked) * (1 - Math.exp(-dt * 9));
+    const out = ss(0.98, 0.1, tucked);
+    hush = fade(hush, asks() ? (solved ? 0.45 : 1) : 0);
     air.uHush.value = hush;
     const joy = solved ? Math.exp(-(t - solvedAt) * 0.9) : 0;
     let steam = 0;
     let pool = 0;
     markers.forEach((m, i) => {
       m.group.position.copy(m.spot.at);
-      m.group.position.z += m.spot.pool ? 0 : 0.25;
+      m.group.position.z += m.spot.pool ? 0 : RING_AHEAD;
       // từng vật được mời một: nhún lên, sáng hơn hai vật kia
       const turn = (t * 0.7) % markers.length;
       const call = ctx.still || solved ? 0 : Math.max(0, Math.sin(clamp(turn - i) * Math.PI));
       const press = Math.max(0, 1 - (t - m.touchedAt) / 0.5);
-      let size = 1 + 0.12 * call - 0.12 * press * Math.cos((1 - press) * 12);
+      let size = out * (1 + 0.12 * call * (m.spent ? 0.3 : 1) - 0.12 * press * Math.cos((1 - press) * 12));
       let shake = 0;
       let lit = Math.max(call, press);
       const v = m.verdict;
@@ -589,22 +745,29 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
           if (m.spot.body) m.spot.body.scale.setScalar(m.bodyScale * (1 + 0.2 * Math.exp(-u * 1.8) * Math.abs(Math.sin(u * 6))));
         } else shake = 0.09 * Math.exp(-u * 4.5) * Math.sin(u * 30);
       }
-      const shown = solved && !right ? size : 1;
+      const shown = solved && !right ? size : out;
       if (m.key === "steam") steam = shown;
       m.group.position.x += shake;
-      m.group.scale.setScalar(Math.max(0.001, size));
+      // vật đang trôi hay to nhỏ thì vòng co giãn theo
+      const tall = m.spot.r / m.made.r;
+      const wide = (tall * (m.spot.wide ?? 1)) / m.made.wide;
+      m.group.scale.set(size * wide, size * tall, size).clampScalar(0.001, 9);
       m.group.visible = size > 0.02;
       air.uAsk.value[i]!.set(...toWorld(m.spot.at).toArray(), m.spot.r * Math.max(1, (m.spot.wide ?? 1) * 0.9));
       air.uLit.value.setComponent(i, lit);
       const water = place?.water;
       if (m.spot.pool && water) {
-        pool = shown;
+        pool = shown * (m.spent ? 0.4 : 1);
         const [rx, rz] = m.spot.pool;
         const swell = 1 + 0.05 * call + (right ? 0.12 * joy : 0);
         water.pool.value.set(m.spot.at.x + shake, m.spot.at.z, rx * swell, rz * swell);
         water.call.value.y = lit;
       }
     });
+    if (settling && !watching() && tucked < 0.03) {
+      settling = false;
+      ctx.invalidate();
+    }
     // vòng thu lại thì sợi hơi trong đó tan cùng lúc
     asking = Math.min(steam, fade(asking, steam));
     const water = place?.water;
@@ -642,7 +805,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       if (row?.isOpen) return row.touchables();
       if (!ready) return [];
       return [
-        ...markers
+        ...(watching() ? [] : markers)
           .filter((m) => !solved || m.verdict?.correct)
           .map((m) => ({
             id: `target-${m.key}`,
@@ -668,7 +831,14 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     answer(index, correct) {
       const m = markers.find((x) => x.index === index);
       const first = m ? correct && !solved : (row?.answer(index, correct) ?? false);
-      if (m && !solved) m.verdict = { correct, at: clock };
+      if (m && !solved) {
+        m.verdict = { correct, at: clock };
+        if (correct) replay = null;
+        else {
+          spent.add(index);
+          replay = { at: clock, begun: false, moved: false, step, stepAt: clock };
+        }
+      }
       if (!first) return;
       solved = true;
       solvedAt = clock;
@@ -697,7 +867,8 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
         eases[k].step(dt * pace, still);
         mood[k] = eases[k].x;
       }
-      if (markers.length) mood.orbit = mood.lunar = 0;
+      followReplay(t);
+      if (asks()) mood.orbit = mood.lunar = 0;
 
       air.uTime.value = still ? 0 : t;
       air.uWarm.value = mood.warm;
@@ -709,7 +880,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
       const joy = placeMarkers(t, dt);
       sky?.tick(t, dt, mood, still, since, active, { show: asking, joy });
       if (space) {
-        space.update(t, dt, mood, still, markers.length > 0);
+        space.update(t, dt, mood, still, asks());
       }
       if (place) {
         place.update(still ? 0 : t, dt, mood);
@@ -753,7 +924,7 @@ export function createNature(shot: StageShot, ctx: DeskSetContext): DeskSet {
     const spot = spots[scene.focus] ?? spots.sun ?? spots.tree;
     if (!spot || since < glance) return;
     glance = since + 0.12;
-    const quizzing = markers.length > 0 || !!row?.isOpen;
+    const quizzing = asks() || !!row?.isOpen;
     const at = toWorld(spot.at);
     ctx.annie.lookAt(quizzing || since > BEAT_S * 0.85 ? null : at);
     const point = !quizzing && !rainy && since > 0.25 && since < POINT_S;

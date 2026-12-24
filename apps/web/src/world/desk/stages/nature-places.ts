@@ -7,7 +7,7 @@ import { blade } from "../props/shapes";
 import { airy, airyToy, kept, Swarm, type Air, type Slices } from "./nature-air";
 import { makeLand, makeWater, type Ground, type Land, type LandShape } from "./nature-land";
 import { makePlant, type Plant } from "./nature-plant";
-import { lilyPad, makePerformer, reeds, type Performer } from "./nature-pond";
+import { lilyPad, makePerformer, reeds, spike, type Performer } from "./nature-pond";
 
 export interface Spot {
   at: THREE.Vector3;
@@ -93,15 +93,6 @@ function trees(parent: THREE.Group, air: Air, land: Land, spots: [number, number
   m.castShadow = m.receiveShadow = true;
   parent.add(m);
   return m;
-}
-
-/** Lá cỏ thon cong nhẹ, ba cạnh: rẻ mà vẫn có khối. */
-function spike(length: number, r: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(r * 0.12, r, length, 4, 2, true).translate(0, length / 2, 0);
-  const p = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * 0.6 - 0.35 * length * (p.getY(i) / length) ** 2);
-  g.computeVertexNormals();
-  return g;
 }
 
 /** Đầu hoa năm cánh tròn, một khối dẹt liền. */
@@ -423,29 +414,71 @@ function* meadow(air: Air, group: THREE.Group): Slices<Place> {
 
 // ---------------------------------------------------------------- luống vườn cắt đôi
 
+/** Hõm đất quanh gốc cây, mở ra mép trước. */
+const BOWL: [number, number, number, number] = [0.02, 0.03, 0.5, 0.36];
+
 function gardenGround(x: number, z: number): Ground {
-  const h = 1.78 + 0.04 * Math.sin(x * 2.1 + 1) + 0.03 * Math.sin(z * 3 + x) + 0.16 * gauss(x, z, -2.6, -1.1, 1.2, 0.8) + 0.12 * gauss(x, z, 2.7, -0.9, 1, 0.8);
-  return { height: h, grass: 1, path: 0.24 - Math.hypot(x * 0.6, (z - 2.12) * 0.8) + 0.03 * Math.sin(x * 11), snow: -1 };
+  const dip = 0.1 * ss(1, 0.35, Math.hypot((x - BOWL[0]) / BOWL[2], (SHAPES.garden.b - z - BOWL[1]) / BOWL[3]));
+  const h = -dip + 1.78 + 0.04 * Math.sin(x * 2.1 + 1) + 0.03 * Math.sin(z * 3 + x) + 0.16 * gauss(x, z, -2.6, -1.1, 1.2, 0.8) + 0.12 * gauss(x, z, 2.7, -0.9, 1, 0.8);
+  return { height: h, grass: 1, path: -1, snow: -1 };
 }
 
 /** Giun đất ló đầu khỏi hang: chỉ nặn khúc nhìn thấy, cả con thì bàn khựng gần một phần tư giây. */
 function makeWorm(air: Air): THREE.Group {
   const worm = new THREE.Group();
-  const line = new THREE.CatmullRomCurve3([V(0.24, 0.0, -0.05), V(0.08, 0.02, 0.01), V(0.0, 0.1, 0.03), V(-0.02, 0.24, 0.05)]);
+  const line = new THREE.CatmullRomCurve3([V(0.13, -0.05, -0.14), V(0.1, -0.05, -0.03), V(0.045, -0.015, 0.07), V(-0.005, 0.11, 0.11), V(-0.02, 0.26, 0.09)]);
   const skin = new THREE.Color(0xe39a86);
   const fold = new THREE.Color(0xc87766);
+  // khúc còn trong hang chìm vào bóng tối
+  const shade = new THREE.Color(0x2a140c);
   const parts = new Parts()
-    .add(new THREE.TubeGeometry(line, 26, 0.074, 18, false), (p) => skin.clone().lerp(fold, 0.5 * ss(0.5, 0.95, Math.sin((p.y - p.x) * 62)) * ss(0.2, 0.15, p.y)))
-    .add(sph(0.086, 26, 18), skin.getHex(), { p: [-0.02, 0.25, 0.05] });
+    .add(new THREE.TubeGeometry(line, 26, 0.074, 18, false), (p) => skin.clone().lerp(fold, 0.5 * ss(0.5, 0.95, Math.sin((p.y - p.z) * 58)) * ss(0.2, 0.15, p.y)).lerp(shade, ss(0.075, -0.03, p.z) * ss(0.05, 0.0, p.y)))
+    .add(sph(0.086, 26, 18), skin.getHex(), { p: [-0.02, 0.27, 0.09] });
+  // khuôn mặt đi theo cái đầu
+  const up = 0.02;
+  const out = 0.04;
   for (const s of [-1, 1]) {
-    parts.add(sph(0.02, 12, 9), 0x2a1a16, { p: [-0.02 + s * 0.036, 0.272, 0.124] });
-    parts.add(sph(0.0065, 8, 6), 0xffffff, { p: [-0.027 + s * 0.036, 0.281, 0.142] });
-    parts.add(sph(0.02, 12, 8), 0xf07f70, { p: [-0.02 + s * 0.058, 0.234, 0.108], s: [1, 0.75, 0.5] });
+    parts.add(sph(0.02, 12, 9), 0x2a1a16, { p: [-0.02 + s * 0.036, 0.272 + up, 0.124 + out] });
+    parts.add(sph(0.0065, 8, 6), 0xffffff, { p: [-0.027 + s * 0.036, 0.281 + up, 0.142 + out] });
+    parts.add(sph(0.02, 12, 8), 0xf07f70, { p: [-0.02 + s * 0.058, 0.234 + up, 0.108 + out], s: [1, 0.75, 0.5] });
   }
-  const smile = new THREE.CatmullRomCurve3([-0.02, 0, 0.02].map((x) => V(-0.02 + x, 0.229 + 18 * x * x, 0.134)));
+  const smile = new THREE.CatmullRomCurve3([-0.02, 0, 0.02].map((x) => V(-0.02 + x, 0.229 + up + 18 * x * x, 0.134 + out)));
   parts.add(new THREE.TubeGeometry(smile, 8, 0.0045, 6, false), 0x5a2a22);
   parts.mesh(airy(craft({ rough: 0.6, grain: 0.05, bump: 0, rim: 0.3 }), air, { bare: true }), worm);
   return worm;
+}
+
+/** Miệng hang: vành đất đùn tròn, lòng tối dần vào trong; thân giun chui thẳng ra từ chỗ tối nhất. */
+function makeBurrow(air: Air): THREE.Mesh {
+  const seg = 56;
+  // [bán kính, độ nhô, độ sáng] từ giữa hang ra tới chân vành, chân vành chìm vào vách
+  const rows: [number, number, number][] = [[0.004, -0.012, 0], [0.09, -0.01, 0.02], [0.135, 0.0, 0.16], [0.16, 0.03, 0.5], [0.185, 0.055, 0.85], [0.215, 0.055, 1], [0.245, 0.03, 0.95], [0.275, -0.03, 0.8]];
+  const deep = new THREE.Color(0x1c0d07);
+  const soil = new THREE.Color(0x7c4b2e);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  const c = new THREE.Color();
+  rows.forEach(([q, z, lit], j) => {
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      const lump = j < 3 ? 1 : 1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 7 + 2.4);
+      pos.push(0.02 + Math.cos(a) * q * 1.12 * lump, -0.01 + Math.sin(a) * q * 0.92 * lump, z * (j < 3 ? 1 : 1 + 0.08 * Math.sin(a * 6)));
+      c.copy(deep).lerp(soil, lit);
+      col.push(c.r, c.g, c.b);
+      if (j === rows.length - 1) continue;
+      const [p, n] = [j * seg + i, j * seg + ((i + 1) % seg)];
+      idx.push(p, p + seg, n, n, p + seg, n + seg);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, airy(craft({ rough: 0.95, grain: 0.2, bump: 0, rim: 0.1 }), air, { bare: true }));
+  m.receiveShadow = true;
+  return m;
 }
 
 function* garden(air: Air, group: THREE.Group): Slices<Place> {
@@ -474,13 +507,11 @@ function* garden(air: Air, group: THREE.Group): Slices<Place> {
   pebbles(group, air, ([[-2.55, 0.78, 0.13], [-1.75, 0.5, 0.1], [2.1, 0.62, 0.15], [2.75, 1.05, 0.1], [1.55, 0.42, 0.08], [-2.95, 1.2, 0.08], [-1.15, 0.38, 0.06], [3.0, 0.55, 0.07]] as const).map(([x, y, s]) => [x, y, wallZ(x) - s * 0.35, s]), 5, true);
   yield;
   const worm = makeWorm(air);
-  worm.position.set(1.72, 1.2, wallZ(1.72) - 0.02);
-  worm.rotation.set(0, 0.1, 0.08);
+  worm.position.set(1.95, 1.12, wallZ(1.95) + 0.02);
+  worm.rotation.y = 0.08;
+  worm.scale.setScalar(1.15);
+  worm.add(makeBurrow(air));
   group.add(worm);
-  const burrow = new THREE.Mesh(sph(1, 28, 18), airy(craft({ vc: false, color: 0x442617, rough: 1, grain: 0.2, bump: 0, rim: 0 }), air, { bare: true }));
-  burrow.scale.set(0.56, 0.2, 0.05);
-  burrow.position.set(2.05, 1.3, wallZ(2.05) - 0.01);
-  group.add(burrow);
   yield;
 
   tufts(group, air, shape, 90, 4, (x, z) => Math.abs(x) < 0.5 && z > 1.3);
@@ -502,7 +533,7 @@ function* garden(air: Air, group: THREE.Group): Slices<Place> {
     plant,
     spots: {
       seed: { at: plant.at.seed, r: 0.36 },
-      root: { at: plant.at.root, r: 0.42, wide: 2.1 },
+      root: { at: plant.at.root, r: 0.43, wide: 2.42 },
       plant: { at: plant.at.plant.clone().add(V(0, 0.42, 0)), r: 1.2 },
       flower: { at: plant.at.flower, r: 0.42 },
       fruit: { at: plant.at.fruit, r: 0.4 },
@@ -514,6 +545,9 @@ function* garden(air: Air, group: THREE.Group): Slices<Place> {
 // ---------------------------------------------------------------- ao cắt đôi
 
 const POND_LEVEL = 1.95;
+
+/** Khóm cỏ nến: x, z, hạt giống, số thân. */
+const REEDS: [number, number, number, number][] = [[-3.02, 0.0, 3, 7], [3.12, 0.4, 8, 5], [-2.35, -1.05, 5, 5]];
 
 function pondGround(x: number, z: number): Ground {
   const d = Math.sqrt((x / 3.42) ** 2 + ((z - 1.9) / 3.25) ** 2) + 0.03 * Math.sin(x * 2.3 + z * 1.7);
@@ -552,9 +586,10 @@ function* pond(air: Air, group: THREE.Group): Slices<Place> {
   flower.position.set(-1.1, POND_LEVEL + 0.06, -0.65);
   yield;
 
-  for (const [x, z, seed, n] of [[-2.95, 0.15, 3, 7], [2.95, 0.75, 8, 5], [-2.35, -1.05, 5, 5]] as const) {
-    const m = reeds(seed, n, air);
-    m.position.copy(at(x, z, -0.05));
+  for (const [x, z, seed, n] of REEDS) {
+    const y = land.height(x, z);
+    const m = reeds(seed, n, air, (dx, dz) => (rimOf(x + dx, z + dz, shape.a, shape.b, shape.n) > 0.95 ? null : land.height(x + dx, z + dz) - y));
+    m.position.set(x, y, z);
     group.add(m);
   }
   yield;
@@ -564,16 +599,23 @@ function* pond(air: Air, group: THREE.Group): Slices<Place> {
   const r = rng(31);
   const w0 = new THREE.Color(0x3f7a4a);
   const w1 = new THREE.Color(0x86b85a);
-  for (const [cx, cz] of [[2.42, 1.5], [2.1, 0.75]] as const)
-    for (let i = 0; i < 6; i++) {
-      // mỗi lá cắm đúng xuống đáy dốc ngay dưới nó
-      const x = cx + (r() - 0.5) * 0.45;
-      const z = cz + (r() - 0.5) * 0.3;
-      weed.add(blade({ length: 0.55 + r() * 0.5, width: 0.05, thick: 0.02, bend: (r() - 0.5) * 0.7, nu: 3, nv: 10 }), (p) => w0.clone().lerp(w1, ss(0, 0.9, p.y)), { p: [x, land.height(x, z) - 0.04, z], r: [0, r() * 3, (r() - 0.5) * 0.3] });
+  // hai khóm trên đáy PHẲNG (không trên bờ dốc): lá chụm một gốc rồi xoè ra, gốc vùi trong ụ cát
+  const sand = new THREE.Color(0xe6d3a4);
+  const damp = new THREE.Color(0x9fb39a);
+  for (const [cx, cz, n, tall] of [[1.72, 1.5, 7, 0.95], [-1.98, 1.5, 6, 0.72]] as const) {
+    const bed = land.height(cx, cz);
+    weed.add(sph(1, 26, 14), (p) => damp.clone().lerp(sand, ss(0.3, 0.85, Math.hypot(p.x, p.z))), { p: [cx, bed - 0.03, cz], s: [0.3, 0.12, 0.22] });
+    for (let i = 0; i < n; i++) {
+      const u = (i / (n - 1)) * 2 - 1;
+      const x = cx + u * 0.11;
+      const z = cz + (i % 2 ? 0.05 : -0.05);
+      const length = tall * (1 - 0.35 * u * u) * (0.85 + r() * 0.25);
+      weed.add(blade({ length, width: 0.058, thick: 0.024, bend: (r() - 0.5) * 0.5, belly: 0.4, nu: 3, nv: 12 }), (p) => w0.clone().lerp(w1, ss(0, 0.9, p.y)), { p: [x, bed - 0.02, z], r: [0, (r() - 0.5) * 0.9, -u * 0.42] });
     }
-  weed.mesh(airy(craft({ rough: 0.7, grain: 0.1, bump: 0, rim: 0.2 }), air, { bare: true, sway: { from: 0.5, amount: 0.5 } }), group, false);
+  }
+  weed.mesh(airy(craft({ rough: 0.7, grain: 0.1, bump: 0, rim: 0.2 }), air, { bare: true, sway: { from: 0.55, amount: 0.3 } }), group);
   yield;
-  pebbles(group, air, ([[-1.6, 1.75, 0.16], [-1.25, 1.95, 0.1], [0.9, 1.9, 0.13], [1.75, 1.6, 0.18], [2.1, 1.95, 0.09], [-0.35, 1.2, 0.09], [-2.0, 1.95, 0.08], [0.2, 1.98, 0.06]] as const).map(([x, z, s]) => [x, land.height(x, z) + s * 0.35, z, s]), 5, true);
+  pebbles(group, air, ([[-1.6, 1.75, 0.16], [-1.25, 1.95, 0.1], [0.9, 1.9, 0.13], [1.3, 1.62, 0.16], [2.0, 1.85, 0.08], [-0.35, 1.2, 0.09], [-2.0, 1.95, 0.07], [0.2, 1.98, 0.06]] as const).map(([x, z, s]) => [x, land.height(x, z) + s * 0.35, z, s]), 5, true);
 
   tufts(group, air, shape, 45, 4, (x, z) => land.height(x, z) < POND_LEVEL + 0.1);
   yield;
@@ -602,8 +644,8 @@ function* pond(air: Air, group: THREE.Group): Slices<Place> {
 export const SHAPES = {
   coast: { a: 4, b: 2.45, n: 3.4, level: 1, ground: coastGround, colors: { grass: GRASS, bare: 0xe9cd94, path: 0xe0bd84, rock: 0xa3968a, soil: SOIL } },
   meadow: { a: 4, b: 2.45, n: 3.4, ground: meadowGround, colors: { grass: GRASS, bare: 0xb98a58, path: 0xe2c08a, rock: 0xa3968a, soil: SOIL } },
-  garden: { a: 3.7, b: 2.1, n: 4.6, ground: gardenGround, colors: { grass: GRASS, bare: 0x8a5a38, path: 0x7a4c2e, rock: 0xa3968a, soil: [0x8d5b38, 0x70442a, 0x553220] } },
-  pond: { a: 3.8, b: 2.3, n: 4, level: POND_LEVEL, ground: pondGround, colors: { grass: GRASS, bare: 0xf0dcb0, path: 0xe0bd84, rock: 0xe2c896, soil: SOIL } },
+  garden: { a: 3.7, b: 2.1, n: 4.6, bowl: BOWL, ground: gardenGround, colors: { grass: GRASS, bare: 0x8a5a38, path: 0x7a4c2e, rock: 0xa3968a, soil: [0x8d5b38, 0x70442a, 0x553220] } },
+  pond: { a: 3.8, b: 2.3, n: 4, level: POND_LEVEL, ground: pondGround, shades: REEDS.map(([x, z]): [number, number, number, number] => [x + 0.2, z - 0.05, 0.75, 0.32]), colors: { grass: GRASS, bare: 0xf0dcb0, path: 0xe0bd84, rock: 0xe2c896, soil: SOIL } },
 } satisfies Record<string, LandShape>;
 
 /** Mỗi hàm bỏ đồ vào `group` theo từng lát; lát nào xong là có thể hiện lên bàn ngay. */

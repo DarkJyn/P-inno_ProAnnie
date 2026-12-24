@@ -30,6 +30,8 @@ export interface LessonRun {
   /** Annie đang xem bé vừa nói gì. */
   thinking: boolean;
   start(lesson: Lesson): void;
+  /** Đã chọn bài nhưng còn chờ mở mic: màn chính chưa được nhận cú chạm món hay cốc. */
+  isStarting(): boolean;
   tap(what: LessonTap): void;
   /** Ba mẹ đang mở tờ thông tin: Annie ngưng nói, không đếm im lặng, không nghe. Đóng lại thì nói lại câu dở. */
   setPaused(paused: boolean): void;
@@ -54,6 +56,7 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
   ear$.current = ear;
   const greeted = useRef(false);
   const run = useRef(0);
+  const starting = useRef(false);
   const voice$ = useRef<LessonVoice | null>(voice ?? null);
 
   const apply = useCallback((turn: Turn) => {
@@ -131,12 +134,14 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
       setThinking(false);
       const mine = run.current;
       const begin = (canTalk: boolean) => {
+        starting.current = false;
         const greet = !greeted.current;
         greeted.current = true;
         apply(startLesson(lesson, greet, canTalk));
       };
       const ears = ear$.current;
       if (!ears) return begin(false);
+      starting.current = true;
       // Chờ người lớn trả lời hộp xin mic rồi Annie mới mở lời, để lời chào không bị hộp thoại che mất.
       void ears
         .open({
@@ -155,6 +160,7 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
 
   const tap = useCallback((what: LessonTap) => send({ type: "tap", what }), [send]);
   const moveEnded = useCallback((cue: number) => send({ type: "demoEnded", cue }), [send]);
+  const isStarting = useCallback(() => starting.current, []);
 
   // Không có 3D: tranh thay động tác, hết thời lượng thì coi như làm mẫu xong. Có 3D: chốt phòng khi cảnh không báo.
   useEffect(() => {
@@ -188,5 +194,5 @@ export function useLesson({ world, voice, ear = null }: { world: boolean; voice?
     [],
   );
 
-  return { state, line, move, demo, thinking, start, tap, moveEnded, setPaused };
+  return { state, line, move, demo, thinking, start, isStarting, tap, moveEnded, setPaused };
 }

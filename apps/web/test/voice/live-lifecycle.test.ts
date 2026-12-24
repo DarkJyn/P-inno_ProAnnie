@@ -24,12 +24,13 @@ vi.mock("@/voice/capture", async (orig) => ({
 }));
 
 import { MicDeniedError } from "@/voice/capture";
-import { LiveVoiceSession } from "@/voice/liveSession";
+import { LiveVoiceSession, STALE_TURN_MS } from "@/voice/liveSession";
 
 const TOKEN = { mock: false as const, token: "auth_tokens/a", model: "m", expiresAt: new Date(Date.now() + 60_000).toISOString() };
 
 interface FakeSocket {
   sendRealtimeInput: ReturnType<typeof vi.fn>;
+  sendClientContent: ReturnType<typeof vi.fn>;
   sendToolResponse: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
   cb: { onmessage(m: unknown): void; onclose(e?: unknown): void; onerror(e: unknown): void };
@@ -64,6 +65,7 @@ function socketFactory(opts: { hold?: boolean } = {}) {
   h.connect.mockImplementation((args: { config: FakeSocket["config"]; callbacks: FakeSocket["cb"] }) => {
     const s: FakeSocket = {
       sendRealtimeInput: vi.fn(),
+      sendClientContent: vi.fn(),
       sendToolResponse: vi.fn(),
       close: vi.fn(),
       cb: args.callbacks,
@@ -224,6 +226,7 @@ describe("dropModelTurn (#2)", () => {
     sock().cb.onmessage(audioMsg);
     s.interrupt();
     s.sendText("[Bé chọn: 4 — sai]");
+    sock().cb.onmessage({ serverContent: { interrupted: true } }); // sendClientContent ngắt lượt cũ
     enqueue.mockClear();
     sock().cb.onmessage(audioMsg);
     expect(enqueue).toHaveBeenCalledTimes(1);
@@ -354,5 +357,95 @@ describe("start({ mic: false }) — chế độ gõ chữ vẫn dùng giọng An
     expect(h.requestMic).not.toHaveBeenCalled();
     expect(h.connect).toHaveBeenCalledTimes(1);
     expect(ev.errors).toEqual([]);
+  });
+});
+
+const visualCall = (id: string) => ({
+  toolCall: { functionCalls: [{ id, name: "show_visual", args: { topic: "Mưa", ageBand: "5-6", kind: "cycle", keyIdea: "Mưa rơi từ mây." } }] },
+});
+
+async function turns() {
+  const x = await started("tap");
+  const pb = (x.s as unknown as { playback: { enqueue(a: Float32Array): void; clear(): void } }).playback;
+  const enqueue = vi.spyOn(pb, "enqueue");
+  const clear = vi.spyOn(pb, "clear");
+  let visuals = 0;
+  x.s.on("showVisual", () => visuals++);
+  return { ...x, enqueue, clear, visuals: () => visuals, say: (m: unknown) => x.sock().cb.onmessage(m) };
+}
+
+describe("lượt cũ không chen vào câu trả lời mới", () => {
+  it("audio còn xếp hàng + sendText → xoá loa, sang thinking, gửi bằng sendClientContent", async () => {
+    const t = await turns();
+    t.say(audioMsg);
+    expect(t.ev.states.at(-1)).toBe("speaking");
+    t.s.sendText("Vì sao trời mưa?");
+    expect(t.clear).toHaveBeenCalled();
+    expect(t.ev.states.at(-1)).toBe("thinking");
+    expect(t.sock().sendClientContent).toHaveBeenCalledWith({ turns: [{ role: "user", parts: [{ text: "Vì sao trời mưa?" }] }], turnComplete: true });
+  });
+
+  it("lúc rảnh vẫn đi đường realtimeInput", async () => {
+    const t = await turns();
+    t.s.sendText("Chào Annie");
+    expect(t.sock().sendRealtimeInput).toHaveBeenCalledWith({ text: "Chào Annie" });
+    expect(t.sock().sendClientContent).not.toHaveBeenCalled();
+  });
+
+  it("audio và hình tới muộn của lượt cũ sau sendText bị bỏ; turnComplete theo sau interrupted không chốt lượt mới", async () => {
+    const t = await turns();
+    t.say(audioMsg);
+    t.s.sendText("Cây lớn thế nào?");
+    t.enqueue.mockClear();
+    t.say(audioMsg);
+    t.say(visualCall("old"));
+    expect(t.enqueue).not.toHaveBeenCalled();
+    expect(t.visuals()).toBe(0);
+    t.say({ serverContent: { interrupted: true } });
+    t.say({ serverContent: { turnComplete: true } });
+    expect(t.ev.states.at(-1)).toBe("thinking");
+    t.say(visualCall("new"));
+    t.say(audioMsg);
+    expect(t.visuals()).toBe(1);
+    expect(t.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("bỏ câu đang nói dở (bấm cốc rồi chạm đáp án): câu trả lời cho nó bị bỏ cả khi đã sendText", async () => {
+    const t = await turns();
+    t.s.beginChildTurn();
+    t.s.cancelChildTurn();
+    t.s.sendText("[Bé chọn: Đám mây — đúng]");
+    t.say(visualCall("cancelled"));
+    t.say(audioMsg);
+    expect(t.visuals()).toBe(0);
+    expect(t.enqueue).not.toHaveBeenCalled();
+    t.say({ serverContent: { turnComplete: true } });
+    expect(t.ev.states.at(-1)).toBe("thinking");
+    t.say(audioMsg);
+    expect(t.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("lượt bỏ bị câm (server không báo gì): quá hạn thì câu trả lời sau vẫn nghe được", async () => {
+    const t = await turns();
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    t.s.beginChildTurn();
+    t.s.cancelChildTurn();
+    t.s.sendText("Vì sao trời mưa?");
+    now.mockReturnValue(1_000_000 + STALE_TURN_MS + 1);
+    t.say(audioMsg);
+    expect(t.enqueue).toHaveBeenCalledTimes(1);
+    now.mockRestore();
+  });
+});
+
+describe("turnComplete tới muộn", () => {
+  it("phát hết tiếng rồi mới chạm món: turnComplete của lượt cũ không chốt lượt mới", async () => {
+    const t = await turns();
+    t.say(audioMsg);
+    t.say({ serverContent: { generationComplete: true } });
+    (t.s as unknown as { signal(x: string): void }).signal("audioDrained");
+    t.s.sendText("Cây lớn thế nào?");
+    t.say({ serverContent: { turnComplete: true } });
+    expect(t.ev.states.at(-1)).toBe("thinking");
   });
 });

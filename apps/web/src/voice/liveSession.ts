@@ -33,6 +33,11 @@ export const LIVE_TOKEN_URL = "/api/live-token";
 const PREROLL_MAX_CHUNKS = Math.ceil(CHILD_TURN_MAX_MS / 20);
 const TOKEN_SAFETY_MS = 5000;
 const MAX_RECONNECTS = 3;
+/**
+ * Lượt đã bỏ mà server không báo hết (lượt câm, không có gì để trả lời): quá ngần này không thấy gì thêm của nó
+ * thì coi như đã hết, kẻo câu trả lời sau bị nuốt theo.
+ */
+export const STALE_TURN_MS = 2500;
 /** turnCompleteReason (enum TurnCompleteReason) mà UI chỉ nên báo nhẹ nhàng, trung tính. */
 const SAFETY_REASONS = new Set([
   "RESPONSE_REJECTED",
@@ -78,8 +83,15 @@ export class LiveVoiceSession implements VoiceSession {
   private readonly silence = new SilenceDetector({ silenceMs: CHILD_SILENCE_END_MS });
   /** Cả lượt của bé đã gửi bù lúc vừa kết nối → sau "connected" chuyển ngay sang "thinking". */
   private flushedWholeTurn = false;
-  /** Bé chạm để ngắt lời → bỏ phần audio/lời còn lại của lượt hiện tại tới khi server kết thúc lượt. */
-  private dropModelTurn = false;
+  /**
+   * Số lượt đã bỏ (ngắt lời, bỏ câu đang nói dở) mà server chưa báo hết. > 0: audio, lời và lời gọi vẽ tới lúc này
+   * là của lượt cũ → bỏ. Mỗi `turnComplete` / `interrupted` trừ một; tin mới của bé KHÔNG xoá được.
+   */
+  private stale = 0;
+  /** Mốc cuối cùng còn thấy lượt cũ (xem STALE_TURN_MS). */
+  private staleSeen = 0;
+  /** Vừa đóng lượt cũ bằng `interrupted`: `turnComplete` trống theo sau vẫn là của nó. */
+  private staleTail = false;
   /** id của lời gọi show_visual đang hiện trên sân khấu (để khớp toolCallCancellation). */
   private visualCallId: string | null = null;
   /** Server gửi goAway → nối lại ở ranh giới lượt kế tiếp (khi về "listening"). */
@@ -215,9 +227,9 @@ export class LiveVoiceSession implements VoiceSession {
   interrupt(): void {
     const m = this.machine;
     if (m.state !== "speaking" && m.state !== "thinking") return;
-    // Chỉ bỏ phần còn lại khi server CHƯA xong lượt; xong rồi (chỉ còn audio đệm tại máy) mà vẫn bật cờ
-    // thì lượt kế tiếp (vd. sendText của quiz) sẽ bị bỏ sạch → Annie câm.
-    if (!m.turnDone && !m.genDone) this.dropModelTurn = true;
+    // Chỉ chờ lượt cũ khi server CHƯA đóng nó; đóng rồi (chỉ còn audio đệm tại máy) mà vẫn chờ
+    // thì lượt kế tiếp (vd. sendText của quiz) sẽ bị bỏ → Annie câm.
+    if (!m.turnDone) this.abandonTurn();
     this.playback?.clear();
     this.finalizeAnnie();
     this.em.emit("interrupted", undefined);
@@ -227,10 +239,14 @@ export class LiveVoiceSession implements VoiceSession {
   sendText(text: string): void {
     const t = text.trim();
     if (!t) return;
-    // Text mở một lượt mới của bé → không được bỏ câu trả lời của nó.
-    this.dropModelTurn = false;
+    // Annie còn đang nói hay nghĩ câu trước: im ngay tại máy và bỏ lượt đó, kẻo câu cũ phát nốt đè lên câu mới.
+    this.interrupt();
+    // Đã phát hết tiếng nhưng server chưa gửi turnComplete: tin đóng muộn đó không được tính cho câu mới.
+    if (this.machine.state === "listening" && !this.machine.turnDone) this.abandonTurn();
     if (this.session && this.open) {
-      this.session.sendRealtimeInput({ text: t });
+      // Còn lượt cũ chưa đóng: sendClientContent(turnComplete) chắc chắn ngắt nó; lúc rảnh thì đường nhanh.
+      if (this.staleTurns() > 0) this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text: t }] }], turnComplete: true });
+      else this.session.sendRealtimeInput({ text: t });
       // Sang "thinking" ngay: bé thấy Annie đang nghĩ, không tưởng cú chạm bị lỡ mà hỏi thêm câu nữa.
       this.signal("childSpoke");
     } else this.pendingTexts.push(t);
@@ -238,7 +254,7 @@ export class LiveVoiceSession implements VoiceSession {
 
   /**
    * Bỏ lượt đang mở: đóng activity, vứt phần audio còn đệm, bỏ luôn câu trả lời cho lượt đó.
-   * sendText() gọi ngay sau sẽ mở lượt mới và lại nghe Annie.
+   * sendText() gọi ngay sau sẽ mở lượt mới; câu trả lời tới muộn của lượt bỏ vẫn bị bỏ.
    */
   cancelChildTurn(): void {
     if (!this.childTurn) return;
@@ -249,7 +265,7 @@ export class LiveVoiceSession implements VoiceSession {
     // Chưa kịp gửi activityStart (đang kết nối) thì server chưa biết gì về lượt này.
     if (this.session && this.open && !this.turnStartPending) {
       this.sendActivity("activityEnd");
-      this.dropModelTurn = true;
+      this.abandonTurn();
     }
     this.turnStartPending = this.turnEndPending = false;
     this.em.emit("childTurn", false);
@@ -283,8 +299,6 @@ export class LiveVoiceSession implements VoiceSession {
     voiceDebug({ kind: "turn", status: "gửi lượt" });
     this.childTurn = false;
     this.clearTurnTimer();
-    // Lời của bé mở lượt mới → câu trả lời của nó không được bỏ.
-    this.dropModelTurn = false;
     if (this.session && this.open) this.sendActivity("activityEnd");
     else this.turnEndPending = true;
     this.em.emit("childTurn", false);
@@ -302,6 +316,16 @@ export class LiveVoiceSession implements VoiceSession {
   }
 
   // ---------------------------------------------------------------- internals
+
+  private abandonTurn() {
+    this.stale = this.staleTurns() + 1;
+    this.staleSeen = Date.now();
+  }
+
+  private staleTurns(): number {
+    if (this.stale && Date.now() - this.staleSeen > STALE_TURN_MS) this.stale = 0;
+    return this.stale;
+  }
 
   private clearTurnTimer() {
     if (this.turnTimer) clearTimeout(this.turnTimer);
@@ -511,17 +535,20 @@ export class LiveVoiceSession implements VoiceSession {
     }
 
     if (m.toolCall) {
+      const old = this.staleTurns() > 0;
+      if (old) this.staleSeen = Date.now();
+      else this.staleTail = false;
       handleToolCall(
         m.toolCall,
         {
           showVisual: (plan, callId) => {
             // Lượt bé đã bỏ (về nhà, ngắt lời): hình của nó không được hiện lên bàn. Vẫn trả toolResponse.
-            if (this.dropModelTurn) return;
+            if (old) return;
             this.visualCallId = callId ?? null;
             this.em.emit("showVisual", plan);
           },
           focusStep: (step) => {
-            if (!this.dropModelTurn) this.em.emit("focusStep", step);
+            if (!old) this.em.emit("focusStep", step);
           },
         },
         (functionResponses) =>
@@ -534,13 +561,20 @@ export class LiveVoiceSession implements VoiceSession {
     const sc = m.serverContent;
     if (!sc) return;
 
-    // Đã ngắt lời tại máy: bỏ audio + lời còn lại của lượt đó, tới khi server báo lượt đó hết
-    // (interrupted / generationComplete / turnComplete). WebSocket giữ thứ tự nên audio của lượt MỚI
-    // luôn tới sau tín hiệu đó → không mất câu mở đầu của lượt mới. KHÔNG mở lại theo
-    // inputTranscription: transcript tới trễ (của câu cũ) sẽ làm audio cũ phát lại.
-    // sendText() và nối lại cũng xoá cờ.
-    const dropping = this.dropModelTurn;
-    if (dropping && (sc.interrupted || sc.turnComplete || sc.generationComplete)) this.dropModelTurn = false;
+    // Lượt đã bỏ: nuốt audio + lời của nó tới khi server báo lượt đó hết (interrupted / turnComplete).
+    // WebSocket giữ thứ tự nên nội dung của lượt MỚI luôn tới sau tín hiệu đó. KHÔNG mở lại theo
+    // inputTranscription (transcript của câu cũ tới trễ sẽ làm audio cũ phát lại), cũng không theo sendText().
+    const dropping = this.staleTurns() > 0;
+    if (dropping) {
+      this.staleSeen = Date.now();
+      if (sc.interrupted || sc.turnComplete) {
+        this.stale--;
+        this.staleTail = !sc.turnComplete;
+      }
+    }
+    const hasContent = !!(sc.modelTurn || sc.outputTranscription);
+    const tail = !dropping && this.staleTail && !!sc.turnComplete && !hasContent;
+    if (!dropping && (hasContent || sc.turnComplete)) this.staleTail = false;
 
     if (sc.interrupted && !dropping) {
       // Barge-in: dừng phát NGAY, giữ hình hiện tại. (Nếu đã ngắt tại máy thì đã im & đã báo rồi.)
@@ -582,6 +616,12 @@ export class LiveVoiceSession implements VoiceSession {
       }
       this.annieText += outText;
       this.em.emit("transcript", { role: "annie", text: this.annieText, final: false });
+    }
+
+    // Tin đóng của lượt cũ không được tính là Annie trả lời xong lượt mới.
+    if (dropping || tail) {
+      if (sc.turnComplete) this.finalizeAnnie();
+      return;
     }
 
     if (sc.generationComplete) this.signal("generationComplete");
@@ -642,7 +682,8 @@ export class LiveVoiceSession implements VoiceSession {
     this.playback = null;
     this.output?.close();
     this.output = null;
-    this.dropModelTurn = false;
+    this.stale = 0;
+    this.staleTail = false;
     this.visualCallId = null;
     this.goAwayPending = false;
     this.freshTried = false;
@@ -662,7 +703,10 @@ export class LiveVoiceSession implements VoiceSession {
 
   private signal(s: VoiceSignal) {
     const prev = this.machine.state;
-    if (s === "resumed") this.dropModelTurn = false;
+    if (s === "resumed") {
+      this.stale = 0;
+      this.staleTail = false;
+    }
     this.machine = reduceVoice(this.machine, s);
     if (this.machine.state !== prev) {
       if (this.machine.state === "listening" && (prev === "speaking" || prev === "thinking")) this.guardUntil = Date.now() + 400;

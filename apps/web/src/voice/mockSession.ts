@@ -5,7 +5,7 @@
  */
 import { VoiceEmitter } from "./emitter";
 import { annieBrowserSpeaker } from "./browserVoice";
-import { matchMockAnswer, parseQuizMessage, quizReply } from "./mockScript";
+import { matchMockAnswer, parseQuizMessage, parseQuizRepeat, quizReply } from "./mockScript";
 import type { StartOptions, VoiceEvents, VoiceSession, VoiceState } from "./types";
 
 export interface SpeechLike {
@@ -80,12 +80,13 @@ export class MockLiveSession implements VoiceSession {
     this.busy = true;
 
     const quiz = parseQuizMessage(q);
-    if (!quiz) this.em.emit("transcript", { role: "child", text: q, final: true });
+    const repeat = parseQuizRepeat(q);
+    if (!quiz && repeat === null) this.em.emit("transcript", { role: "child", text: q, final: true });
     this.setState("thinking");
 
-    if (quiz) {
+    if (quiz || repeat !== null) {
       this.later(this.thinkMs, () => {
-        this.say(quizReply(quiz.choice, quiz.correct), true);
+        this.say(quiz ? quizReply(quiz.choice, quiz.correct) : repeat!, true);
         this.later(this.stepMs, () => this.finish());
       });
       return;

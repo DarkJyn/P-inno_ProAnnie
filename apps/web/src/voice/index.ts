@@ -13,7 +13,7 @@ export type { StartOptions, VoiceErrorCode, VoiceEvents, VoiceSession, VoiceStat
 export { annieBrowserSpeaker, pickAnnieBrowserVoice, tapToHearMessage } from "./browserVoice";
 export { ANNIE_SYSTEM_INSTRUCTION } from "./persona";
 export { MockLiveSession } from "./mockSession";
-export { MOCK_SAMPLE_QUESTIONS } from "./mockScript";
+export { MOCK_SAMPLE_QUESTIONS, quizRepeatMessage } from "./mockScript";
 export { HandsFreeController, createChime, type HandsFreeState } from "./handsFree";
 export { createWakeListener, wakewordSupported } from "./wakeword";
 export { VOICE_MODE } from "./config";

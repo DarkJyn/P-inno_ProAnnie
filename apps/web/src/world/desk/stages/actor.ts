@@ -1,6 +1,6 @@
 /** Một món đồ biết diễn: rơi xuống, nhảy sang chỗ khác, nhún khi được đếm. Lõi bàn học co giãn `root`, ta chỉ động vào `body`. */
 import * as THREE from "three";
-import { clamp, mix, shared, ss, V } from "../kit";
+import { clamp, contact, mix, shared, ss, V } from "../kit";
 import { makeProp, type PropOptions } from "../props";
 import type { Move, Reel } from "./reel";
 
@@ -165,4 +165,26 @@ export class Actor {
 export function countOff(reel: Reel, actors: readonly Actor[], total = 3.2, height = 0.36): void {
   const dur = clamp(total / Math.max(1, actors.length), 0.17, 0.42);
   for (const a of actors) reel.push(a.hop(dur, height));
+}
+
+/**
+ * Bóng chạm dưới chân từng món đang đứng ở chỗ của nó, cả đám một lần vẽ. Đậm nhất ở điểm chạm, tan hết trước mép;
+ * món nhấc lên hay nhảy đi chỗ khác thì bóng nhạt dần. Trả về hàm gọi mỗi khung hình.
+ */
+export function groundShadows(parent: THREE.Object3D, actors: readonly Actor[]): () => void {
+  const homes = actors.map((a) => a.root.position.clone());
+  // contact() tự nhấc vệt bóng lên 0,012: trừ bớt để bóng nằm sát ngay trên chỗ đứng
+  const mesh = contact(parent, actors.map((a, i) => [homes[i]!.x, homes[i]!.z, a.size.x * 0.4, a.size.z * 0.4, 1, homes[i]!.y - 0.008]));
+  const alpha = mesh.geometry.attributes.color as THREE.BufferAttribute;
+  const shown = actors.map(() => 1);
+  return () => {
+    actors.forEach((a, i) => {
+      const away = a.root.visible ? a.root.position.distanceTo(homes[i]!) / a.size.y : 1;
+      const next = 0.85 * (1 - ss(0, 0.6, away));
+      if (next === shown[i]) return;
+      shown[i] = next;
+      for (let v = 0; v < 4; v++) alpha.setW(i * 4 + v, next);
+      alpha.needsUpdate = true;
+    });
+  };
 }

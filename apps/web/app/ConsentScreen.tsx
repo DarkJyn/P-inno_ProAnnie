@@ -2,17 +2,16 @@
 /** Màn hình đồng ý của phụ huynh: một tờ giấy đặt trên bàn, Annie đứng bên cạnh. Đã đồng ý trước đó → sang /talk. */
 import { useEffect, useState } from "react";
 import { AnnieAvatar, EduThemeProvider } from "@proannie/edukit";
-import { GOOGLE_TERMS, hasConsent, saveConsent } from "@/session/consent";
+import { GOOGLE_TERMS, TRIAL_NOTICE, hasConsent, saveConsent } from "@/session/consent";
 import { AnnieDesk } from "@/world/AnnieDesk";
 import type { DeskShot } from "@/world/desk/types";
 
 const ASIDE: DeskShot = { type: "aside" };
 
 const POINTS = [
-  "Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.",
-  "ProAnnie KHÔNG lưu ghi âm và không lưu lời nói của bé.",
-  "Dành cho bé 5–8 tuổi. Nên có người lớn ở gần khi bé dùng.",
-  "Bé có thể dừng Annie bất cứ lúc nào bằng cách chạm vào Annie hoặc chiếc cốc.",
+  "Giọng nói được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.",
+  "ProAnnie KHÔNG lưu ghi âm và không lưu lời nói.",
+  "Có thể dừng Annie bất cứ lúc nào bằng cách chạm vào Annie hoặc chiếc cốc.",
 ];
 
 export function ConsentScreen() {
@@ -43,7 +42,10 @@ export function ConsentScreen() {
             <AnnieDesk shot={ASIDE} annie="idle" onReady={setWorld} />
             <section className="dk-paper dk-sheet" aria-labelledby="dk-consent-title">
               {world === false ? <AnnieAvatar state="idle" size={96} /> : null}
-              <h1 id="dk-consent-title">Ba mẹ đọc giúp nhé</h1>
+              <h1 id="dk-consent-title">Đọc trước khi dùng thử</h1>
+              <p>
+                <strong>{TRIAL_NOTICE}.</strong>
+              </p>
               {POINTS.map((p) => (
                 <p key={p}>{p}</p>
               ))}
@@ -56,7 +58,7 @@ export function ConsentScreen() {
               </p>
               <label className="dk-check">
                 <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-                Tôi là cha/mẹ/người giám hộ và đồng ý
+                Tôi là người lớn dùng thử và đồng ý
               </label>
               <button type="button" className="dk-btn dk-btn--main" disabled={!checked} onClick={() => go(false)}>
                 Đồng ý và bắt đầu

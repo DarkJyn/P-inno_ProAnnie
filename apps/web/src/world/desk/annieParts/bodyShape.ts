@@ -10,10 +10,10 @@ export const ARM = 0.98;
 export const CHEST_Y = 1.3;
 export const LEG = { x: 0.27, hip: 0.98, knee: 0.56 } as const;
 
-/** Khớp trong bộ xương gộp. Mỗi tay: nửa vai, 4 đốt theo đường cong, cổ tay. mittR: riêng bàn tay phải, thu lại khi nắm cốc. */
-export const BONE = { root: 0, chest: 1, skirt: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, armR: 13, mittR: 19 } as const;
+/** Khớp trong bộ xương gộp. Mỗi tay: nửa vai, 4 đốt theo đường cong, cổ tay. mittL, mittR: riêng bàn tay, thu lại khi nắm cốc. */
+export const BONE = { root: 0, chest: 1, skirt: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, armR: 13, mittR: 19, mittL: 20 } as const;
 export const ARM_JOINTS = 4;
-export const BONE_COUNT = 20;
+export const BONE_COUNT = 21;
 
 const X = (side: number, v: THREE.Vector3) => new THREE.Vector3(v.x * side, v.y, v.z);
 const along = (s: number, side = 1) => X(side, SHOULDER).addScaledVector(X(side, ARM_DIR), s);
@@ -104,7 +104,7 @@ function hands(): THREE.BufferGeometry[] {
     const g = right.clone();
     if (side < 0) mirrorX(g);
     g.applyMatrix4(wristFrame(side));
-    out.push(skin(paint(g, COLORS.skin, { rough: 0.56, rim: 0.34 }), () => [[side < 0 ? BONE.armL + 1 + ARM_JOINTS : BONE.mittR, 1]]));
+    out.push(skin(paint(g, COLORS.skin, { rough: 0.56, rim: 0.34 }), () => [[side < 0 ? BONE.mittL : BONE.mittR, 1]]));
   }
   right.dispose();
   return out;
@@ -114,6 +114,8 @@ function hands(): THREE.BufferGeometry[] {
 export interface GripShape {
   radius: number;
   slope: number;
+  /** Tay cầm: 1 = phía +x (mặc định), -1 = phía -x. Lõi đổi được ngay khi Annie đang cầm. */
+  side?: 1 | -1;
 }
 /** Từ cổ tay tới trục cốc khi nắm. */
 export const gripReach = (cup: GripShape) => cup.radius + 0.14;

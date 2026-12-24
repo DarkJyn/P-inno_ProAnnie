@@ -9,8 +9,9 @@
 import * as THREE from "three";
 import type { AnnieState } from "@proannie/edukit";
 import { createDeskAnnie } from "./annie";
+import type { GripShape } from "./annieParts/bodyShape";
 import { CameraRig, SpringVec, cornersOf, fitCamera, screenPoints, type Insets } from "./camera";
-import { ANNIE_CUP, CUP, Controls, boxAt, findSpot, liftCup, seatCup, seatOnDesk, type CupSeat, type Seat } from "./controls";
+import { ANNIE_CUP, CUP, Controls, boxAt, REST_LEAN, findSpot, liftCup, seatCup, seatOnDesk, type CupSeat, type Seat } from "./controls";
 import { V, clamp, releaseShared, ss, thinShadows } from "./kit";
 import { GAP, boundsOf, grow, hull, layoutOf, lipHeight, lipInset, overlapDepth, tidyHotspots, type Pt, type Rect } from "./layout";
 import { createLoadMeter, createQuality, type DeskQuality } from "./quality";
@@ -55,8 +56,10 @@ const SHRINK_S = 0.2;
 const SHRINK_SPREAD = 0.06;
 /** Màn dọc: Annie cao từng này phần của mặt bàn nhìn thấy ở mọi cảnh, nên bé không thấy bạn lúc to lúc bé. */
 const TALL_SHARE = { min: 0.32, max: 0.42, front: 0.36 };
-/** Màn dọc: đầu Annie được lấn lên mép dưới của bài chừng này phần chiều cao bài, để hai bên thành một nhóm. */
+/** Màn dọc: đầu Annie được lấn lên mép dưới của bài chừng này phần chiều cao bài, để hai bên thành một nhóm. Cảnh thiên nhiên diễn ngay mặt trước nên không lấn. */
 const LAP = 0.1;
+/** Cốc của Annie nghỉ cách tâm người chừng này (cỡ 1). */
+const REST_X = 1.12;
 
 interface Active {
   set: DeskSet;
@@ -143,6 +146,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   let stand = { at: V(), scale: 1 };
   let annieHull: Pt[] = [];
   let cupRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  /** Bóng cả thân cốc của bé trên màn hình: cupRect chỉ ôm miệng cốc, đáy còn thò ra một phía. */
+  let cupHull: Pt[] = [];
   let bellRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
   let spots: DeskHotspot[] = [];
   let spotsKey = "";
@@ -292,6 +297,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     if (cue !== null && cue !== before) pendingCue = cue;
     latest = shot;
     loadMeter?.reset();
+    near.setGroove(shot.type !== "aside");
     const lesson = shot.type === "board" || shot.type === "show";
     controls.setVisible({
       bell: lesson,
@@ -340,13 +346,39 @@ export const createDesk: CreateDesk = (canvas, opts) => {
     cup.scale.setScalar(cup.scale.x + (cupRest.scale - cup.scale.x) * k);
   }
 
+  /** Cốc của bé nằm bên nào của Annie trên màn hình. */
+  function cupSide(): 1 | -1 {
+    const a = boundsOf(annieHull);
+    return cupRect.x + cupRect.w / 2 < a.x + a.w / 2 ? -1 : 1;
+  }
+
   function restAnnieCup() {
     if (!current || controls.annieCup.parent !== controls.world) return;
     const a = stand;
-    const side = cupRect.x + cupRect.w / 2 < boundsOf(annieHull).x + boundsOf(annieHull).w / 2 ? -1 : 1;
+    const side = cupSide();
     const s = 1.15 * a.scale;
-    const raised = a.at.y > 0.3;
-    cupRest.position.set(a.at.x + side * (raised ? 1.95 : 1.12) * a.scale, CUP.height * ANNIE_CUP * s * 0.58, a.at.z + 0.35 * a.scale);
+    const wide = a.at.y > 0.3 ? 1.95 : REST_X;
+    const y = CUP.height * ANNIE_CUP * s * 0.58;
+    // cạnh chân Annie, chỗ gần nhất mà bé thấy trọn: không sau cốc lớn, không sau người, không trên bài
+    const lid = CUP.mouth * ANNIE_CUP * s;
+    const body = figure(a.at, a.scale);
+    const { min, max } = current.set.staging.frame;
+    const solid = current.shot.type === "stage" || current.shot.type === "board" || current.shot.type === "show";
+    let best = Infinity;
+    for (const dx of [0, 0.15, 0.3, 0.45, 0.6, -0.15, -0.3]) {
+      for (const dz of [0, 0.3, 0.6, 0.9, 1.2, 1.5, -0.4, -0.8, -1.2]) {
+        const x = a.at.x + side * (wide + dx) * a.scale;
+        const z = a.at.z + (0.35 + dz) * a.scale;
+        const seen = boundsOf(hullOf(cornersOf(new THREE.Box3(V(x - lid, 0, z - lid * 0.7), V(x + lid, y * 1.8, z + lid * 0.7)))));
+        const hidden = overlapDepth(grow(seen, 2), cupHull) + (a.at.y > 0.3 ? 0 : overlapDepth(seen, body));
+        const off = Math.max(0, 4 - seen.x, seen.x + seen.w - W + 4, seen.y + seen.h - (H - lip) + 4);
+        const under = solid && x > min.x - lid && x < max.x + lid && z > min.z - lid && z < max.z + lid ? 60 : 0;
+        const cost = Math.hypot(dx, dz * 0.7) + hidden + off + under;
+        if (cost >= best) continue;
+        best = cost;
+        cupRest.position.set(x, y, z);
+      }
+    }
     cupRest.scale = s;
   }
 
@@ -355,12 +387,31 @@ export const createDesk: CreateDesk = (canvas, opts) => {
   const hullOf = (points: THREE.Vector3[]) => hull(points.map((p) => rig.toScreen(p)));
   const annieBox = (at: THREE.Vector3, s: number) =>
     new THREE.Box3(V(at.x - ANNIE.half * s, at.y, at.z - ANNIE.depth * s), V(at.x + ANNIE.half * s, at.y + ANNIE.height * s, at.z + ANNIE.depth * s));
-  const rectPoly = (r: Rect): Pt[] => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
 
   /** Hình bóng đứng của Annie trên màn hình: vai và tay, không kể khoảng đệm quanh người. */
   function silhouette(at: THREE.Vector3, s: number, height: number): Pt[] {
     const half = 1.15 * s;
     return hullOf([V(at.x - half, at.y, at.z), V(at.x + half, at.y, at.z), V(at.x + half, at.y + height * s, at.z), V(at.x - half, at.y + height * s, at.z)]);
+  }
+
+  /** Bài làm ở màn ngang: chừa thêm chỗ bên trái miệng cốc cho đáy cốc và cốc nhỏ của Annie. */
+  const withBase = (r: Rect): Rect => ({ ...r, x: r.x - r.w * 0.5, w: r.w * 1.5 });
+  /** Thân cốc nằm trên bàn, chiếu lên màn hình. */
+  function outline(cup: CupSeat): Pt[] {
+    const yaw = cup.yaw ?? 0;
+    const ring = (along: number, r: number) =>
+      Array.from({ length: 12 }, (_, i) => {
+        const t = (i / 12) * Math.PI * 2;
+        const flat = Math.cos(t) * r;
+        return V(cup.position.x + (Math.sin(yaw) * along + Math.cos(yaw) * flat) * cup.scale, (0.6 + Math.sin(t) * r) * cup.scale, cup.position.z + (Math.cos(yaw) * along - Math.sin(yaw) * flat) * cup.scale);
+      });
+    return hullOf([...ring(-CUP.height / 2, CUP.base), ...ring(CUP.height / 2, CUP.mouth)]);
+  }
+
+  /** Dáng Annie: đầu và tay xoè, chân thon. Dùng để xếp vật điều khiển sát chân mà không đè người. */
+  function figure(at: THREE.Vector3, s: number): Pt[] {
+    const shape = [[0.55, 0], [1.15, 0.95], [1.15, 1.5], [1.05, 3.2], [0.9, ANNIE.height]] as const;
+    return hullOf(shape.flatMap(([x, y]) => [V(at.x - x * s, at.y + y * s, at.z), V(at.x + x * s, at.y + y * s, at.z)]));
   }
 
   /** Annie có đang che thứ đang dạy hoặc vật để chọn không. Đứng phía sau thì không che được gì. */
@@ -454,6 +505,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         solve();
       };
       /** Màn dọc: kéo Annie lên sát mép dưới của bài, cỡ gần như nhau ở mọi cảnh, và không rộng hơn bài. */
+      let inward = 1;
       const gather = () => {
         const { frame } = st;
         const middle = (frame.min.x + frame.max.x) / 2;
@@ -463,10 +515,11 @@ export const createDesk: CreateDesk = (canvas, opts) => {
           solve();
         };
         // đang có vật để chọn thì không lấn chút nào: chúng nằm ngay mép trước và có thể còn đang mọc, chưa đo được
-        const lap = set.touchables().some((x) => x.tap?.on === "choice") ? 0 : LAP;
+        const action = shot.type === "stage" && shot.script?.stage === "nature";
+        const lap = action ? -0.04 : set.touchables().some((x) => x.tap?.on === "choice") ? 0 : LAP;
         for (let i = 0; i < 9; i++) {
           scale *= clamp((usable * TALL_SHARE.front) / (ANNIE.height * scale * rig.pxPerUnit(at)), 0.75, 1.35);
-          at.x = middle + away * Math.min(aside, Math.max(0, (frame.max.x - frame.min.x) / 2 - 1.1 * scale));
+          at.x = middle + away * inward * Math.min(aside, Math.max(0, (frame.max.x - frame.min.x) / 2 - 1.1 * scale));
           const subject = boundsOf(hullOf(cornersOf(frame)));
           const head = boundsOf(silhouette(at, scale, ANNIE.height)).y;
           const perUnit = rig.toScreen(V(at.x, at.y, at.z + 0.5))[1] - rig.toScreen(at)[1];
@@ -480,8 +533,9 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         }
       };
       const area: Rect = { x: 10, y: usable * 0.42, w: W - 20, h: usable * 0.58 - 6 };
-      let cupAt: Pt = [W / 2, usable - cupPx / 2];
-      let bellAt: Pt = cupAt;
+      // Trong cả bài làm, cốc xin giúp và chuông mỗi thứ một góc cố định: bé học một lần là nhớ. Annie và bài xếp quanh chúng.
+      let cupAt: Pt = [W - cupPx * 0.68, usable - cupPx * 0.64];
+      let bellAt: Pt = [bellPx * 0.7, usable - bellPx * 0.72];
       for (let attempt = 0; attempt < 16; attempt++) {
         solve();
         if (front) gather();
@@ -491,6 +545,29 @@ export const createDesk: CreateDesk = (canvas, opts) => {
           shot.type === "home" || shot.type === "aside"
             ? set.touchables().map((x) => hull(screenPoints(x.object, rig)))
             : [hullOf(cornersOf(st.frame))];
+        if (lesson) {
+          const things = [figure(at, scale), ...content];
+          const pressed = (r: Rect) => Math.max(...things.map((p) => overlapDepth(r, p)));
+          // màn ngang đủ rộng: chừa cả thân cốc, kẻo tay Annie đè lên
+          const cupHit = pressed(layout === "wide" ? withBase(boxAt(cupAt, cupPx, GAP / 2)) : boxAt(cupAt, cupPx, GAP / 2));
+          const bellHit = pressed(boxAt(bellAt, bellPx, GAP / 2));
+          const houseHit = pressed(grow(nearRects.house, 4));
+          const keyHit = pressed(grow(nearRects.key, 4));
+          if (Math.max(cupHit, bellHit) <= 1 && houseHit <= 0 && keyHit <= 0) break;
+          if (layout === "wide") {
+            if (cupHit > 1) insets.right += 22;
+            if (bellHit > 1) insets.left += 22;
+            if (houseHit > 0) insets.left += 16;
+            if (keyHit > 0) insets.right += 12;
+            if (houseHit > 0 || keyHit > 0) insets.top += 6;
+          } else {
+            // màn dọc: Annie nép vào giữa trước (có người lớn đứng cạnh thì chỉ nép một nửa), chưa đủ mới nâng cả nhóm lên
+            if (front && inward > (shot.adult ? 0.45 : 0)) inward = Math.max(0, inward - 0.17);
+            else if (Math.max(cupHit, bellHit) > 1) insets.bottom += 16;
+            if (houseHit > 0 || keyHit > 0) insets.top += 16;
+          }
+          continue;
+        }
         const blocks = [front ? hullOf(cornersOf(annieBox(at, scale * 0.94))) : annieHull, ...content];
         const a = boundsOf(annieHull);
         const annieX = a.x + a.w / 2;
@@ -500,57 +577,48 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         // màn dọc: cốc đứng ngay cạnh Annie, phía còn trống
         const beside = annieX + (onLeft ? 1 : -1) * (a.w / 2 + cupPx * 0.6);
         const cupWant: Pt = [shot.type === "home" ? W / 2 : front ? beside : annieX, shot.type === "aside" ? Math.min(floor, a.y + a.h + cupPx * 1.1) : floor];
-        const bellWant: Pt = [onLeft ? W - bellPx * 0.7 : bellPx * 0.7, usable - bellPx * 0.72];
-        // trong bài làm chuông là đích chính: màn dọc cho chuông giành góc trước, cốc tìm chỗ quanh nó
-        const seatBell = () => {
-          const b = lesson ? findSpot(bellPx + GAP, area, bellWant, front ? blocks : [...blocks, rectPoly(boxAt(cupAt, cupPx, GAP / 2))]) : { at: bellAt, depth: 0 };
-          bellAt = b.at;
-          return b;
-        };
-        const seatMyCup = () => {
-          const c = findSpot(cupPx + GAP, area, cupWant, front && lesson ? [...blocks, rectPoly(boxAt(bellAt, bellPx, GAP / 2))] : blocks);
-          cupAt = c.at;
-          return c;
-        };
-        const early = front ? seatBell() : null;
-        const c = seatMyCup();
-        const b = early ?? seatBell();
+        const c = findSpot(cupPx + GAP, area, cupWant, blocks);
+        cupAt = c.at;
         const corner = (r: Rect) => Math.max(...blocks.map((p) => overlapDepth(grow(r, 4), p)));
         const hitHouse = cornerHouse ? corner(nearRects.house) : 0;
         const hitKey = corner(nearRects.key);
-        // chuông phải ở phía đối diện Annie, không chui ra sau lưng cốc
-        const bellBad = b.depth > 1 || (layout === "wide" && lesson && bellAt[0] < W / 2 === onLeft);
         // cốc phải ở cạnh Annie để dây ngắn, không vắt ngang trước bài
         const cupBad = c.depth > 1 || (layout === "wide" && shot.type !== "home" && Math.abs(cupAt[0] - annieX) > a.w / 2 + cupPx * 1.15);
-        if (!cupBad && !bellBad && hitHouse <= 0 && hitKey <= 0) break;
+        if (!cupBad && hitHouse <= 0 && hitKey <= 0) break;
         if (layout === "wide") {
           if (cupBad) insets[onLeft ? "left" : "right"] += 22;
-          if (bellBad) insets[onLeft ? "right" : "left"] += 22;
           if (hitHouse > 0) insets.left += 16;
           if (hitKey > 0) insets.right += 12;
           if (hitHouse > 0 || hitKey > 0) insets.top += 6;
         } else {
-          if (cupBad || bellBad) insets.bottom += 20;
+          if (cupBad) insets.bottom += 20;
           if (hitHouse > 0 || hitKey > 0) insets.top += 16;
         }
       }
       const pose = { position: rig.goal.position.clone(), pitch: st.pitch ?? 0.3, yaw: 0 };
       rig.aim(pose, snap || still);
       cupRect = boxAt(cupAt, cupPx);
+      // đáy cốc ngả về phía cốc của Annie, nên dây đi thẳng ra sau chứ không vòng quanh cốc; trong bài làm thì một dáng duy nhất
+      const nearX = shot.type === "aside" ? 1 : listening ? 0 : cupSide() * REST_X;
+      const turned = !lesson && cupAt[0] < rig.toScreen(V(at.x + nearX * scale, at.y, at.z))[0] ? -1 : 1;
+      const lean = shot.type === "home" ? 0.16 : turned * REST_LEAN; // màn chính nhìn từ trên cao, cốc nằm thẳng là đẹp nhất
       if (listening) {
         const px = cupPx * 1.3;
         const mouth: Pt = [clamp(cupAt[0], px / 2 + 16, W - px / 2 - 16), clamp(cupAt[1], 0, usable - px / 2 - 16)];
-        const ground = seatCup(rig, cupAt[0], cupAt[1], cupPx);
+        const ground = seatCup(rig, cupAt[0], cupAt[1], cupPx, lean);
         cup = { ...liftCup(rig, mouth[0], mouth[1], px, rig.goal.position.distanceTo(ground.position) * 0.86), lifted: true };
         cupRect = boxAt(mouth, px);
       } else {
-        cup = { ...seatCup(rig, cupAt[0], cupAt[1], cupPx), lifted: false };
+        cup = { ...seatCup(rig, cupAt[0], cupAt[1], cupPx, lean), lifted: false };
       }
       if (lesson) bell = seatOnDesk(rig, bellAt[0], bellAt[1], bellPx, 1.64, 0.6);
       bellRect = boxAt(bellAt, bellPx);
     }
     stand = { at, scale };
+    // nghe: Annie cầm cốc ở tay gần cốc của bé, để dây không vắt ngang người
+    (controls.annieCup.userData.grip as GripShape).side = listening && !closeUp ? cupSide() : 1;
     controls.seat(cup, bell);
+    cupHull = outline(cup);
     tuckAway(closeUp);
     if (snap) controls.snap();
 
@@ -582,8 +650,8 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         const pts = screenPoints(o, rig);
         const r = pts.length ? boundsOf(pts) : null;
         const podium = Math.hypot(o.position.x - feet.x, o.position.z - feet.z) < 0.5; // bục dưới chân Annie thì luôn ở lại
-        const near = r && !podium && r.x < W && r.x + r.w > 0 && r.y < H - lip;
-        if (near && (r.x < 4 || r.x + r.w > W - 4 || r.y + r.h > H - lip - 2 || overlapDepth(grow(cupRect, 8), hull(pts)) > 0)) goal = 0;
+        // món nằm hẳn ngoài khung cũng thu, kẻo lúc máy quay đang bay tới nó bị mép màn hình cắt dở
+        if (r && !podium && (r.x < 4 || r.x + r.w > W - 4 || r.y + r.h > H - lip - 2 || overlapDepth(grow(cupRect, 8), hull(pts)) > 0)) goal = 0;
       }
       const t = tucked.get(o);
       if (t) t.goal = goal;
@@ -912,6 +980,7 @@ export const createDesk: CreateDesk = (canvas, opts) => {
         onEnd();
       });
     },
+    ringBell: () => controls.ringBell(),
     answer: (index, correct) => current?.set.answer?.(index, correct),
     setStill(on) {
       if (still === on) return;

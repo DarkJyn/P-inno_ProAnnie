@@ -15,8 +15,10 @@ import { shortCaption, useTalk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven, micAllowed, setMicAllowed } from "@/session/consent";
 import { AnnieDesk, HoldButton, type DeskAnswer } from "@/world/AnnieDesk";
 import type { DeskTap, MenuKey } from "@/world/desk/types";
-import { MENU_ASK, MENU_LESSON, deskView, menuFor } from "@/world/deskShot";
-import { GOOGLE_TERMS } from "@/session/consent";
+import { MENU_ASK, MENU_LESSON, childsTurn, deskView, menuFor } from "@/world/deskShot";
+import { bellCueMs } from "@/lessons/bell";
+import { GUIDES } from "@/lessons/common";
+import { GOOGLE_TERMS, TRIAL_NOTICE } from "@/session/consent";
 import { isDraft, lessonsFor } from "@/lessons";
 import { createLessonVoice } from "@/lessons/voice";
 import { ChoiceArt, MenuArt, StepArt } from "./PlainArt";
@@ -35,7 +37,6 @@ const CUP_DEBOUNCE_MS = 400;
 const NUDGE_MS = 4000;
 /** Lời dặn trong bài là một câu trọn, cho dài hơn lời trò chuyện để không bị cắt giữa chừng (vẫn vừa 2 dòng). */
 const LESSON_CAPTION = 72;
-const NUDGE_NO_MIC = "Bé chạm một món trên bàn để hỏi nhé!";
 
 const ASK_ART: Record<keyof typeof MENU_ASK, string> = { "ask-rain": "rain", "ask-sum": "apple", "ask-plant": "sprout" };
 
@@ -48,12 +49,12 @@ const LISTEN = process.env.NEXT_PUBLIC_LESSON_LISTEN ? process.env.NEXT_PUBLIC_L
 function errorSentence(e: TalkError): string {
   switch (e.code) {
     case "mic_denied":
-      return "Mic chưa mở được. Bé chạm một món trên bàn nhé!";
+      return GUIDES.micDenied;
     case "network":
     case "token":
-      return "Mất kết nối rồi. Bé chạm vào cốc để thử lại nhé!";
+      return GUIDES.offline;
     default:
-      return "Annie hơi trục trặc. Bé chạm vào cốc thử lại nhé!";
+      return GUIDES.trouble;
   }
 }
 
@@ -147,6 +148,8 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   const opener = useRef<HTMLElement | null>(null);
   const openInfo = () => {
     opener.current = document.activeElement as HTMLElement | null;
+    moveOn();
+    t.leave();
     t.cancelTurn();
     if (speaking || t.voiceState === "thinking") t.interrupt();
     ls.setPaused(true);
@@ -159,14 +162,32 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
     setTimeout(() => opener.current?.focus(), 0);
   }, [setPaused]);
 
+  // Lời dặn khi lỗi / không mic. Bé làm việc khác thì thôi ngay: không chồng tiếng Annie, không che câu Annie nói.
+  const [teller] = useState(() => lessonVoice ?? createLessonVoice());
+  const telling = useRef(false);
+  const hush = useCallback(() => {
+    if (!telling.current) return;
+    telling.current = false;
+    teller.stop();
+  }, [teller]);
+  const moveOn = () => {
+    hush();
+    setNudge(false);
+  };
+
   const startLesson = (l: Lesson) => {
+    if (ls.isStarting()) return;
+    moveOn();
     t.suspend();
     ls.start(l);
   };
   const ask = (question: string) => {
-    if (t.ready) t.ask(question);
+    if (ls.isStarting()) return;
+    moveOn();
+    t.ask(question);
   };
   const cupTap = () => {
+    if (ls.isStarting()) return;
     const now = Date.now();
     if (now - lastCup.current < CUP_DEBOUNCE_MS) return;
     lastCup.current = now;
@@ -186,11 +207,14 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   };
   const goHome = () => {
     if (doing) return ls.tap("home");
+    moveOn();
+    t.leave();
     t.cancelTurn();
     if (speaking || t.voiceState === "thinking") t.interrupt();
     setPutAway(t.planId);
   };
   const choose = (choice: StageChoice, index: number) => {
+    moveOn();
     if (t.answerQuiz(choice)) setAnswered({ id: ++answerSeq.current, index, correct: choice.correct });
   };
 
@@ -250,6 +274,7 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
       childTurn: t.childTurn,
       handsFreeAwake: t.handsFree && t.hfState === "awake",
       error: t.error !== null,
+      reviewing: t.reviewing,
     },
   });
 
@@ -258,7 +283,7 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   const said = doing
     ? ls.line
     : nudge
-      ? NUDGE_NO_MIC
+      ? GUIDES.noMic
       : putBack && !t.childTurn && t.voiceState !== "thinking"
         ? "Bé muốn hỏi gì nữa nào?"
         : t.cue === "redirect" && !speaking
@@ -268,16 +293,31 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
         : t.handsFree && t.hfState === "asleep"
           ? "Bé gọi “Annie ơi” nhé!"
           : t.caption || (!staged && t.ready && !t.childText ? "Chào bé! Bé muốn hỏi Annie gì nào?" : "");
-  const guide = t.error && !doing ? errorSentence(t.error) : nudge ? NUDGE_NO_MIC : null;
+  const guide = doing || speaking ? null : t.error ? errorSentence(t.error) : nudge ? GUIDES.noMic : null;
   const caption = guide ?? (captions || nudge ? shortCaption(said, doing ? LESSON_CAPTION : undefined) : "");
 
   // Bé chưa biết đọc: lời dặn khi lỗi / không mic phải được NÓI, không chỉ viết.
-  const [teller] = useState(() => lessonVoice ?? createLessonVoice());
   useEffect(() => {
     if (!guide) return;
-    teller.say(guide, () => undefined);
-    return () => teller.stop();
-  }, [guide, teller]);
+    telling.current = true;
+    teller.say(guide, () => void (telling.current = false));
+    return hush;
+  }, [guide, teller, hush]);
+  useEffect(() => {
+    if (speaking) setNudge(false);
+  }, [speaking]);
+
+  // Annie nói tới chuông thì chuông nhảy lên.
+  const [ring, setRing] = useState(0);
+  const said$ = useRef("");
+  said$.current = ls.line;
+  const cue = doing?.cue;
+  useEffect(() => {
+    const at = cue === undefined ? null : bellCueMs(said$.current);
+    if (at === null) return;
+    const timer = setTimeout(() => setRing((n) => n + 1), at);
+    return () => clearTimeout(timer);
+  }, [cue]);
 
   // Đứng làm mẫu bằng động tác thì "play"; còn lại bài ở trên bàn ("lesson").
   // Không 3D: Annie vẽ phẳng, miệng lúc "chờ" hay "đang nói" đứng hình trông như buồn → trong bài luôn tươi.
@@ -307,6 +347,9 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
           onDemoEnd={ls.moveEnded}
           answer={answered}
           onTap={onTap}
+          ring={ring}
+          // Lời cũ dặn "chạm vào màn hình": trong lượt của bé, chạm chỗ trống cũng là xong.
+          onEmptyTap={() => doing && childsTurn(doing) && ls.tap("star")}
           onReady={setWorld}
           labelFor={labelFor}
         />
@@ -444,18 +487,21 @@ function InfoModal({ onClose, mode, noMic, captions, onCaptions, drafts }: InfoM
     <div ref={root} className="dk-modal" role="dialog" aria-modal="true" aria-labelledby="dk-info-title" onClick={onClose}>
       <div className="dk-paper" onClick={(e) => e.stopPropagation()}>
         <h2 id="dk-info-title">{PARENTS_LABEL}</h2>
+        <p>
+          <strong>{TRIAL_NOTICE}.</strong>
+        </p>
         {mode === "mock" ? <p className="dk-mock">Đang ở chế độ thử nghiệm: Annie trả lời bằng kịch bản mẫu ngay trên máy.</p> : null}
         {mode === "live" && noMic ? <p>Đang không dùng mic: bé chạm món trên bàn, câu hỏi bằng chữ được gửi tới Google (Gemini).</p> : null}
         {mode === "live" && !noMic ? <p>Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. ProAnnie không lưu ghi âm hay lời nói của bé.</p> : null}
         {mode === "live" && LISTEN && !noMic ? (
-          <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie chờ bé. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”. Bản thử: chỉ người lớn dùng.</p>
+          <p>Trong bài làm cùng Annie, mic chỉ nghe lúc Annie chờ bé. Mỗi câu ngắn được gửi tới Google để hiểu “xong rồi”, “khó quá”, “làm lại”.</p>
         ) : null}
         {mode === "live" ? (
           <p>
             Google xử lý dữ liệu theo <a href={GOOGLE_TERMS} target="_blank" rel="noreferrer">điều khoản riêng của Google</a>.
           </p>
         ) : null}
-        <p>Cốc giấy để nói chuyện hoặc xin giúp, chuông là xong rồi, nhà nhỏ về bàn. Chạm Annie để ngắt lời.</p>
+        <p>Cốc giấy để nói chuyện hoặc xin giúp, chuông để báo làm xong, nhà nhỏ để về bàn. Chạm Annie để ngắt lời.</p>
         {drafts.length ? <p>Bài nháp chưa duyệt: {drafts.map((l) => l.title).join(", ")}.</p> : null}
         <label className="dk-check">
           <input type="checkbox" checked={captions} onChange={onCaptions} />
@@ -465,7 +511,7 @@ function InfoModal({ onClose, mode, noMic, captions, onCaptions, drafts }: InfoM
           <input type="checkbox" checked={!noMic} onChange={toggleMic} />
           Dùng mic để bé nói với Annie
         </label>
-        <p className="dk-legal">Luật BVDLCN 91/2025 · NĐ 356/2025. Muốn rút lại đồng ý: chọn “Xem lại màn hình đồng ý” bên dưới.</p>
+        <p className="dk-legal">Theo Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025. Muốn rút lại đồng ý: chọn “Xem lại màn hình đồng ý” bên dưới.</p>
         <button type="button" className="dk-btn dk-btn--main" onClick={onClose} autoFocus>
           Đóng
         </button>

@@ -15,6 +15,7 @@ import { test } from "vitest";
 import { toWav } from "../src/server/lessonCommand";
 import { align, fragments } from "./splitSpeech";
 import { allSpokenLines } from "../src/lessons";
+import { COMMON, GUIDES } from "../src/lessons/common";
 import { sentencesOf } from "../src/lessons/voice";
 
 const env = Object.fromEntries(
@@ -184,7 +185,7 @@ test("tạo tiếng", async () => {
   fs.writeFileSync(REPORT, "");
   const need = TTS === "gemini" ? "GEMINI_API_KEY" : "SONIOX_API_KEY";
   if (!env[need]) throw new Error(`Thiếu ${need} trong .env.local ở thư mục gốc`);
-  if (process.env.AUDIO !== "all") {
+  if (process.env.AUDIO !== "all" && process.env.AUDIO !== "common") {
     const dir = path.resolve(__dirname, "results/voices");
     fs.mkdirSync(dir, { recursive: true });
     await pool(SAMPLE_VOICES, 3, async (v) => {
@@ -211,11 +212,13 @@ test("tạo tiếng", async () => {
     clips[text] = fileOf(text);
     return false;
   });
+  /** AUDIO=common: chỉ xin các câu dùng chung còn thiếu, cho đỡ tốn lượt miễn phí. */
+  const shared = [...Object.values(COMMON), ...Object.values(GUIDES)].flatMap(sentencesOf).filter((x) => missing.includes(x));
   let failed: unknown = null;
   try {
     if (TTS === "gemini") {
       const has = (x: string) => x in clips;
-      let doubts = await geminiBatches(allSpokenLines(), has, voice, save);
+      let doubts = await geminiBatches(process.env.AUDIO === "common" ? shared : allSpokenLines(), has, voice, save);
       // Câu bị đọc dính nhau: xin thêm một lượt, chỉ gồm các câu đó.
       if (doubts.length && process.env.RETRY) {
         delete process.env.OFFLINE;

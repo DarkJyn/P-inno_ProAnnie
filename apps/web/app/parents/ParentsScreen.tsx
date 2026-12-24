@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EduThemeProvider } from "@proannie/edukit";
-import { GOOGLE_TERMS, clearConsent, micAllowed, setMicAllowed } from "@/session/consent";
+import { GOOGLE_TERMS, TRIAL_NOTICE, clearConsent, micAllowed, setMicAllowed } from "@/session/consent";
 
 const CAPTIONS_KEY = "proannie.captions";
 
@@ -88,8 +88,11 @@ export function ParentsScreen() {
 
           <section aria-labelledby="pa-privacy">
             <h2 id="pa-privacy">Quyền riêng tư</h2>
-            <p>Giọng bé được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.</p>
-            <p>ProAnnie không lưu ghi âm và không lưu lời nói của bé. Dành cho bé 5–8 tuổi, nên có người lớn ở gần.</p>
+            <p>
+              <strong>{TRIAL_NOTICE}.</strong>
+            </p>
+            <p>Giọng nói được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.</p>
+            <p>ProAnnie không lưu ghi âm và không lưu lời nói.</p>
             <p>
               Google xử lý dữ liệu theo <a href={GOOGLE_TERMS} target="_blank" rel="noreferrer">điều khoản riêng của Google</a>. Không dùng mic thì chỉ chữ của câu hỏi được gửi đi.
             </p>

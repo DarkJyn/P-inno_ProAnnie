@@ -17,6 +17,8 @@ const BRASS = () => craft({ rough: 0.27, metal: 0.72, grain: 0, bump: 0, rim: 0.
 const BELL_BRASS = () => craft({ rough: 0.24, metal: 0.62, grain: 0, bump: 0, rim: 0.6, rimColor: 0xffc070, env: 1.5, emissive: 0xc85a08, emissiveIntensity: 0.2 });
 /** Bé im lặng chừng này giây trong lượt của mình thì cốc xin giúp mới sáng lên. */
 const HELP_AFTER = 20;
+/** Một hồi chuông: hai cú nhảy rồi đứng yên. */
+const RING_S = 1.3;
 
 /** Kích thước cốc: miệng rộng, cao (đơn vị vật). */
 export const CUP = { mouth: 0.692, base: 0.462, height: 1.16 };
@@ -24,7 +26,8 @@ export const CUP = { mouth: 0.692, base: 0.462, height: 1.16 };
 export const ANNIE_CUP = 0.38;
 /** Cốc nằm nghiêng tự nhiên trên bàn: miệng to hơn đáy nên trục tự hất lên từng này. */
 const CUP_REST = Math.asin((CUP.mouth - CUP.base) / CUP.height);
-const REST_YAW = 0.16;
+/** Cốc nằm chếch so với hướng nhìn của bé chừng này, đáy ngả về phía Annie: vẫn thấy lòng cốc sáng mà nhận ra dải cam của chiếc cốc. */
+export const REST_LEAN = 0.56;
 const LIFT_YAW = 0.3;
 
 /** Bán kính thân cốc ở độ cao y. */
@@ -145,7 +148,6 @@ function brassBell(brass: THREE.Material, wood: THREE.Material): { group: THREE.
     .add(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 16), 0xe8b048, { p: [0, 0.93, 0] })
     .add(sph(0.155, 20, 14), C.coral, { p: [0, 1.08, 0], s: [1, 0.72, 1] })
     .mesh(wood, knob);
-  contact(group, [[0.05, 0, 1.15, 1.1, 0.62]]);
   return { group, dome, knob };
 }
 
@@ -185,6 +187,8 @@ function steps(a: number, b: number, step: number): number[] {
 export interface Seat {
   position: THREE.Vector3;
   scale: number;
+  /** Hướng miệng cốc quanh trục đứng. */
+  yaw?: number;
 }
 
 /** Vật đường kính `width` (đơn vị vật) đứng trên bàn, hiện ra rộng `px` với tâm ở (x, y) trên màn hình. */
@@ -202,12 +206,14 @@ export function seatOnDesk(rig: CameraRig, x: number, y: number, px: number, wid
   return { position, scale };
 }
 
-/** Cốc nằm trên bàn sao cho MIỆNG cốc (phần bé thấy) tròn trong ô `px` có tâm (x, y). */
-export function seatCup(rig: CameraRig, x: number, y: number, px: number): Seat {
+/** Cốc nằm trên bàn, MIỆNG cốc (phần bé thấy) trong ô `px` có tâm (x, y). `lean`: lệch khỏi hướng nhìn, dương = miệng quay ra phải, đáy về phía trái. */
+export function seatCup(rig: CameraRig, x: number, y: number, px: number, lean: number): Seat {
   const s = seatOnDesk(rig, x, y, px, (CUP.mouth + 0.02) * 2, CUP.mouth);
-  s.position.x -= Math.sin(REST_YAW) * CUP.height * 0.5 * s.scale;
-  s.position.z -= Math.cos(REST_YAW) * CUP.height * 0.5 * s.scale;
-  return s;
+  const eye = rig.goal.position;
+  const yaw = Math.atan2(eye.x - s.position.x, eye.z - s.position.z) + lean;
+  s.position.x -= Math.sin(yaw) * CUP.height * 0.5 * s.scale;
+  s.position.z -= Math.cos(yaw) * CUP.height * 0.5 * s.scale;
+  return { ...s, yaw };
 }
 
 /** Vật lơ lửng trước mặt bé ở khoảng cách `depth` tính từ máy quay. */
@@ -228,7 +234,51 @@ export function liftCup(rig: CameraRig, x: number, y: number, px: number, depth:
   const s = seatInAir(rig, x, y, px, (CUP.mouth + 0.02) * 2, depth);
   s.position.x -= Math.sin(LIFT_YAW) * CUP.height * 0.5 * s.scale;
   s.position.z -= Math.cos(LIFT_YAW) * CUP.height * 0.5 * s.scale;
-  return s;
+  return { ...s, yaw: LIFT_YAW };
+}
+
+/**
+ * Dây chùng: buộc ở nút giữa đáy hai cốc, luôn đi RA khỏi đáy rồi mới võng xuống nằm trên bàn, nên không bao giờ xuyên thành cốc.
+ * Cốc của Annie úp thì đáy ngửa lên: dây vắt qua mép đáy, buông xuống bên ngoài thành cốc.
+ */
+export function looseString(hers: THREE.Matrix4, mine: THREE.Matrix4): (u: number) => THREE.Vector3 {
+  const a = V(0, -ANNIE_CUP * 0.42, 0).applyMatrix4(hers);
+  const b = V().applyMatrix4(mine);
+  const small = ANNIE_CUP * V().setFromMatrixScale(hers).x;
+  const big = V().setFromMatrixScale(mine).x;
+  const floor = Math.max(0.026, big * 0.028);
+  const outA = V(0, -1, 0).transformDirection(hers);
+  const outB = V(0, -1, 0).transformDirection(mine);
+  // dây rời đáy cốc bé rồi chạm bàn ở đây
+  const land = b.clone().addScaledVector(outB, 0.62 * big).setY(floor);
+  const away = land.clone().sub(a).setY(0);
+  const reach = away.length();
+  away.normalize();
+  const over = ss(0.3, 0.9, outA.y);
+  const pts = [a.clone()];
+  const step = (r: number, y: number) => pts.push(a.clone().addScaledVector(away, Math.min(r, reach * 0.8)).setY(Math.max(floor, y)));
+  if (over > 0) {
+    const h = CUP.height * small;
+    step(0.24 * small, a.y + 0.075 * small * over);
+    step(0.5 * small, mix(a.y - 0.1 * small, a.y - 0.02 * small, over));
+    step(0.76 * small, a.y - 0.42 * h);
+    step(0.98 * small, floor + 0.1 * h);
+    step(1.3 * small, floor);
+  } else {
+    // cốc trong tay: dây võng xuống rồi nằm trên bàn; hoà mềm để không có góc gãy ở chỗ chạm bàn
+    const sag = Math.min(1.7, a.distanceTo(land) * 0.32);
+    for (const u of [0.12, 0.26, 0.42, 0.58, 0.72]) {
+      const d = mix(a.y, land.y, u) - Math.sin(Math.PI * u) * sag - floor;
+      step(reach * u, floor + (d + Math.sqrt(d * d + 0.03)) / 2);
+    }
+  }
+  pts.push(land, b.clone().addScaledVector(outB, 0.26 * big).setY(mix(floor, b.y, 0.62)), b.clone());
+  const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  return (u) => {
+    const p = curve.getPoint(u);
+    p.y = Math.max(floor, p.y);
+    return p;
+  };
 }
 
 // ---------------------------------------------------------------- bộ điều khiển
@@ -278,11 +328,14 @@ export class Controls {
   private bellSeat: Seat = { position: V(5, 0, 4), scale: 1 };
   private cupPos = new SpringVec();
   private cupScale = 1;
+  private cupYaw = 0;
   private fresh = true;
   private bellOn = false;
   private bellTurn = false;
   private bellGrow = 0;
   private bellGlow = 0;
+  /** Số giây từ lúc chuông được gọi reo; quá RING_S là đã im. */
+  private rung = Infinity;
   /** Số giây bé đã im lặng trong lượt của mình. */
   private waited = 0;
   private houseOn = false;
@@ -334,10 +387,10 @@ export class Controls {
     glowDisc.userData.ghost = true;
     this.cupBody.add(cupMesh, glowDisc);
     this.cup.add(this.cupBody);
-    contact(this.cupShadow, [[0.1, 0.55, 0.98, 1.05, 0.7]]);
+    contact(this.cupShadow, [[0.04, 0.55, 0.98, 1.05, 0.7]]);
     const cupPool = pool(2.9, 1.8);
     this.haloMat = cupPool.mat;
-    cupPool.m.position.set(Math.sin(REST_YAW) * CUP.height, 0.02, Math.cos(REST_YAW) * CUP.height - 0.12);
+    cupPool.m.position.set(0, 0.02, CUP.height - 0.12);
     this.cupShadow.add(cupPool.m);
 
     // cốc của Annie
@@ -347,7 +400,7 @@ export class Controls {
     this.annieCup.userData.grip = { radius: ANNIE_CUP * cupRadius(0.42), slope: 0.215 / CUP.height };
     this.annieCup.add(hers);
 
-    this.string = new SoftTube(48, 6, 0xfff0d2, craft({ rough: 0.8, grain: 0, bump: 0, rim: 0.2, emissive: 0x6b5030, emissiveIntensity: 0.4 }));
+    this.string = new SoftTube(84, 6, 0xfff0d2, craft({ rough: 0.8, grain: 0, bump: 0, rim: 0.2, emissive: 0x6b5030, emissiveIntensity: 0.4 }));
     this.string.mesh.receiveShadow = false;
     this.string.mesh.userData.ghost = true;
 
@@ -364,6 +417,7 @@ export class Controls {
     this.bellHaloMat = bellPool.mat;
     bellPool.m.position.y = 0.02;
     this.bell.add(this.bellParts.group, bellPool.m);
+    contact(this.bell, [[0.05, 0, 1.15, 1.1, 0.62]]); // nằm lại trên bàn khi chuông nhảy
     this.world.add(this.cup, this.cupShadow, this.annieCup, this.string.mesh, this.rings, this.bell);
 
     // nhà treo dây
@@ -389,6 +443,11 @@ export class Controls {
   setCup(mode: CupMode, level = 0) {
     this.mode = mode;
     this.level = clamp(level);
+  }
+
+  /** Chuông nhảy hai cái và lắc reo, như thể tự gọi bé. */
+  ringBell() {
+    if (this.bellOn) this.rung = 0;
   }
 
   setVisible(v: { bell: boolean; bellTurn: boolean; house: boolean; key: boolean }) {
@@ -441,7 +500,7 @@ export class Controls {
 
     this.tickCup(t, dt, still);
     this.tickString(t, dt, still);
-    this.tickBell(t, still, ease);
+    this.tickBell(t, dt, still, ease);
 
     // nhà và chìa thả xuống / kéo lên bằng chính sợi dây của nó
     this.houseDrop = ease(this.houseDrop, this.houseOn ? 1 : 0, 6);
@@ -464,16 +523,18 @@ export class Controls {
     if (this.fresh || still) {
       this.cupPos.set(s.position);
       this.cupScale = s.scale;
+      this.cupYaw = s.yaw ?? 0;
     } else {
       this.cupPos.step(s.position, 0.3, dt);
       this.cupScale += (s.scale - this.cupScale) * (1 - Math.exp(-dt * 7));
+      this.cupYaw += ((s.yaw ?? 0) - this.cupYaw) * (1 - Math.exp(-dt * 7));
     }
     const k = this.lift;
     const pulse = this.mode === "invite" && !still ? 0.018 * Math.sin(t * 2.6) : 0;
     const size = this.cupScale * (1 + pulse + 0.05 * this.loud);
     const pitch = mix(CUP_REST, 0.02, k);
     // cốc nằm hơi chếch về phía Annie; khi cầm lên thì miệng hướng thẳng vào bé
-    const yaw = mix(REST_YAW, LIFT_YAW, k) + (this.mode === "invite" && !still ? 0.05 * Math.sin(t * 1.3) : 0);
+    const yaw = this.cupYaw + (this.mode === "invite" && !still ? 0.05 * Math.sin(t * 1.3) : 0);
     const axis = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     this.cup.quaternion.setFromUnitVectors(V(0, 1, 0), axis);
     this.cup.scale.setScalar(size);
@@ -483,6 +544,7 @@ export class Controls {
     if (k < 1) this.cup.position.y = mix(CUP.base * size, this.cup.position.y, ss(0, 1, k));
     if (k > 0 && !still) this.cup.position.y += 0.03 * k * Math.sin(t * 1.7);
     this.cupShadow.position.set(this.cupPos.value.x + half.x, 0, this.cupPos.value.z + half.z);
+    this.cupShadow.rotation.y = this.cupYaw;
     this.cupShadow.scale.setScalar(Math.max(0.01, this.cupScale * (1 - k)));
     this.cupShadow.visible = k < 0.96;
     this.glowMat.opacity = Math.min(1, this.glow);
@@ -494,19 +556,14 @@ export class Controls {
     this.annieCup.updateWorldMatrix(true, false);
     const a = V(0, -ANNIE_CUP * 0.42, 0).applyMatrix4(this.annieCup.matrixWorld);
     const b = V().applyMatrix4(this.cup.matrixWorld);
-    const len = a.distanceTo(b);
     const taut = this.lift;
+    const loose = looseString(this.annieCup.matrixWorld, this.cup.matrixWorld);
     const amp = still ? 0 : (0.02 + 0.13 * this.loud) * taut;
     const at = (u: number) => {
       const p = a.clone().lerp(b, u);
       const e = Math.sin(Math.PI * u);
       p.y += e * amp * Math.sin(u * 22 - t * 19);
-      // dây chùng võng xuống rồi nằm trên bàn; hoà mềm để không có góc gãy ở chỗ chạm bàn
-      const slack = p.y - e * (1 - taut) * Math.min(1.7, len * 0.32);
-      const floor = 0.05;
-      const d = slack - floor;
-      p.y = mix(floor + (d + Math.sqrt(d * d + 0.03)) / 2, slack, taut);
-      return p;
+      return taut > 0.999 ? p : p.lerp(loose(u), 1 - ss(0, 1, taut));
     };
     const thick = Math.max(0.026, this.cupScale * 0.028);
     this.string.update(at, () => thick);
@@ -533,17 +590,23 @@ export class Controls {
     this.rings.instanceMatrix.needsUpdate = true;
   }
 
-  private tickBell(t: number, still: boolean, ease: (a: number, b: number, s: number) => number) {
+  private tickBell(t: number, dt: number, still: boolean, ease: (a: number, b: number, s: number) => number) {
     this.bellGrow = ease(this.bellGrow, this.bellOn ? 1 : 0, 8);
     this.bell.visible = this.bellGrow > 0.01;
     this.bell.position.copy(this.bellSeat.position);
     this.bell.scale.setScalar(this.bellSeat.scale * Math.max(0.01, this.bellGrow));
-    this.bellBrass.emissiveIntensity = 0.2 + 0.55 * this.bellGlow;
-    this.bellHaloMat.color.setScalar(this.bellGlow);
+    this.rung = Math.min(RING_S, this.rung + dt);
+    const r = this.rung / RING_S;
+    const loud = r < 1 ? (1 - r) * (1 - r) : 0;
+    const glow = Math.max(this.bellGlow, r < 1 ? ss(1, 0.7, r) : 0);
+    this.bellBrass.emissiveIntensity = 0.2 + 0.55 * glow;
+    this.bellHaloMat.color.setScalar(glow);
+    // cú đầu cao, cú sau thấp; máy bật "giảm chuyển động" thì chỉ sáng lên
+    this.bellParts.group.position.y = still || r >= 1 ? 0 : r < 0.42 ? 0.55 * Math.sin((r / 0.42) * Math.PI) : r < 0.7 ? 0.2 * Math.sin(((r - 0.42) / 0.28) * Math.PI) : 0;
     // tới lượt bé: cứ gần ba giây chuông khẽ rung một nhịp mời bấm
     const u = (t % 2.8) / 0.9;
     const ring = this.bellTurn && !still && u < 1 ? (1 - u) * (1 - u) : 0;
-    this.bellParts.dome.rotation.z = 0.12 * ring * Math.sin(u * 34);
+    this.bellParts.dome.rotation.z = still ? 0 : 0.12 * ring * Math.sin(u * 34) + 0.2 * loud * Math.sin(this.rung * 46);
     this.bellParts.knob.position.y = -0.07 * ring * Math.max(0, Math.cos(u * 12));
   }
 

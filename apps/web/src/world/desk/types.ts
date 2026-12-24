@@ -53,6 +53,8 @@ export interface DeskHandle {
   play(action: AnnieAction | null, slow: boolean, onEnd: () => void): void;
   /** Kết quả bé chọn, để vật phản hồi (đúng: nhảy lên, đếm lại; sai: lắc nhẹ). */
   answer(index: number, correct: boolean): void;
+  /** Chuông "xong rồi" tự nhảy lên và reo một hồi (chỉ hình, tiếng do ứng dụng phát). Không có chuông trong cảnh thì thôi. */
+  ringBell?(): void;
   setStill(still: boolean): void;
   resize(): void;
   dispose(): void;

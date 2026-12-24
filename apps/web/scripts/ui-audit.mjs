@@ -1,7 +1,8 @@
 /**
  * Chụp mọi trạng thái của màn bé dùng ở nhiều cỡ máy và đo lỗi giao diện. Cần dev server đang chạy.
  *   node scripts/ui-audit.mjs <thư mục ra> [--url http://localhost:3000] [--only talk-hero,lesson-step] [--sizes tablet,phone]
- * Ra: <state>.<size>.png + report.json (chữ đè, chữ bị che/cắt, tràn màn, nút nhỏ, số từ, số tranh/icon). Chỉ dùng ?mock=1 nên không tốn lượt AI.
+ * Ra: <state>.<size>.png + report.json (chữ đè, chữ bị che/cắt, tràn màn, nút nhỏ, số từ, số tranh/icon, mức vẽ 3D).
+ * Cảnh nào vượt ngân sách vẽ (canvas `data-load` ghi "VƯỢT") thì thoát mã 1. Chỉ dùng ?mock=1 nên không tốn lượt AI.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -68,7 +69,10 @@ function measure() {
   const btns = [...document.querySelectorAll("button,a,[role=button]")].filter((e) => shown(e) && !e.closest("nextjs-portal") && !/OpenUI/.test(e.getAttribute("aria-label") ?? "") && (!modal || modal.contains(e)));
   for (const e of btns) { const q = e.getBoundingClientRect(); if (q.width > 2 && q.bottom > 0 && q.top < H && Math.min(q.width, q.height) < 60) bad.push({ kind: "nút nhỏ", what: e.getAttribute("aria-label") ?? e.textContent.trim().slice(0, 40), px: Math.round(Math.min(q.width, q.height)) }); }
   const svgs = [...document.querySelectorAll("svg")].filter((e) => { const q = e.getBoundingClientRect(); return shown(e) && q.width > 8 && q.bottom > 0 && q.top < H && !e.closest("nextjs-portal"); });
-  return { words: vis.map((a) => a.t).join(" ").split(/\s+/).filter(Boolean).length, icons: svgs.length, buttons: btns.length, scroll: document.documentElement.scrollHeight > H + 4, bad };
+  // Lõi 3D ghi khung nặng nhất của cảnh lên canvas (chỉ ở bản dev): quá 150 lệnh vẽ / 200k tam giác là lỗi.
+  const load = document.querySelector("canvas.dk-world")?.dataset.load ?? null;
+  if (load?.includes("VƯỢT")) bad.push({ kind: "vượt ngân sách vẽ", what: load });
+  return { load, words: vis.map((a) => a.t).join(" ").split(/\s+/).filter(Boolean).length, icons: svgs.length, buttons: btns.length, scroll: document.documentElement.scrollHeight > H + 4, bad };
 }
 
 const talk = (q) => `/talk?mock=1${q ? `&q=${encodeURIComponent(q)}` : ""}`;
@@ -88,6 +92,7 @@ const ringUntil = (cond) => ({ until: cond, do: `${root}.dataset.doing==='waitin
 const drawing = [click("Làm cùng Annie: Vẽ con mèo"), at("material", "waiting"), ringUntil(`${root}.dataset.part==='step' && ${root}.dataset.doing==='demo'`)];
 /** Đáp án của câu đố mưa là các vật ngay trong cảnh: nút trong suốt mang tên đáp án. */
 const pick = (label) => press(`.dk-spot[aria-label="${label}"]`);
+const emptyTap = `(()=>{const c=document.querySelector('canvas.dk-world'),o={bubbles:true,pointerId:7,button:0,clientX:innerWidth/2,clientY:24};c.dispatchEvent(new PointerEvent('pointerdown',o));c.dispatchEvent(new PointerEvent('pointerup',o))})()`;
 /** Mỗi trạng thái: url, chuỗi bước (chờ / chạm), thời gian lắng. */
 const STATES = {
   consent: { url: "/", fresh: true, settle: 3000 },
@@ -101,9 +106,12 @@ const STATES = {
   "talk-listening": { url: talk(), steps: [click("Nói chuyện với Annie")], settle: 2000 },
   "talk-quiz-right": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet, pick("Đám mây")], settle: 700 },
   "talk-quiz-wrong": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet, pick("Biển")], settle: 350 },
+  "talk-quiz-again": { url: talk("Vì sao trời mưa?"), steps: [answer, quiet, pick("Biển"), wait(`document.querySelector('.dk-caption')?.textContent.includes("Mưa rơi từ đâu") && ${root}.dataset.voice==='listening'`)], settle: 2500 },
   "talk-info": { url: talk(), steps: [click("Thông tin cho ba mẹ")], settle: 800 },
   "lesson-material": { url: talk(), steps: [click("Làm cùng Annie: Vẽ con mèo"), at("material", "waiting")], settle: 1500 },
   "lesson-step": { url: talk(), steps: [click("Làm cùng Annie: Vẽ ngôi nhà"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
+  // Lời cũ dặn "chạm vào màn hình": chạm chỗ tường trống trong lượt của bé cũng sang bước sau.
+  "lesson-empty-tap": { url: talk(), steps: [click("Làm cùng Annie: Vẽ ngôi nhà"), at("material", "waiting"), { wait: "true", do: emptyTap }, at("step", "waiting")], settle: 500 },
   "lesson-star": { url: talk(), steps: [click("Làm cùng Annie: Gấp ngôi sao"), at("material", "waiting"), click("Xong rồi"), at("step", "waiting")], settle: 1500 },
   "lesson-drawing": { url: talk(), steps: drawing, settle: 900 },
   "lesson-done": { url: talk(), steps: [click("Làm cùng Annie: Vẽ con mèo"), ringUntil(`['ending','share'].includes(${root}.dataset.doing)`)], settle: 1500 },
@@ -144,7 +152,7 @@ async function browser(size) {
       const noGl = s.nogl ? ";const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:g.call(this,t,...a)}" : "";
       // Huy hiệu của máy chủ dev (Next, OpenUI devtools) không có trong bản production: ẩn đi cho ảnh đúng sản phẩm.
       const noDev = ';addEventListener("DOMContentLoaded",()=>document.head.insertAdjacentHTML("beforeend","<style>nextjs-portal,[data-openui-devtools-auto-mount],[aria-label*=OpenUI]{display:none!important}</style>"))';
-      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: (s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v1","audit")') + noDev + noGl })).identifier;
+      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: (s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v2","audit")') + noDev + noGl })).identifier;
       await cmd("Page.navigate", { url: URL0 + s.url });
       await sleep(400);
       const drawn = s.nogl ? "document.querySelector('.dk-plain')" : "document.querySelector('.pa-talk').dataset.world==='on'";
@@ -181,4 +189,6 @@ fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(all, null, 1));
 const sum = {};
 for (const r of all) for (const b of r.bad) (sum[b.kind] ??= []).push(`${r.state}.${r.size}: ${b.what ?? ""}${b.px ? ` (${b.px}px)` : ""}${b.by ? ` ← ${b.by}` : ""}`);
 for (const [k, v] of Object.entries(sum)) console.log(`\n## ${k}: ${v.length}\n${v.slice(0, 14).join("\n")}`);
+if (sum["vượt ngân sách vẽ"]) process.exitCode = 1;
+console.log("\nmức vẽ:", all.filter((r) => r.load).map((r) => `${r.state}.${r.size} ${r.load}`).join("  |  "));
 console.log("\nsố từ / icon:", all.map((r) => `${r.state}.${r.size} ${r.words}/${r.icons}`).join("  "));

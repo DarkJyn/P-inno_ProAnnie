@@ -10,7 +10,7 @@ import type { DeskShot } from "../types";
 import { PAPER } from "./folding";
 import { Crayon } from "./coloring";
 import { InkPage, PAGE_MARGIN, PAGE_TOP, paperMap } from "./inkPage";
-import { BOARD_PLANS, WAX, HelperPair, crayonStick, disposeMaterials, holesFor, kidScissors, makeMaterials, sketchbook, vivid, type Materials } from "./props";
+import { BOARD_PLANS, TRAY_FRONT, WAX, HelperPair, crayonStick, disposeMaterials, holesFor, kidScissors, makeMaterials, sketchbook, sketchbookBox, vivid, type Materials } from "./props";
 import { PuffyStar, starMap } from "./star";
 import { boundsOfGuide, strokesFor, type InkStroke, type Pt } from "./strokes";
 
@@ -23,6 +23,8 @@ interface Exhibit {
   height: number;
   depth: number;
   pitch: number;
+  /** Hộp bao thật khi vật không cân quanh gốc. */
+  box?: THREE.Box3;
   tick?(t: number): void;
   dispose?(): void;
 }
@@ -189,8 +191,9 @@ function finishedDrawing(m: Materials, key: string, ctx: DeskSetContext): Exhibi
     group: book.group,
     half: W / 2 + 0.38,
     height: plan.book.legs + H + 0.4,
-    depth: 0.6,
+    depth: TRAY_FRONT,
     pitch: plan.pitch,
+    box: sketchbookBox(W, H, plan.book.legs),
     dispose() {
       page.dispose();
       map.dispose();
@@ -222,17 +225,18 @@ export function createShow(shot: ShowShot, ctx: DeskSetContext): DeskSet {
   const plan = BOARD_PLANS[ctx.layout];
   // Chuông luôn ở góc trái, cốc luôn ở góc phải (lõi đặt cốc cạnh Annie, chuông phía đối diện): suốt bài Annie đứng bên
   // phải, và món đồ lùi khỏi hai góc gần. Màn dọc thì món đồ ở phía trước, Annie phía sau.
-  const scale = wide ? 1.0 : board ? plan.annie.scale : 0.94;
+  // Bức tranh làm xong đứng đúng chỗ quyển sổ lúc vẽ: từ bước cuối sang màn khoe tranh không gì xê dịch.
+  const scale = board ? plan.annie.scale : wide ? 1.0 : 0.94;
   const tall = e.height > 2;
   /** Nửa chỗ dành cho món đồ: món hẹp cũng chừa bằng món rộng để khung hình, cốc và chuông không xê dịch giữa các màn. */
   const seat = board ? e.half : Math.max(e.half, wide ? 2.3 : 2.5);
-  const x = wide ? -(seat + 0.1) + 1.0 : tall && !board ? -0.45 : 0;
+  const x = board ? plan.book.x : wide ? -(seat + 0.1) + 1.0 : tall ? -0.45 : 0;
   const size = wide || board || !tall ? 1 : 0.76;
-  const itemZ = board ? 0 : wide ? (tall ? 0 : -2.4) : e.depth + (tall ? 3.4 : 1.3);
+  const itemZ = board ? plan.book.z : wide ? (tall ? 0 : -2.4) : e.depth + (tall ? 3.4 : 1.3);
   e.group.scale.setScalar(size);
   e.group.position.set(x, 0, itemZ);
   group.add(e.group);
-  const annie = board && !wide ? V(...plan.annie.at) : wide ? V(x + seat + 1.75, 0, board ? 0.7 : 0.2) : V(1.5, 0, -0.6);
+  const annie = board ? V(...plan.annie.at) : wide ? V(x + seat + 1.75, 0, 0.2) : V(1.5, 0, -0.6);
   const pair = new HelperPair(m, 1.1);
   pair.group.position.set(x - e.half * (wide ? 0.75 : 0.6), 0, itemZ + e.depth + 0.9);
   group.add(pair.group);
@@ -254,8 +258,8 @@ export function createShow(shot: ShowShot, ctx: DeskSetContext): DeskSet {
   return {
     group,
     staging: {
-      annie: { at: annie, yaw: wide ? -0.24 : board ? plan.annie.yaw : -0.12, scale },
-      frame: new THREE.Box3(V((wide ? x : 0) - seat, 0, itemZ - e.depth), V((wide ? x : 0) + seat, e.height * size, itemZ + e.depth + (shot.adult ? 1.4 : 0))),
+      annie: { at: annie, yaw: board ? plan.annie.yaw : wide ? -0.24 : -0.12, scale },
+      frame: e.box?.clone().translate(V(x, 0, itemZ)) ?? new THREE.Box3(V((wide ? x : 0) - seat, 0, itemZ - e.depth), V((wide ? x : 0) + seat, e.height * size, itemZ + e.depth + (shot.adult ? 1.4 : 0))),
       pitch: wide ? e.pitch : board ? plan.pitch : 0.5,
     },
     touchables: () => [{ id: "board", label: state.glad ? "Món vừa làm xong" : "Đồ cần lấy", object: e.group, tap: { on: "board" } }],

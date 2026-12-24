@@ -363,16 +363,39 @@ export function lilyPad(r: number, notch = 0.42): THREE.BufferGeometry {
   return g;
 }
 
-/** Cỏ nến và lau ven ao, một lưới; chân ở y = 0. */
-export function reeds(seed: number, count: number, air: Air): THREE.Mesh {
+/** Lá cỏ thon cong nhẹ, ba cạnh: rẻ mà vẫn có khối. */
+export function spike(length: number, r: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(r * 0.12, r, length, 4, 2, true).translate(0, length / 2, 0);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * 0.6 - 0.35 * length * (p.getY(i) / length) ** 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Cỏ nến và lau ven ao, một lưới. `ground`: độ cao đất so với gốc lưới, null = ngoài mép khay; mỗi thân cắm sâu xuống đất và có bụi cỏ ôm chân. */
+export function reeds(seed: number, count: number, air: Air, ground: (x: number, z: number) => number | null): THREE.Mesh {
   const r = rng(seed);
   const parts = new Parts();
+  const tuftDark = new THREE.Color(0x6f9a3f);
+  const tuftLight = new THREE.Color(0xb4cd68);
   for (let i = 0; i < count; i++) {
     const x = (r() - 0.5) * 0.95;
     const z = (r() - 0.5) * 0.5;
     const h = 1.35 + r() * 0.75;
     const lean = (x * 0.35 + (r() - 0.5) * 0.18) * h;
-    const curve = new THREE.CatmullRomCurve3([V(x, 0, z), V(x + lean * 0.3, h * 0.5, z), V(x + lean, h, z)]);
+    const foot = ground(x, z);
+    if (foot === null) continue;
+    const curve = new THREE.CatmullRomCurve3([V(x, foot - 0.12, z), V(x + lean * 0.3, foot + h * 0.5, z), V(x + lean, foot + h, z)]);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + r();
+      const [gx, gz] = [x + Math.cos(a) * 0.075, z + Math.sin(a) * 0.075];
+      const tall = 0.2 + r() * 0.12;
+      const under = ground(gx, gz);
+      if (under === null) continue;
+      const y = under - 0.03;
+      // ngọn ngả ra ngoài, gốc chụm vào thân
+      parts.add(spike(tall, 0.03), (q) => tuftDark.clone().lerp(tuftLight, ss(0, 0.24, q.y)), { p: [gx, y, gz], r: [0.25 + r() * 0.3, -a - Math.PI / 2, 0] });
+    }
     if (i % 2) {
       parts.add(new THREE.TubeGeometry(curve, 10, 0.028, 7, false), 0x7f9a4a);
       const top = curve.getPointAt(1);
@@ -394,5 +417,5 @@ export function reeds(seed: number, count: number, air: Air): THREE.Mesh {
       parts.add(g, (q) => dark.clone().lerp(light, ss(0.1, h, q.y)));
     }
   }
-  return parts.mesh(airy(craft({ rough: 0.8, grain: 0.14, bump: 0, rim: 0.25 }), air, { sway: { from: 0.2, amount: 0.05 } }));
+  return parts.mesh(airy(craft({ rough: 0.8, grain: 0.14, bump: 0, rim: 0.25 }), air, { sway: { from: 0.2, amount: 0.05 } }), undefined, false);
 }

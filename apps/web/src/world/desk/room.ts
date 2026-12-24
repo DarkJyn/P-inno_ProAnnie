@@ -259,8 +259,8 @@ export function createRoom(renderer: THREE.WebGLRenderer, shadowSize: number): R
 
 // ---------------------------------------------------------------- lớp gần mắt
 
-/** Mép bàn vẽ đúng từng điểm ảnh: cạnh trên bo sáng, mặt gỗ sẫm, rãnh phay bo tròn ôm câu nói. */
-function lipTexture(w: number, h: number, dpr: number): THREE.CanvasTexture {
+/** Mép bàn vẽ đúng từng điểm ảnh: cạnh trên bo sáng, mặt gỗ sẫm, rãnh phay bo tròn ôm câu nói (`grooved` false: mép trơn, cho màn không có câu nói). */
+function lipTexture(w: number, h: number, dpr: number, grooved: boolean): THREE.CanvasTexture {
   const wood = woodTex(0x74432d, "#371a0e", "#b5784d", 21, 1, 1024, 160).image as HTMLCanvasElement;
   const t = canvas(Math.round(w * dpr), Math.round(h * dpr), (c) => {
     c.scale(dpr, dpr);
@@ -275,6 +275,7 @@ function lipTexture(w: number, h: number, dpr: number): THREE.CanvasTexture {
     shade.addColorStop(1, "rgba(24,8,3,.42)");
     c.fillStyle = shade;
     c.fillRect(0, 0, w, h);
+    if (!grooved) return;
 
     // rãnh phay: lòng tối hơn, mép trên đổ bóng, mép dưới hứng sáng
     const mx = lipInset(w);
@@ -326,6 +327,8 @@ export interface Foreground {
   /** 1 đơn vị = 1 CSS px, gốc ở góc dưới trái. */
   camera: THREE.OrthographicCamera;
   resize(w: number, h: number, lip: number, dpr: number): void;
+  /** Màn không có câu nói thì mép bàn để trơn, không để cái khung trống. */
+  setGroove(on: boolean): void;
   /** Hai quầng sáng khi nghe (toạ độ màn hình CSS px). */
   setPools(a: Rect, b: Rect): void;
   setDim(dim: number): void;
@@ -372,6 +375,14 @@ export function createForeground(environmentMap: THREE.Texture): Foreground {
   scene.add(veil, shade, lipMesh);
 
   let height = 1;
+  let grooved = true;
+  let lipSize: [number, number, number] | null = null;
+  const paintLip = () => {
+    if (!lipSize) return;
+    lipMat.map?.dispose();
+    lipMat.map = lipTexture(...lipSize, grooved);
+    lipMat.needsUpdate = true;
+  };
   return {
     scene,
     camera,
@@ -387,9 +398,13 @@ export function createForeground(environmentMap: THREE.Texture): Foreground {
       shade.position.set(w / 2, lip + 13, -350);
       lipMesh.scale.set(w, lip, 1);
       lipMesh.position.set(w / 2, lip / 2, -300);
-      lipMat.map?.dispose();
-      lipMat.map = lipTexture(w, lip, dpr);
-      lipMat.needsUpdate = true;
+      lipSize = [w, lip, dpr];
+      paintLip();
+    },
+    setGroove(on) {
+      if (on === grooved) return;
+      grooved = on;
+      paintLip();
     },
     setPools(a, b) {
       const put = (v: THREE.Vector4, r: Rect) => v.set(r.x + r.w / 2, height - (r.y + r.h / 2), Math.max(1, r.w * 0.95), Math.max(1, r.h * 0.85));

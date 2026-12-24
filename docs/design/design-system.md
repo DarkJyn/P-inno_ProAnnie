@@ -213,7 +213,7 @@ Spec: `docs/superpowers/specs/2026-12-24-annie-desk-design.md`. Thay v4 "thế g
 1. **Đồ vật là giao diện.** Màn của bé không có thẻ trắng, icon phẳng hay nút dán trên cảnh.
 2. **Một chỗ chữ:** câu Annie đang nói, khắc trên mép bàn, tối đa 2 dòng (`.dk-caption`, `shortCaption`).
 3. **Bốn vật điều khiển, mỗi vật một nghĩa:** cốc giấy có dây = nói / xin giúp; chuông đồng = xong rồi (chỉ trong bài); nhà nhỏ = về bàn; chìa khóa = ba mẹ (giữ 1 giây).
-4. **Mọi cú chạm có phản hồi.** Chạm đúp không gửi hai lần: cốc bỏ cú thứ hai trong 400 ms, cùng một câu hỏi bỏ trong 1,5 s, đáp án khoá tới khi Annie phản hồi (quá 8 s hoặc đứt phiên thì nhả). Chọn sai trong cảnh: diễn lại nhịp dẫn tới đáp án rồi về nhịp cuối (`replayBeats`). Chạm đáp án, chạm món hay về nhà đều bỏ lượt đang nghe (`cancelChildTurn`).
+4. **Mọi cú chạm có phản hồi.** Chạm đúp không gửi hai lần: cốc bỏ cú thứ hai trong 400 ms, cùng một câu hỏi bỏ trong 1,5 s, đáp án khoá tới khi Annie phản hồi (quá 8 s hoặc đứt phiên thì nhả). Chọn sai: cốc tắt và đáp án đóng trong lúc diễn lại (trong cảnh: nhịp dẫn tới đáp án rồi nhịp cuối, `replayBeats`; khối số: đếm lại), sau đó Annie đọc lại câu đố và đáp án mới mở. Trong bài, tới lượt bé thì chạm chỗ trống trên bàn cũng là xong; chuông nhảy lên khi Annie nói tới nó. Chạm đáp án, chạm món hay về nhà đều bỏ lượt đang nghe (`cancelChildTurn`).
 5. Mỗi lúc một thứ chuyển động; tôn trọng reduced motion.
 
 ### 12.2 Các màn
@@ -234,7 +234,7 @@ Spec: `docs/superpowers/specs/2026-12-24-annie-desk-design.md`. Thay v4 "thế g
 ### 12.4 Không có WebGL
 Annie SVG, câu nói ở mép bàn và nút HTML thường (`.dk-plain`), mỗi nút có tranh EduKit và có tranh của bước đang kể (`app/talk/PlainArt.tsx`). Giọng nói không phụ thuộc 3D.
 
-**Còn chờ (không hiện trong sản phẩm):** lời đồng ý bản v1 cần luật sư rà soát trước khi phát hành.
+**Còn chờ (không hiện trong sản phẩm):** lời đồng ý (bản v2: bản thử, chỉ người lớn dùng) cần luật sư rà soát, và phải chốt nhà cung cấp trước khi cho trẻ dùng.
 
 ### 12.5 Mã nguồn
 - `apps/web/src/world/AnnieDesk.tsx` (canvas, nút HTML trong suốt trùng vật), `deskShot.ts` (trạng thái → cảnh, thuần), `desk/` (three.js, nạp động), `annieMoves.ts` (tư thế động tác).

@@ -162,7 +162,7 @@ export const createAside: DeskSetFactory<Extract<DeskShot, { type: "aside" }>> =
   const x = wide ? -4.6 : 0;
   books.position.set(x, 0, -0.6);
   put(starSpot, wide ? [-7.0, 2.4, 0.2, 0.9] : [-3.1, 0.2, 0.2, 0.9]);
-  put(pens, wide ? [-7.2, -1.6, 0, 1] : [3.1, -0.9, 0, 1.05]);
+  put(pens, wide ? [-7.95, -1.9, 0, 1] : [3.25, -0.9, 0, 1.05]);
 
   // hộp khung kéo dài về phía trống để máy quay tự đẩy Annie sang một bên / lên trên
   const frame = wide ? new THREE.Box3(V(-7.6, 0, -1), V(8.6, 4.4, 3.4)) : new THREE.Box3(V(-3.9, 0, -1), V(3.9, 2, ctx.layout === "slim" ? 13.5 : 11));

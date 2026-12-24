@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { CameraRig, cornersOf, fitCamera } from "@/world/desk/camera";
 import { gripGeometry } from "@/world/desk/annieParts/bodyShape";
+import { blink } from "@/world/desk/annieParts/acting";
 import { createDeskAnnie } from "@/world/desk/annie";
-import { findSpot } from "@/world/desk/controls";
+import { ANNIE_CUP, CUP, findSpot, looseString } from "@/world/desk/controls";
 import { thinShadows } from "@/world/desk/kit";
 import { LIP_PAD, MIN_TOUCH, hull, layoutOf, lipHeight, lipInset, overlapDepth, tidyHotspots } from "@/world/desk/layout";
 import { BUDGET, createLoadMeter, createQuality, qualityFor, sharpRatio } from "@/world/desk/quality";
@@ -169,5 +170,42 @@ describe("tay Annie cầm cốc", () => {
     for (let i = 0; i < p.count; i++) nearest = Math.min(nearest, Math.hypot(p.getX(i), p.getZ(i)) - cup.radius - cup.slope * p.getY(i));
     expect(nearest).toBeGreaterThan(-0.002);
     expect(nearest).toBeLessThan(0.02);
+  });
+});
+
+describe("dây nối hai cốc", () => {
+  it("buộc ở nút hai đáy, không xuyên thành cốc nào, không chìm xuống bàn", () => {
+    const upsideDown = new THREE.Quaternion(1, 0, 0, 0);
+    const lying = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.5, 0.2, 0.85).normalize());
+    for (const from of [[-2.2, -1], [-1.6, 0.2], [-0.4, -2.4], [1.2, -2]] as const) {
+      const hers = new THREE.Matrix4().compose(new THREE.Vector3(from[0], 0.29, from[1]), upsideDown, new THREE.Vector3(1.1, 1.1, 1.1));
+      const mine = new THREE.Matrix4().compose(new THREE.Vector3(0, CUP.base, 0), lying, new THREE.Vector3(1, 1, 1));
+      const at = looseString(hers, mine);
+      expect(at(0).distanceTo(new THREE.Vector3(0, -ANNIE_CUP * 0.42, 0).applyMatrix4(hers))).toBeLessThan(1e-6);
+      expect(at(1).distanceTo(new THREE.Vector3(0, CUP.base, 0))).toBeLessThan(1e-6);
+      const toHers = hers.clone().invert(), toMine = mine.clone().invert();
+      for (let i = 1; i < 200; i++) {
+        const p = at(i / 200);
+        expect(p.y).toBeGreaterThan(0.02);
+        const h = p.clone().applyMatrix4(toHers).divideScalar(ANNIE_CUP);
+        h.y += 0.42;
+        for (const q of [h, p.clone().applyMatrix4(toMine)]) {
+          if (q.y > 0.03 && q.y < CUP.height) expect(Math.hypot(q.x, q.z)).toBeGreaterThan(0.43 + (0.215 * q.y) / CUP.height);
+        }
+      }
+    }
+  });
+});
+
+describe("mắt Annie", () => {
+  it("cú chớp sập và mở gọn: quãng nửa chừng không quá hai khung hình mỗi chiều", () => {
+    let half = 0, shut = 0;
+    for (let t = 0; t < 3.9; t += 0.001) {
+      const k = blink(t);
+      if (k > 0.1 && k < 0.9) half += 0.001;
+      if (k <= 0.1) shut += 0.001;
+    }
+    expect(shut).toBeGreaterThan(0.05);
+    expect(half / 2).toBeLessThan(2 / 60);
   });
 });

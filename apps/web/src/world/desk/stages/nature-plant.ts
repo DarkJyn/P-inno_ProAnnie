@@ -116,7 +116,9 @@ export function* makePlant(air: Air, ground: number, wallZ: number): Slices<Plan
   const flowers = new Swarm(flower.geometry(), airy(craft({ rough: 0.7, grain: 0.06, bump: 0, rim: 0.35 }), air), 3);
   flowers.mesh.castShadow = true;
   above.add(flowers.mesh);
+  yield;
   const apple = propParts("apple", { size: 1, detail: 0.5 })!;
+  yield;
   const appleMat = airyToy(air);
   const fruits = new Swarm(apple.geometry.clone(), appleMat, 3);
   fruits.mesh.castShadow = true;

@@ -13,10 +13,12 @@ export const onHoop = (deg: number, z = HOOP.z) => {
   return V(Math.cos(a) * HOOP.rx, HOOP.y + Math.sin(a) * HOOP.ry, z);
 };
 
-export function makeHoop(air: Air): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => onHoop(180 - i * 4.5)));
+/** dip: khay có nước trong, chân vòng dừng ngay dưới mặt nước chứ không để lộ đế cắm bên trong. */
+export function makeHoop(air: Air, dip?: number): THREE.Mesh {
+  const low = dip === undefined ? 0 : (Math.asin((dip - 0.06 - HOOP.y) / HOOP.ry) * 180) / Math.PI;
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => onHoop(mix(180 - low, low, i / 40))));
   const parts = new Parts().add(new THREE.TubeGeometry(curve, 96, 0.036, 10), 0xd9a441);
-  for (const s of [-1, 1]) {
+  for (const s of dip === undefined ? [-1, 1] : []) {
     parts.add(sph(0.1, 20, 14), 0xe3b252, { p: [s * HOOP.rx, HOOP.y - 0.02, HOOP.z] });
     parts.add(new THREE.CylinderGeometry(0.05, 0.075, 0.2, 18), 0xc28f38, { p: [s * HOOP.rx, HOOP.y - 0.12, HOOP.z] });
   }

@@ -144,6 +144,33 @@ describe("compileStage: thà không có hình còn hơn hình sai", () => {
     expect(right(s)).toEqual(["fish"]);
   });
 
+  it("câu đố vòng đời: phương án sai là con vật khác hẳn, không bao giờ là tuổi khác của chính con vật đó", () => {
+    const FROG = ["Trứng ếch", "Nòng nọc", "Ếch con", "Ếch lớn"];
+    const BUTTERFLY = ["Trứng", "Sâu bướm", "Kén", "Con bướm"];
+    const HEN = ["Quả trứng", "Gà con", "Con gà"];
+    const cases: [string[], VisualPlan["quiz"], string, string[]][] = [
+      [FROG, ask("Ếch con lúc nhỏ gọi là gì?", "Nòng nọc"), "tadpole", ["egg", "frog"]],
+      [FROG, ask("Nòng nọc lớn lên thành con gì?", "Con ếch", ["Nòng nọc", "Con ếch", "Trứng ếch"]), "frog", ["egg", "tadpole"]],
+      [FROG, ask("Đầu tiên ếch là gì?", "Quả trứng"), "egg", ["tadpole", "frog"]],
+      [BUTTERFLY, ask("Cuối cùng sâu thành con gì?", "Con bướm"), "butterfly", ["egg", "caterpillar", "cocoon", "chrysalis"]],
+      [HEN, ask("Trứng nở ra con gì?", "Gà con"), "chick", ["egg", "chicken"]],
+    ];
+    for (const [steps, quiz, key, family] of cases) {
+      const s = compileStage(plan("cycle", { topic: "Vòng đời", steps, quiz }))!;
+      expect(s.quiz!.mode, quiz!.question).toBe("props");
+      expect(right(s)).toEqual([key]);
+      expect(answers(s)).toHaveLength(3);
+      for (const k of family) expect(answers(s), quiz!.question).not.toContain(k);
+    }
+  });
+
+  it("câu đố vòng đời giữ phương án của model nếu là con vật khác", () => {
+    const s = compileStage(plan("cycle", { steps: ["Trứng ếch", "Nòng nọc", "Con ếch"], quiz: ask("Nòng nọc lớn lên thành con gì?", "Con ếch", ["Con ếch", "Con cá", "Nòng nọc"]) }))!;
+    expect(answers(s)).toContain("fish");
+    expect(answers(s)).toHaveLength(3);
+    expect(answers(s)).not.toContain("tadpole");
+  });
+
   it("không ném lỗi với data rác", () => {
     const junk: unknown[] = [null, 7, "x", [], { a: {}, b: [], parts: "no", groups: [null, 3], word: 5, hour: "??", count: 1e9 }, { groups: [{}, {}], parts: [null] }];
     for (const kind of VISUAL_KINDS) {

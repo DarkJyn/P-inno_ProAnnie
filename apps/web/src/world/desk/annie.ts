@@ -80,8 +80,8 @@ export function createDeskAnnie(): DeskAnnie {
     return { side, dir, shoulder, half, joints, wrist: new THREE.Vector3(side * 0.87, 1.13, 0.27), tip: dir.clone() };
   });
 
-  const mitt = bone(BONE.mittR);
-  arms[1]!.joints[ARM_JOINTS]!.add(mitt);
+  const mitts = [bone(BONE.mittL), bone(BONE.mittR)] as const;
+  mitts.forEach((m, i) => arms[i]!.joints[ARM_JOINTS]!.add(m));
 
   const body = new THREE.SkinnedMesh(
     own(bodyGeometry()),
@@ -154,8 +154,9 @@ export function createDeskAnnie(): DeskAnnie {
       grip.add(fist);
     }
     if (fist) fist.visible = !!cup;
-    mitt.scale.setScalar(cup ? 1e-3 : 1);
   }
+  /** Tay đang cầm vật: 1 = phía +x. Chỉ cốc mới đổi sang tay kia được. */
+  const handSide = () => cup?.side ?? 1;
 
   // ---------------------------------------------------------------- trạng thái
   let state: AnnieState = "idle";
@@ -196,8 +197,9 @@ export function createDeskAnnie(): DeskAnnie {
   const gx = new THREE.Vector3(), gy = new THREE.Vector3(), gz = new THREE.Vector3(), basis = new THREE.Matrix4();
   /** Hướng cốc khi nắm (hệ ngực): gy = trục cốc về phía miệng, gx = từ cổ tay sang cốc, gz = mặt có ngón cái. */
   function aimCup(toward: THREE.Vector3) {
-    if (state === "listening") gy.set(-0.8, 0.52, -0.3).normalize().applyEuler(neck.rotation);
-    else gy.set(0.05, 1, 0.1).normalize();
+    const h = handSide();
+    if (state === "listening") gy.set(-0.8 * h, 0.52, -0.3).normalize().applyEuler(neck.rotation);
+    else gy.set(0.05 * h, 1, 0.1).normalize();
     gx.copy(toward).addScaledVector(gy, -toward.dot(gy)).normalize();
     gz.crossVectors(gx, gy);
   }
@@ -205,19 +207,21 @@ export function createDeskAnnie(): DeskAnnie {
   /** Nghe: cốc áp vào tai trước, rồi mới tìm chỗ cho cổ tay. */
   function reachEar(goal: Acting) {
     if (!cup || state !== "listening") return;
-    aimCup(tmp.set(0.35, 1, 0.12));
-    tmp.set(1.17, -0.36 + HEAD_UP, 0.24).applyEuler(neck.rotation);
+    const h = handSide();
+    aimCup(tmp.set(0.35 * h, 1, 0.12));
+    tmp.set(1.17 * h, -0.36 + HEAD_UP, 0.24).applyEuler(neck.rotation);
     tmp.y += NECK_Y - CHEST_Y;
     tmp.addScaledVector(gy, -0.29).addScaledVector(gx, -gripReach(cup));
-    goal.wristR = [tmp.x, tmp.y + CHEST_Y, tmp.z];
+    goal[h > 0 ? "wristR" : "wristL"] = [tmp.x, tmp.y + CHEST_Y, tmp.z];
   }
 
   function placeGrip() {
     if (!held) return;
-    const a = arms[1]!;
+    const h = handSide();
+    const a = arms[h > 0 ? 1 : 0]!;
     grip.position.copy(a.joints[ARM_JOINTS]!.position);
     if (cup) {
-      aimCup(state === "listening" ? tmp.set(0.35, 1, 0.12) : tmp.set(0.4, 0, 0).add(a.tip));
+      aimCup(state === "listening" ? tmp.set(0.35 * h, 1, 0.12) : tmp.set(0.4 * h, 0, 0).add(a.tip));
       grip.position.addScaledVector(gx, gripReach(cup));
       grip.quaternion.setFromRotationMatrix(basis.makeBasis(gx, gy, gz));
       return;
@@ -261,7 +265,7 @@ export function createDeskAnnie(): DeskAnnie {
     goal.headPitch += clamp(pitch * 0.55, -0.32, 0.36);
     if (point) {
       const p = toChest(point, tmp);
-      const right = held ? false : p.x >= 0;
+      const right = held ? handSide() < 0 : p.x >= 0;
       const side = right ? 1 : -1;
       tmp2.set(side * SHOULDER.x, SHOULDER.y, 0);
       p.sub(tmp2);
@@ -313,7 +317,8 @@ export function createDeskAnnie(): DeskAnnie {
     chest.updateWorldMatrix(true, false);
 
     const goal = act(state, T, { since, holding: !!held, greet: !still && state === "idle" && clock < greetUntil && !move && !point });
-    if (held && state !== "listening") goal.wristR = cup ? [1.0, 1.6 + 0.02 * Math.sin(T * 2), 0.34] : [0.92, 1.72 + 0.02 * Math.sin(T * 2), 0.62];
+    if (handSide() < 0) mirror(goal);
+    if (held && state !== "listening") goal[handSide() > 0 ? "wristR" : "wristL"] = cup ? [1.0 * handSide(), 1.6 + 0.02 * Math.sin(T * 2), 0.34] : [0.92, 1.72 + 0.02 * Math.sin(T * 2), 0.62];
     aim(goal);
     const pose = applyMove(goal, dt);
 
@@ -356,14 +361,19 @@ export function createDeskAnnie(): DeskAnnie {
       a.wrist.lerp(tmp.set(w[0], w[1], w[2]), k);
       placeArm(a);
     }
+    mitts.forEach((m, i) => m.scale.setScalar(cup && (i ? 1 : -1) === handSide() ? 1e-3 : 1));
+    if (fist) fist.scale.z = handSide(); // bàn tay kia là ảnh gương
     placeGrip();
 
     secondary(dt);
 
     // ---- nét mặt
-    const lid = still || expr.joy > 0.5 ? 1 : blink(T);
+    // vừa bắt đầu nghe thì mắt mở to nhìn bé, chưa chớp vội
+    const lid = still || expr.joy > 0.5 || (state === "listening" && since < 1.5) ? 1 : blink(T);
     const shut = pose?.eyesShut ? 0 : 1;
-    paintFace.set({ ...expr, open: expr.open * lid * shut });
+    // mí khép theo đường cong lên như đang cười, nên khung hình nào của cú chớp cũng hiền
+    const joy = shut ? mix(expr.joy, Math.max(expr.joy, 0.85), clamp((1 - lid) * 3)) : expr.joy;
+    paintFace.set({ ...expr, joy, open: expr.open * lid * shut });
 
     // ---- đồ dùng
     if (pose?.ball) {
@@ -471,6 +481,18 @@ export function createDeskAnnie(): DeskAnnie {
       trash.forEach((x) => x.dispose());
     },
   };
+}
+
+/** Lật tư thế sang phía bên kia, để tay trái cũng áp cốc lên tai được. */
+function mirror(a: Acting) {
+  const flip = ([x, y, z]: Point): Point => [-x, y, z];
+  [a.wristL, a.wristR] = [flip(a.wristR), flip(a.wristL)];
+  [a.face.browL, a.face.browR] = [a.face.browR, a.face.browL];
+  a.headTilt *= -1;
+  a.headYaw *= -1;
+  a.sway *= -1;
+  a.face.lookX *= -1;
+  a.face.mouthX *= -1;
 }
 
 function actionFace(action: AnnieAction, pose: Pose, goal: Acting) {

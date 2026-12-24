@@ -8,6 +8,8 @@
  *   listening (live) → stop.
  * - showVisual → plan mới, dịch ngay trên máy thành kịch bản sân khấu (compileStage, không gọi AI lần hai).
  * - Câu đố mở khi Annie nói xong; answerQuiz chỉ gửi một kết quả cho mỗi lượt chọn.
+ * - Chọn sai: đóng đáp án, diễn lại, rồi Annie đọc lại câu đố và đáp án mới mở (`reviewing`: chưa phải lượt bé).
+ * - Chạm món khi phiên chưa sẵn: nhớ món cuối, sẵn thì hỏi.
  * - VoiceState → AnnieState: connecting→thinking, error→idle; "happy" ~2 s sau khi bé chọn đúng.
  * - Annie đang nói → tắt "chạm để nghe" (không chồng tiếng).
  * - waitingForChild → gợi ý nhẹ "Annie đang chờ bé nói tiếp…"; safetyRedirect → tín hiệu trung tính
@@ -31,6 +33,7 @@ import {
   wakewordSupported,
   type HandsFreeState,
   tapToHearMessage,
+  quizRepeatMessage,
   type VoiceErrorCode,
   type VoiceSession,
   type VoiceState,
@@ -47,6 +50,10 @@ export const ASK_PENDING_MS = 8000;
 export const QUIZ_LOCK_MS = 8000;
 /** Chọn sai trong cảnh: chờ vật lắc xong, diễn lại nhịp dẫn tới đáp án rồi nhịp đáp án, cuối cùng về nhịp cuối. */
 export const REPLAY_MS = [900, 3000, 5800] as const;
+/** Sau nhịp diễn lại cuối, chờ hình yên rồi mới hỏi lại. */
+export const REPLAY_SETTLE_MS = 1500;
+/** Đáp án là khối trước mặt (không có nhịp diễn lại): chờ sân khấu đếm lại xong. */
+export const RECOUNT_MS = 3000;
 
 export interface TalkError {
   code: VoiceErrorCode;
@@ -92,8 +99,12 @@ export interface Talk {
   handsFree: boolean;
   /** off = chưa bật (chạm mic để bật) · asleep = chờ "Annie ơi" · awake = đang trò chuyện. */
   hfState: HandsFreeState;
+  /** Đang diễn lại sau khi bé chọn sai: chưa tới lượt bé. */
+  reviewing: boolean;
   /** Bỏ lượt đang nghe (về nhà, ba mẹ mở tờ thông tin). */
   cancelTurn(): void;
+  /** Bé rời cảnh: thôi câu đang chờ gửi và thôi diễn lại (đáp án mở lại như cũ). */
+  leave(): void;
   /** Bấm nút mic: bắt đầu / ngắt lời / tạm dừng. Gọi trực tiếp trong onClick. */
   pressMic(): void;
   /** Nhường loa cho bài làm-cùng-bé: đóng phiên (tắt mic), tắt rảnh tay, cất hình và phụ đề. */
@@ -179,10 +190,23 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
   const scriptRef = useRef(script);
   scriptRef.current = script;
   const replay = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** Đang diễn lại: `shown` = hình đã diễn xong, còn chờ Annie nói xong để đọc lại câu đố. */
+  const [review, setReviewState] = useState<{ question: string; shown: boolean } | null>(null);
+  const reviewRef = useRef(review);
+  const setReview = useCallback((next: { question: string; shown: boolean } | null) => {
+    reviewRef.current = next;
+    setReviewState(next);
+  }, []);
   const stopReplay = useCallback(() => {
     for (const t of replay.current) clearTimeout(t);
     replay.current = [];
-  }, []);
+    setReview(null);
+  }, [setReview]);
+  /** Món bé chạm khi phiên chưa sẵn. */
+  const pending = useRef<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const askRef = useRef<(text: string) => void>(() => undefined);
+  const thinkingAt = useRef(0);
   useEffect(() => stopReplay, [stopReplay]);
 
   useEffect(() => {
@@ -203,20 +227,25 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           const speaking = st === "speaking";
           setTapToHearSuppressed(speaking);
           if (speaking) cancelBrowserSpeechForAnnie();
+          if (st === "thinking" && voiceStateRef.current !== "thinking") thinkingAt.current = Date.now();
           voiceStateRef.current = st;
           setVoiceState(st);
  
           if (st === "idle" || st === "error") {
             setChildTurn(false);
-            // Đứt phiên giữa câu đố: mở khoá để bé chạm lại.
+            // Đứt phiên giữa câu đố: mở khoá để bé chạm lại, khỏi chờ diễn lại.
             quiz.current.locked = false;
+            if (reviewRef.current) {
+              stopReplay();
+              setQuizOpen(true);
+            }
           }
           if (st === "speaking" || st === "thinking") {
             setCue(null);
             quiz.current.reacted = true;
             if (st === "speaking") spoke.current = true;
           } else if (st !== "connecting") {
-            if (spoke.current) setQuizOpen(true);
+            if (spoke.current && !reviewRef.current) setQuizOpen(true);
             if (quiz.current.reacted) quiz.current.locked = false;
           }
         }),
@@ -276,6 +305,10 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         });
       }
       setReady(true);
+      const queued = pending.current;
+      pending.current = null;
+      setWaiting(false);
+      if (queued) askRef.current(queued);
     });
     return () => {
       alive = false;
@@ -322,6 +355,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
 
   const suspend = useCallback(() => {
     stopReplay();
+    pending.current = null;
+    setWaiting(false);
     hfRef.current?.disable();
     sessionRef.current?.stop();
     voiceStateRef.current = "idle";
@@ -337,10 +372,26 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     setError(null);
   }, [stopReplay]);
 
+  /** Thôi diễn lại: đáp án mở lại, hình về nhịp cuối. */
+  const endReview = useCallback(() => {
+    if (!reviewRef.current) return;
+    stopReplay();
+    setQuizOpen(true);
+    const last = scriptRef.current?.beats.length;
+    if (last) setFocusStep((n) => (n === null ? n : last));
+  }, [stopReplay]);
+
+  const leave = useCallback(() => {
+    pending.current = null;
+    setWaiting(false);
+    endReview();
+  }, [endReview]);
+
   const pressMic = useCallback(() => {
     const s = sessionRef.current;
     if (!s) return;
     setError(null);
+    endReview();
     const hf = hfRef.current;
     if (hf && !hfUnavailable) {
       // Rảnh tay: chạm lần đầu = bật (cần cú chạm cho mic/âm thanh); đang ngủ = đánh thức.
@@ -381,31 +432,37 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     }
     // Annie đang nói / nghĩ → beginChildTurn tự dừng Annie rồi mở lượt của bé.
     s.beginChildTurn();
-  }, [voiceState, childTurn, hfUnavailable]);
+  }, [voiceState, childTurn, hfUnavailable, endReview]);
 
   const ask = useCallback(
     (text: string) => {
       const t = text.trim();
       const s = sessionRef.current;
-      if (!t || !s) return;
+      if (!t) return;
+      if (!s) {
+        pending.current = t;
+        setWaiting(true);
+        return;
+      }
       const now = Date.now();
-      const since = now - lastAsk.current.at;
-      if (t === lastAsk.current.text && since < SAME_ASK_MS) return;
-      // Annie còn đang nghĩ câu trước: chỉ nhận một câu hỏi.
-      if (s.mode === "live" && voiceStateRef.current === "thinking" && since < ASK_PENDING_MS) return;
+      if (t === lastAsk.current.text && now - lastAsk.current.at < SAME_ASK_MS) return;
+      // Annie còn đang nghĩ (câu chạm hay câu bé nói): chỉ nhận một câu hỏi.
+      if (s.mode === "live" && voiceStateRef.current === "thinking" && now - Math.max(thinkingAt.current, lastAsk.current.at) < ASK_PENDING_MS) return;
       lastAsk.current = { text: t, at: now };
+      endReview();
       setError(null);
       send(s, t);
     },
-    [send],
+    [send, endReview],
   );
+  askRef.current = ask;
 
   const answerQuiz = useCallback(
     (choice: StageChoice): boolean => {
       const q = quiz.current;
       const s = sessionRef.current;
       const now = Date.now();
-      if (!s || q.solved || (q.locked && now - q.lockedAt < QUIZ_LOCK_MS)) return false;
+      if (!s || reviewRef.current || q.solved || (q.locked && now - q.lockedAt < QUIZ_LOCK_MS)) return false;
       q.locked = true;
       q.lockedAt = now;
       q.solved = choice.correct;
@@ -428,10 +485,35 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
       // Sai: "mình cùng xem lại" thì phải thấy lại thật.
       const steps = replayBeats(scriptRef.current);
       replay.current = steps.map((beat, i) => setTimeout(() => setFocusStep(beat), REPLAY_MS[i + (REPLAY_MS.length - steps.length)]));
+      const question = scriptRef.current?.quiz?.question;
+      if (question) {
+        // Đang xem lại thì chưa tới lượt bé. Đóng đáp án sau khi vật đã lắc xong.
+        setReview({ question, shown: false });
+        replay.current.push(
+          setTimeout(() => setQuizOpen(false), REPLAY_MS[0]),
+          setTimeout(() => setReview({ question, shown: true }), steps.length ? REPLAY_MS[2] + REPLAY_SETTLE_MS : RECOUNT_MS),
+        );
+      }
       return true;
     },
-    [send, stopReplay],
+    [send, stopReplay, setReview],
   );
+
+  // Xem lại xong và Annie đã nói xong → đọc lại câu đố; đáp án mở khi Annie nói hết câu đó.
+  useEffect(() => {
+    if (!review?.shown) return;
+    const s = sessionRef.current;
+    if (voiceState === "listening" && s) {
+      setReview(null);
+      spoke.current = false;
+      quiz.current.locked = false;
+      send(s, quizRepeatMessage(review.question));
+    } else {
+      // Annie mãi không nói xong (mạng treo): đừng giữ đáp án đóng.
+      const timer = setTimeout(endReview, QUIZ_LOCK_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [review, voiceState, send, setReview, endReview]);
 
   const typingFallback = useCallback(() => {
     setError(null);
@@ -456,8 +538,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
 
   const handsFree = ready && !!hfRef.current && !hfUnavailable;
   const annieState = useMemo(
-    () => mapAnnieState(voiceState, happy, childTurn, handsFree && hfState === "awake"),
-    [voiceState, happy, childTurn, handsFree, hfState],
+    () => (waiting ? "thinking" : mapAnnieState(voiceState, happy, childTurn, handsFree && hfState === "awake")),
+    [waiting, voiceState, happy, childTurn, handsFree, hfState],
   );
 
   return {
@@ -479,6 +561,8 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
     handsFree,
     hfState,
     cancelTurn,
+    leave,
+    reviewing: review !== null,
     pressMic,
     suspend,
     interrupt,

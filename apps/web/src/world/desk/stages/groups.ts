@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import type { GroupsStage, StageBase } from "@proannie/edukit/stage";
 import { C, Parts, V, contact, lathe, mix, rbox, ss } from "../kit";
-import { Actor, countOff } from "./actor";
+import { Actor, countOff, groundShadows } from "./actor";
 import { boxOf, felt, range, tone, type Show, type Stagehand } from "./common";
 import type { Move } from "./reel";
 
@@ -51,8 +51,10 @@ function buildTray(h: Hand, count: number, rows: number, cell: number, color: nu
     const here = Math.min(cols, count - r * cols);
     for (let c = 0; c < here; c++) {
       const x = (c - (cols - 1) / 2) * cell;
-      // vết lõm tròn: món đi rồi vẫn thấy chỗ trống
-      cloth.add(lathe([[cell * 0.36, 0], [cell * 0.345, 0.012], [cell * 0.3, 0.006], [0.0001, 0.006]], 34, false), new THREE.Color(color).multiplyScalar(0.62).getHex(), { p: [x, top + 0.043, z] });
+      // chỗ lún mềm trong nỉ: món đi rồi vẫn thấy chỗ trống, màu tan hết vào nỉ trước khi tới mép
+      const R = cell * 0.4;
+      const dent: [number, number][] = range(9).map((k) => [Math.max(0.0001, R * (1 - k / 8)), 0.005 * ss(0, 0.3, k / 8)]);
+      cloth.add(lathe(dent, 34, false), (q) => new THREE.Color(color).multiplyScalar(mix(0.56, 1, ss(0.3, 1, Math.hypot(q.x, q.z) / R))), { p: [x, top + 0.042, z] });
       seats.push(V(x, top + 0.052, z));
     }
   });
@@ -114,6 +116,7 @@ function trays(h: Hand, split: boolean): Show {
     });
   });
   const flat = actors.flat();
+  const grounds = units.map((u, i) => groundShadows(u.group, actors[i]!));
   const mid = (i: number) => V(units[i]!.group.position.x, 0.8, z);
 
   const arrive = (i: number, budget: number) => {
@@ -203,7 +206,10 @@ function trays(h: Hand, split: boolean): Show {
       else if (!fresh) for (const k of want) countOff(reel, actors[k]!, 2);
     },
     recount: () => countOff(reel, basket ? rest : flat, 3.6, 0.5),
-    tick: (_t, dt) => flat.forEach((a) => a.tick(dt)),
+    tick: (_t, dt) => {
+      flat.forEach((a) => a.tick(dt));
+      grounds.forEach((g) => g());
+    },
   };
 }
 

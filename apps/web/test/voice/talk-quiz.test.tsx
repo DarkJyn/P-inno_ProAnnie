@@ -82,21 +82,29 @@ describe("useTalk: answerQuiz chỉ gửi một kết quả", () => {
     const { s, r, answer } = await answered();
     s.setState("speaking");
     s.setState("listening");
+    vi.useFakeTimers();
+    /** Xem lại xong, Annie đọc lại câu đố xong. */
+    const review = () => {
+      s.setState("thinking");
+      s.setState("speaking");
+      s.setState("listening");
+      act(() => void vi.advanceTimersByTime(8000));
+      s.setState("speaking");
+      s.setState("listening");
+    };
     answer(wrong);
-    s.setState("thinking");
-    s.setState("speaking");
-    s.setState("listening");
+    review();
     answer(wrong); // chạm lại đáp án sai: Annie gợi ý lại
-    s.setState("speaking");
-    s.setState("listening");
+    review();
+    vi.useRealTimers();
     answer(right);
-    expect(s.sendText).toHaveBeenCalledTimes(3);
+    expect(s.sendText.mock.calls.filter(([m]) => m.startsWith("[Bé chọn"))).toHaveLength(3);
     expect(s.sendText).toHaveBeenLastCalledWith("[Bé chọn: Đám mây — đúng]");
     expect(r.result.current.annieState).toBe("happy");
     s.setState("speaking");
     s.setState("listening");
     answer({ label: "Khác", correct: false });
-    expect(s.sendText).toHaveBeenCalledTimes(3);
+    expect(s.sendText.mock.calls.filter(([m]) => m.startsWith("[Bé chọn"))).toHaveLength(3);
   });
 });
 
@@ -118,6 +126,7 @@ describe("useTalk: đáp án khi cốc đang nghe, khi đứt phiên", () => {
     expect(s.cancelChildTurn).toHaveBeenCalled();
     expect(r.result.current.childTurn).toBe(false);
     expect(s.cancelChildTurn.mock.invocationCallOrder[0]!).toBeLessThan(s.sendText.mock.invocationCallOrder[0]!);
+    s.setState("listening"); // hết "đang nghĩ" mới nhận câu hỏi mới
     act(() => s.em.emit("childTurn", true));
     act(() => r.result.current.ask("3 cộng 2 bằng mấy?"));
     expect(r.result.current.childTurn).toBe(false);
@@ -161,5 +170,67 @@ describe("useTalk: đáp án khi cốc đang nghe, khi đứt phiên", () => {
     const { s, r } = await answered();
     act(() => s.em.emit("visualCancelled", undefined));
     expect(r.result.current.plan).toBeNull();
+  });
+});
+
+describe("useTalk: chọn sai thì xem lại rồi mới hỏi lại", () => {
+  it("đóng đáp án trong lúc diễn lại, Annie đọc lại câu đố rồi mới mở", async () => {
+    const { s, r, answer } = await answered();
+    s.setState("speaking");
+    s.setState("listening");
+    vi.useFakeTimers();
+    answer(wrong);
+    expect(r.result.current.reviewing).toBe(true);
+    s.setState("speaking");
+    s.setState("listening"); // Annie động viên xong, hình còn đang diễn lại
+    act(() => vi.advanceTimersByTime(1000));
+    expect(r.result.current.quizOpen).toBe(false);
+    expect(r.result.current.reviewing).toBe(true);
+    answer(right);
+    expect(s.sendText).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(8000));
+    expect(s.sendText).toHaveBeenLastCalledWith(`[Hỏi lại: ${PLAN.quiz!.question}]`);
+    expect(r.result.current.reviewing).toBe(false);
+    s.setState("speaking");
+    expect(r.result.current.quizOpen).toBe(false);
+    s.setState("listening");
+    expect(r.result.current.quizOpen).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("bé về nhà giữa lúc xem lại → không hỏi lại nữa", async () => {
+    const { s, r, answer } = await answered();
+    vi.useFakeTimers();
+    answer(wrong);
+    act(() => r.result.current.leave());
+    act(() => vi.advanceTimersByTime(20000));
+    expect(s.sendText).toHaveBeenCalledTimes(1);
+    expect(r.result.current.reviewing).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe("useTalk: món chạm lúc chưa sẵn / lúc Annie đang nghĩ", () => {
+  it("phiên chưa sẵn: nhớ món cuối, Annie nghĩ, sẵn thì hỏi một lần", async () => {
+    window.localStorage.setItem(CONSENT_KEY, "test");
+    const s = new FakeSession();
+    let open: (v: VoiceSession) => void = () => {};
+    const r = renderHook(() => useTalk({ createSession: () => new Promise<VoiceSession>((res) => (open = res)) }));
+    act(() => r.result.current.ask("Vì sao trời mưa?"));
+    act(() => r.result.current.ask("Cây lớn lên như thế nào?"));
+    expect(r.result.current.annieState).toBe("thinking");
+    await act(async () => open(s as VoiceSession));
+    await waitFor(() => expect(s.sendText.mock.calls).toEqual([["Cây lớn lên như thế nào?"]]));
+    expect(r.result.current.annieState).not.toBe("thinking");
+  });
+
+  it("đang nghĩ về câu bé NÓI (không qua ask): chạm món không gửi câu thứ hai", async () => {
+    window.localStorage.setItem(CONSENT_KEY, "test");
+    const s = new FakeSession();
+    const r = renderHook(() => useTalk({ createSession: async () => s as VoiceSession }));
+    await waitFor(() => expect(r.result.current.ready).toBe(true));
+    s.setState("thinking");
+    act(() => r.result.current.ask("Vì sao trời mưa?"));
+    expect(s.sendText).not.toHaveBeenCalled();
   });
 });

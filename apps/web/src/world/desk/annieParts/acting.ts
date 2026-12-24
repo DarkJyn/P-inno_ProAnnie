@@ -110,10 +110,10 @@ export function act(state: AnnieState, t: number, cue: Cue): Acting {
   return a;
 }
 
-/** Chớp mắt: 1 = mở, 0 = khép; đôi khi chớp hai cái liền. */
+/** Chớp mắt: 1 = mở, 0 = khép; đôi khi chớp hai cái liền. Mí sập và mở thật nhanh, quãng nửa chừng chỉ thoáng qua một khung hình. */
 export function blink(t: number): number {
   const u = t % 3.9;
-  const one = (c: number) => Math.exp(-(((u - c) / 0.055) ** 4));
+  const one = (c: number) => Math.exp(-(((u - c) / 0.06) ** 10));
   const twice = Math.floor(t / 3.9) % 3 === 1 ? one(3.42) : 0;
   return 1 - Math.min(1, one(3.12) + twice);
 }
