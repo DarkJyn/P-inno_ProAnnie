@@ -14,6 +14,7 @@ export const storyStepMessage = (step: number, text: string) => `[Kể bước $
 /** Câu đệm báo cho bé biết đã kể xong và sắp tới câu đố. */
 export const storyBridgeMessage = (text: string) => `[Báo đố: ${text}]`;
 const BRIDGES = ["Kể xong rồi! Giờ Annie đố bé nhé!", "Hay quá phải không nào! Giờ mình chơi đố vui nhé!", "Vậy là xong rồi! Bé nghe Annie đố nhé!"] as const;
+export const quizBridge = (question: string): string => BRIDGES[question.length % BRIDGES.length]!;
 /** Kể xong, im một nhịp cho bé ngấm rồi mới nói câu đệm. Cộng thêm chừng 1 s Gemini cần để mở lời. */
 export const BRIDGE_REST_MS = 800;
 /** Từ câu đệm tới câu đố: đủ để bé quay sang nghe. */
@@ -75,7 +76,7 @@ export class Story {
     if (this.asked) return null;
     if (!this.bridged) {
       this.bridged = true;
-      return { message: storyBridgeMessage(BRIDGES[this.quiz!.length % BRIDGES.length]!), step: null, restMs: BRIDGE_REST_MS };
+      return { message: storyBridgeMessage(quizBridge(this.quiz!)), step: null, restMs: BRIDGE_REST_MS };
     }
     this.asked = true;
     return { message: quizRepeatMessage(this.quiz!), step: null, restMs: QUIZ_REST_MS };

@@ -51,6 +51,16 @@ describe("MockLiveSession", () => {
     expect(log.at(-1)).toBe("listening");
   });
 
+  it.each(MOCK_SAMPLE_QUESTIONS)("%s → có câu đệm trước câu đố", async (q) => {
+    const said: string[] = [];
+    const s = new MockLiveSession({ speech: { speak: (t, h) => (said.push(t), void setTimeout(() => h?.onEnd?.(), 50)), cancel: vi.fn() }, thinkMs: 10, stepMs: 100 });
+    await s.start();
+    s.sendText(q);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(said.at(-1)).toMatch(/^[^.!]*\?$/);
+    expect(said.at(-2)).toMatch(/đố.*!$/);
+  });
+
   it("câu bị cắt có báo xong muộn cũng không kéo lượt cũ chạy tiếp; trình duyệt quên báo xong thì vẫn đi tiếp", async () => {
     const ends: Array<() => void> = [];
     const spoken: string[] = [];

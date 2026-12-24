@@ -6,6 +6,7 @@
  */
 import { VoiceEmitter } from "./emitter";
 import { annieBrowserSpeaker, type SpeakHooks } from "./browserVoice";
+import { BRIDGE_REST_MS, QUIZ_REST_MS, quizBridge } from "./story";
 import { matchMockAnswer, parseQuizMessage, parseQuizRepeat, quizReply } from "./mockScript";
 import type { StartOptions, VoiceEvents, VoiceSession, VoiceState } from "./types";
 
@@ -98,7 +99,17 @@ export class MockLiveSession implements VoiceSession {
       if (ans.plan) this.em.emit("showVisual", ans.plan);
       const lines = ans.stepLines;
       const step = (i: number) => {
-        if (i === lines.length) return this.say(ans.outro ?? "", true, Math.min(1500, this.stepMs), () => this.finish());
+        if (i === lines.length) {
+          const ask = (text: string) => this.say(text, true, Math.min(1500, this.stepMs), () => this.finish());
+          // như phiên thật: nói nốt, câu đệm, nghỉ một nhịp rồi mới đố
+          const [, before = "", question = ""] = /^(.*[.!…])?\s*([^.!…]*\?)$/.exec(ans.outro) ?? [];
+          if (!ans.plan?.quiz || !question) return ask(ans.outro);
+          const rest = (ms: number) => Math.min(ms, this.stepMs);
+          this.later(rest(BRIDGE_REST_MS), () =>
+            this.say(`${before} ${quizBridge(question)}`.trim(), false, rest(1500), () => this.later(rest(QUIZ_REST_MS + 500), () => ask(question))),
+          );
+          return;
+        }
         this.em.emit("focusStep", i + 1);
         this.say(lines[i]!, false, this.stepMs, () => step(i + 1));
       };
