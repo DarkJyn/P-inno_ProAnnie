@@ -2,14 +2,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { compileStage } from "@proannie/edukit/stage";
 import { checkScript, handleTurn, inDanger, type Ask } from "@/server/turn";
-import { LINES, PACK, type TurnScript } from "@/turn/pack";
+import { LINES } from "@/packs/core";
+import { PACKS } from "@/packs/registry";
+import type { TurnScript } from "@/packs/types";
 
 /** Trả lần lượt các JSON; quên khai báo thì ném lỗi như model hỏng. */
 const fake = (...answers: unknown[]) => vi.fn<Ask>(async () => { if (!answers.length) throw new Error("no answer"); return { json: answers.shift(), usd: 0.0001 }; });
-const good = PACK.items.mua;
+const lessons = PACKS[0]!.lessons;
+const good = lessons.mua!;
 
 describe("gói thiên nhiên", () => {
-  it.each(Object.entries(PACK.items) as [string, TurnScript][])("%s dựng được cảnh, đủ nhịp, câu đố chạm được", (_id, s) => {
+  it.each(Object.entries(lessons) as [string, TurnScript][])("%s dựng được cảnh, đủ nhịp, câu đố chạm được", (_id, s) => {
     const stage = compileStage(s.plan);
     expect(stage?.beats).toHaveLength(s.segments.length);
     expect(stage?.quiz?.choices.filter((c) => c.correct)).toHaveLength(1);
@@ -51,7 +54,7 @@ describe("handleTurn", () => {
     expect(await handleTurn({ text: "x" }, fake({ label: "in_pack", id: "mua" }, { ok: true }), { jev: vi.fn(async () => { throw new Error("down"); }) })).toMatchObject({ kind: "script", stats: { via: "library" } });
   });
   it("ngoài gói, nhạy cảm → câu cố định, không soạn", async () => {
-    for (const label of ["off_pack", "sensitive", "risky"] as const) expect(await handleTurn({ text: "x" }, fake({ label, id: "none" }))).toMatchObject({ kind: "say", say: LINES[label] });
+    for (const label of ["off_pack", "sensitive", "risky"] as const) expect(await handleTurn({ text: "x" }, fake({ label, id: "none" }))).toMatchObject({ kind: "say", say: LINES[label === "off_pack" ? "trouble" : label], stats: { label } });
   });
   it("trả lời câu đố bằng lời không gọi model", async () => {
     const ask = fake();

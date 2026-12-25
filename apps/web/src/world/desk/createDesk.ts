@@ -29,6 +29,8 @@ const LOADERS: Record<DeskShot["type"], () => Promise<AnyFactory>> = {
   stage: () => import("./stages/index").then((m) => m.createSet as AnyFactory),
   board: () => import("./board/index").then((m) => m.createSet as AnyFactory),
   show: () => import("./board/index").then((m) => m.createSet as AnyFactory),
+  // Cảnh trò chơi chưa dựng: Annie đứng nói chuyện.
+  game: () => Promise.resolve<AnyFactory>(emptySet),
 };
 
 /** Cảnh dự phòng khi gói cảnh hỏng: Annie vẫn đứng đó nói chuyện. */

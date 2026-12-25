@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TurnVoiceSession } from "@/turn/turnSession";
-import { LINES, PACK } from "@/turn/pack";
+import { LINES } from "@/packs/core";
+import { PACKS } from "@/packs/registry";
 
-const script = PACK.items.mua;
+const script = PACKS[0]!.lessons.mua!;
 /** Giọng giả: mỗi câu đọc 100 ms. */
 function setup(reply: unknown) {
   const log: string[] = [];

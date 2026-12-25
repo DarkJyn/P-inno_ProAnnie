@@ -6,6 +6,7 @@ import type { AnnieAction } from "@proannie/contracts";
 import type { AnnieState } from "@proannie/edukit";
 import type { StageChoice, StageScript } from "@proannie/edukit/stage";
 import type { HowtoGuide } from "@/howto/schema";
+import type { PackId } from "@/packs/types";
 
 /** Món trên bàn ở màn chính. */
 export type MenuKey = "draw-cat" | "draw-house" | "fold-star" | "ask-rain" | "ask-sum" | "ask-plant";
@@ -18,6 +19,8 @@ export type DeskShot =
   | { type: "board"; lessonId: string; guide: HowtoGuide; from: number; to: number; cue: number | null; slow: boolean; turn: "annie" | "child"; adult: boolean }
   /** Đồ bé cần lấy ra bàn, hoặc món kết bài. */
   | { type: "show"; prop: string; glad: boolean; turn: "annie" | "child"; adult: boolean }
+  /** Trò chơi của một gói: lượt `round`, `quizOpen` khi Annie đã hỏi xong. */
+  | { type: "game"; pack: PackId; game: string; round: number; quizOpen: boolean }
   /** Màn đồng ý của ba mẹ và /howto: Annie đứng gọn một phía, chừa chỗ cho nội dung HTML. */
   | { type: "aside" };
 

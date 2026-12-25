@@ -1,4 +1,4 @@
-import type { TurnScript } from "./pack";
+import type { TurnScript } from "@/packs/types";
 
 /** Cảnh đang chiếu, gửi kèm để hiểu "cái kia", "nó" và câu trả lời câu đố bằng lời. */
 export interface TurnScene {

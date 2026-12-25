@@ -14,9 +14,12 @@ import { Mp3Encoder } from "@breezystack/lamejs";
 import { test } from "vitest";
 import { toWav } from "../../src/server/lessonCommand";
 import { align, fragments } from "../splitSpeech";
-import { allPackLines as allSpokenLines } from "../../src/turn/pack";
+import { coreLines } from "../../src/packs/core";
+import { PACKS, packLines } from "../../src/packs/registry";
 import { COMMON, GUIDES } from "../../src/lessons/common";
 import { sentencesOf } from "../../src/lessons/voice";
+
+const allSpokenLines = () => [...new Set([...coreLines(), ...PACKS.flatMap(packLines)])];
 
 const env = Object.fromEntries(
   fs

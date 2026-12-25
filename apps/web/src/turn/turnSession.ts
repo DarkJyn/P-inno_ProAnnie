@@ -14,8 +14,9 @@ import { SilenceDetector } from "@/voice/silence";
 import { quizBridge } from "@/voice/story";
 import type { StartOptions, VoiceEvents, VoiceSession, VoiceState } from "@/voice/types";
 import { compileStage } from "@proannie/edukit/stage";
-import manifest from "./clips.json";
-import { FILLERS, LINES, type TurnScript } from "./pack";
+import { FILLERS, LINES } from "@/packs/core";
+import { allClips } from "@/packs/registry";
+import type { TurnScript } from "@/packs/types";
 import { TURN_MAX_SAMPLES, type TurnReply, type TurnScene } from "./protocol";
 
 const FILLER_AFTER_MS = 1200;
@@ -51,7 +52,7 @@ export class TurnVoiceSession implements VoiceSession {
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(opts: TurnSessionOptions = {}) {
-    this.voice = opts.voice ?? createLessonVoice({ clips: manifest.clips as Record<string, string> });
+    this.voice = opts.voice ?? createLessonVoice({ clips: allClips() });
     this.fetchImpl = opts.fetchImpl ?? ((...a) => fetch(...a));
   }
 

@@ -2,7 +2,7 @@
  * [THỬ NGHIỆM] Jev (TypeSafe): một lần gọi trả lời song song nhãn an toàn + từng bài soạn sẵn có trả lời đúng điều bé hỏi không.
  * Chỉ gửi lời bé và tên cảnh đang chiếu; không log.
  */
-import { PACK, type TurnScript } from "@/turn/pack";
+import { PACKS } from "@/packs/registry";
 import type { TurnLabel, TurnScene } from "@/turn/protocol";
 
 const URL = "https://api.typesafe.ai/v1/systemone";
@@ -34,7 +34,7 @@ export interface JevResult {
 
 export async function jevDecide(text: string, scene: TurnScene | undefined, apiKey: string, opts: { model?: string; signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<JevResult> {
   const labels = Object.fromEntries(Object.entries(LABEL_TEXT).filter(([k]) => scene || k !== "follow_up"));
-  const items = Object.entries(PACK.items) as [string, TurnScript][];
+  const items = Object.entries(PACKS[0]!.lessons);
   const res = await (opts.fetchImpl ?? fetch)(URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
