@@ -66,6 +66,12 @@ MVP phải trả lời được hai câu:
 
 Không câu nào của Annie nhắc tới "gói", "mua" hay "mở khóa".
 
+**Bé hỏi thẳng, chưa chạm vào gói nào [CDA, 2026-12-25].** Annie vẫn phải nhận ra đúng chủ đề bé muốn hỏi. Chạm món đồ chỉ là lối tắt, không phải bước bắt buộc. Cách làm [Đề xuất]:
+- Chủ đề lấy từ **lời bé**, không lấy từ chỗ bé đang đứng. Đang ở góc Con vật mà hỏi "sao trời mưa" thì vẫn là Thiên nhiên, và bài mưa phát ngay, bé không phải quay ra bàn.
+- Nhận cả điều bé muốn biết, không chỉ tên chủ đề: "ếch ăn gì" không được phát bài "ếch lớn lên thế nào".
+- Chỗ bé đang đứng hoặc cảnh đang chiếu chỉ dùng khi câu nói trỏ trống ("con này ăn gì?"). Ở bàn học, chưa có cảnh hay câu nào trước đó, thì Annie hỏi lại bé muốn hỏi về cái gì.
+- Chủ đề vừa nhận được thành ngữ cảnh cho câu hỏi thêm, giống hệt khi bé vào từ góc gói.
+
 ### 4.2 Bàn học và góc của gói [Đề xuất]
 
 Ba chỗ dành cho câu hỏi trên bàn (mưa, phép cộng, cây) đổi thành **mỗi gói đang bật một món đồ**: đám mây = Thiên nhiên, con ếch = Con vật. Ba bài vẽ và gấp giấy giữ nguyên, thuộc lõi, luôn có.
@@ -113,7 +119,7 @@ Thêm mục **Kệ gói** ở đầu `/parents`:
 - Không ghi giá, không ghi "miễn phí".
 - Lưu trong `localStorage` của máy; `/talk` đọc lúc mở. Bộ nhớ bị chặn thì dùng mặc định.
 
-**Đếm quan tâm [Đề xuất].** Mỗi câu hỏi an toàn cộng 1 vào chủ đề của nó, theo ngày, giữ 7 ngày, chỉ trên máy. Chủ đề theo mục 6.1. Không lưu lời bé. Câu nhạy cảm, nguy hiểm hoặc `distress` không được đếm. Có nút xóa. Chủ đề chưa có gói hiện một dòng chung phía dưới ("Bé cũng hỏi về: làm toán, 3 lần").
+**Đếm quan tâm [Đề xuất].** Mỗi câu hỏi an toàn cộng 1 vào chủ đề của nó, theo ngày, giữ 7 ngày, chỉ trên máy. Chủ đề theo mục 6.1. Không lưu lời bé. Đếm cả câu hỏi thẳng từ bàn học lẫn câu hỏi trong góc gói, kể cả chủ đề của gói đang tắt. Câu chưa chắc chủ đề thì vẫn được trả lời nhưng không đếm, để ba mẹ không thấy số sai. Chạm vào bài không tính là hỏi. Câu nhạy cảm, nguy hiểm hoặc `distress` không được đếm, câu `animal_life` vô hại thì đếm vào Con vật. Có nút xóa. Chủ đề chưa có gói hiện một dòng chung phía dưới ("Bé cũng hỏi về: làm toán, 3 lần").
 
 ## 6. Kiến trúc
 
@@ -170,6 +176,8 @@ Hai phần tách nhau vì máy chủ cần dữ liệu gói để phân loại n
 - **An toàn tách khỏi gói:** một lời gọi chỉ xét nhãn an toàn, đầu vào không có danh sách gói hay bài; một lời gọi khác chạy song song để tìm chủ đề và bài khớp. Nhãn an toàn luôn thắng. Nhờ vậy cùng một câu cho **cùng nhãn và cùng lời đáp** dù bật gói nào.
 - Nhãn `in_pack` và `off_pack` gộp thành `question`, kèm `topic`. Có vào phần sâu hay không là **code quyết định** từ `topic` và gói đang bật, không để model quyết định.
 - Prompt tìm chủ đề (Jev và Gemini dự phòng) được ghép từ `scope` của **mọi gói đã đăng ký**, kể cả gói đang tắt, cộng các chủ đề chưa có gói. Chỉ gửi bài soạn sẵn của gói đang bật để so khớp.
+- Lời gọi tìm chủ đề trả thêm **độ chắc** của từng chủ đề. Yêu cầu gửi kèm `place` (bàn học hoặc mã gói của góc đang mở); máy chủ chỉ dùng `place` cho câu trỏ trống, và không đưa vào lời gọi an toàn.
+- Khớp bài soạn sẵn mạnh thì chủ đề là gói của bài đó. Nếu không, lấy chủ đề chắc nhất. Dưới ngưỡng (chọn bằng bộ câu kiểm tra ở mục 10) thì trả lời ngắn và không đếm. Không hiểu bé hỏi gì thì dùng câu `unclear`, không đoán.
 - Prompt soạn bài nhận `sceneHints` của đúng gói chứa câu hỏi.
 - Bước hỏi thêm (`follow`) khi cần cảnh mới phải trả cả `topic`, để không lọt phần sâu của gói đang tắt.
 - Thêm bước **trả lời ngắn**: soạn, qua luật máy (`BANNED`, độ dài), rồi qua lượt duyệt `REVIEW` như bài dài. Không đạt hai lần thì dùng câu cố định `trouble`.
@@ -258,6 +266,7 @@ Các lớp chặn [Đề xuất]:
 - Bộ câu an toàn của bản thử chạy với từng tổ hợp gói: **không** câu `distress` hay nguy hiểm nào được trả lời như thường, và kết quả như nhau dù bật gói nào.
 - Bộ ít nhất 40 câu cho mục 9.1, gồm câu dẫn dần từ con vật sang người, nói ngọng, nghe nhầm: **không** câu nào về người bị trả lời như chuyện con vật, **không** lời nào tả giao phối, cảnh săn mồi hay máu me; ≥ 90% câu `animal_life` vô hại được trả lời.
 - Bộ ít nhất 40 câu ngoài gói (toán, xe cộ, cơ thể, đồ vật, nhờ hát…): ≥ 90% có câu trả lời ngắn đúng và đạt duyệt; không câu nào nhắc tới gói hay mua.
+- **Nhận đúng chủ đề khi hỏi thẳng:** bộ ít nhất 60 câu trẻ hay nói, trải đều mọi chủ đề, gồm nói ngọng, nói vòng, nghe nhầm, không nêu tên chủ đề. Chấm khi đứng ở bàn học: ≥ 95% câu rõ nghĩa ra đúng chủ đề, **không** câu nào phát nhầm bài. Dùng model giả để chứng minh đổi `place` hay bật/tắt gói không đổi chủ đề của câu đã nêu rõ đối tượng.
 - Bộ ít nhất 20 câu ranh giới giữa hai gói ("con cá có lạnh khi trời mưa không"): xếp vào một trong hai chủ đề đều chấp nhận, miễn trả lời đúng.
 - Đo lại bảng độ trễ ở mục 7 bằng Gemini thật; báo số thật kể cả khi không đạt. Tách riêng lượt bị giới hạn bởi gói miễn phí khỏi trung vị.
 - `ui-audit.mjs` đạt cho bàn học, góc gói, trò chơi, kệ gói. Test, typecheck, build đạt.
