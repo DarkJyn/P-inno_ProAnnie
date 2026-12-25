@@ -1,6 +1,6 @@
 # Gói chủ đề: khung gói và hai gói đầu (thiết kế)
 
-Ngày: 2026-12-24. Trạng thái: đã qua một lượt rà soát độc lập, chờ chủ dự án duyệt.
+Ngày: 2026-12-24. Trạng thái: chủ dự án đã duyệt (2026-12-25). Kế hoạch mốc 1: `docs/superpowers/plans/2026-12-25-topic-packs-m1.md`.
 
 Quy ước: **[CDA]** = chủ dự án đã nói hoặc đã chọn. **[Đề xuất]** = người viết tự chốt, có thể sửa. Phần không ghi nhãn là mô tả hiện trạng hoặc hệ quả của hai loại trên.
 
