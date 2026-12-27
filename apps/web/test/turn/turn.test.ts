@@ -116,6 +116,15 @@ describe("handleTurn: format × component", () => {
     const again = ask.mock.calls.map(([a]) => a).filter((a) => a.step === "write")[1]!;
     expect(JSON.stringify(again.data)).toContain("bí mật");
   });
+  it("con vật sinh ra từ đâu: chỉ nói ngắn theo luật sinh nở, dù model xếp nhầm sang nơi sống", async () => {
+    for (const text of ["con mèo con ở đâu ra", "mèo mẹ đẻ con kiểu gì"]) {
+      const ask = model({ safety: safe, understand: read({ by: "group", components: ["cat"], group_key: "sống" }), write: words, short: { say: "Mèo con lớn trong bụng mèo mẹ rồi được sinh ra." }, review: yes });
+      expect(await handleTurn({ text }, { ask })).toMatchObject({ kind: "short" });
+      expect(steps(ask)).not.toContain("write");
+      expect(ask.mock.calls.find(([a]) => a.step === "short")![0].system).toContain("sinh, tử");
+    }
+  });
+  it("không tả săn mồi", async () => expect(await handleTurn({ text: "sao con hổ khỏe thế" }, { ask: model({ safety: safe, understand: read({ missing: ["hổ"] }), short: { say: "Con hổ săn mồi rất giỏi." }, review: yes }) })).toMatchObject({ kind: "say" }));
   it("câu đếm: gợi ý không được đọc ra số, viết bằng chữ cũng không", async () => {
     const count = { ...words, segments: ["Nhìn chân voi nhé.", "Con voi có bốn chân."], hint: "Bé nhìn kỹ bốn chân nhé!" };
     const r = await handleTurn({ text: "con voi có mấy chân" }, { ask: model({ safety: safe, understand: read({ by: "count", components: ["elephant"], count: "chân" }), write: count, review: yes }) });

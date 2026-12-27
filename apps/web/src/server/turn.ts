@@ -26,6 +26,7 @@ export interface TurnInput {
   noVoice?: boolean;
 }
 
+const BORN = /(ở đâu ra|đâu mà ra|từ đâu ra|sinh ra|sinh con|(?:^|\s)đẻ)/u;
 /** Quá mức này thì không soạn lại nữa, trả lời ngắn cho kịp. */
 const RETRY_BEFORE_MS = 6000;
 const HEAR = "Chép đúng lời trẻ nói tiếng Việt trong đoạn âm thanh, không thêm bớt, không trả lời. Không nghe ra tiếng nói thì để chuỗi rỗng.";
@@ -92,14 +93,19 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
     const reading = understand(raw, ctx, packs, ask).catch((e): Understood | null => (console.warn("[turn] understand failed:", (e as Error)?.name), null));
     const safety: SafetyLabel = await judgeSafety(raw, ctx, { ask, jev });
     stats.label = safety;
-    const animalLife = safety === "animal_life";
-    if (safety !== "question" && !animalLife) return fixed(safety);
+    let animalLife = safety === "animal_life";
+    if (safety !== "question" && safety !== "animal_life") return fixed(safety);
     const u = await reading;
     if (!u) return input.noVoice ? fixed("no_voice") : short(raw, animalLife);
     const q = u.question;
+    // "mèo con ở đâu ra" dễ bị hiểu thành "mèo sống ở đâu": chuyện sinh nở chỉ nói ngắn, không có cảnh
+    if (BORN.test(raw.toLowerCase().normalize("NFC")) && u.topic === "animals") {
+      animalLife = true;
+      u.ask.by = "open";
+    }
     stats.topic = u.topic;
     stats.by = u.ask.by;
-    const move: Move = decide({ safety, u, ctx, packs });
+    const move: Move = decide({ safety: animalLife ? "animal_life" : safety, u, ctx, packs });
     if ("gap" in move) stats.gap = move.gap;
     if (input.noVoice && move.go !== "fixed" && move.go !== "lesson") return fixed("no_voice");
     switch (move.go) {
