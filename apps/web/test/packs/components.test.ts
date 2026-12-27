@@ -32,7 +32,7 @@ describe.each(packs)("%s", (_id, p) => {
   });
   it("eats và stages trỏ tới vật có thật", () => {
     for (const [, c] of all) {
-      for (const e of c.eats ?? []) expect(propKeys()).toContain(e);
+      for (const e of c.eats ?? []) expect(propKeys()).toContain(propOf(e));
       for (const s of c.stages ?? []) expect(Object.keys(p.components)).toContain(s);
     }
   });
@@ -49,8 +49,8 @@ it("không tên nào thuộc hai component", () => {
 });
 it("con vật chỉ được chiếu cạnh thức ăn không nhạy cảm; con ăn thịt không có danh sách", () => {
   for (const c of Object.values(componentsOf(PACKS))) {
-    for (const e of c.eats ?? []) expect(EDIBLE, c.names[0]).toContain(e);
-    if (c.groups?.["thức ăn"]?.includes("thịt")) expect(c.eats, c.names[0]).toBeUndefined();
+    for (const e of c.eats ?? []) expect(EDIBLE, c.names[0]).toContain(propOf(e));
+    if (c.groups?.["ăn"]?.includes("thịt")) expect(c.eats, c.names[0]).toBeUndefined();
   }
 });
 it("component nhớ gói của mình; trùng mã giữa hai gói thì báo lỗi", () => {
@@ -64,8 +64,8 @@ it("tám câu mốc có đủ dữ liệu", () => {
   expect(c.elephant!.amounts!.weightKg!).toBeGreaterThan(c.fish!.amounts!.weightKg!);
   expect(c.rabbit!.amounts!.speedKmh!).toBeGreaterThan(c.turtle!.amounts!.speedKmh!);
   expect(c.plane!.amounts!.speedKmh!).toBeGreaterThan(c.car!.amounts!.speedKmh!);
-  expect(c.cat!.eats).toEqual(["fish"]);
-  expect(c.tiger!.groups!["thức ăn"]).toEqual(["thịt"]);
+  expect(c.cat!.eats).toEqual(["cá"]);
+  expect(c.tiger!.groups!["ăn"]).toEqual(["thịt"]);
   expect(c.chicken!.stages).toEqual(["egg", "chick", "chicken"]);
 });
 it("không ghi số chân cho mô hình không nhìn thấy chân", () => {

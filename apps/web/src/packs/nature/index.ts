@@ -22,6 +22,7 @@ export const nature: TopicPack = {
   },
   hello: "Đây là góc trời đất! Bé chạm đám mây để xem mưa, tuyết và cầu vồng nhé.",
   invite: "Bé muốn hỏi gì về trời, mây và cây nào?",
+  which: "cái nào",
   sceneHints: "Mặt Trời, biển, hơi nước, đám mây, mây đen, mưa, tuyết, tia chớp, cầu vồng, gió, sông, ban đêm, Mặt Trăng, Trái Đất, hạt giống, rễ cây, cây, bông hoa, quả, lá rụng",
   formats: ["compare", "sorting", "labeled_scene", "process_steps", "cycle", "timeline"],
   components: {

@@ -51,8 +51,9 @@ export interface PackComponent {
   amounts?: Partial<Record<Amount, number>>;
   /** { "chân": 4 }: chỉ ghi khi mô hình có chân (bánh) để bé nhìn. */
   counts?: Record<string, number>;
+  /** Khóa + giá trị đọc liền thành lời: { sống: ["dưới nước"] }. Các giá trị cùng khóa phải loại trừ nhau. */
   groups?: Record<string, string[]>;
-  /** Thức ăn được phép chiếu cạnh con vật (khóa mô hình). Con ăn thịt để trống, dùng nhóm "thức ăn". */
+  /** Tên món được phép chiếu cạnh con vật. Con ăn thịt để trống, dùng nhóm "ăn". */
   eats?: string[];
   parts?: { name: string; use: string }[];
   /** Mã component theo tuổi, nhỏ đến lớn. */
@@ -65,6 +66,8 @@ export interface TopicPack {
   scope: { vi: string; en: string };
   hello: string;
   invite: string;
+  /** "con nào" hay "cái nào" khi hỏi chọn một vật trong gói. */
+  which: string;
   components: Record<string, PackComponent>;
   /** Format gói này dùng được. */
   formats: readonly VisualKind[];

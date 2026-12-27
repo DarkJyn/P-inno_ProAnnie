@@ -183,3 +183,11 @@ describe("compileStage: thà không có hình còn hơn hình sai", () => {
     expect(compileStage({ kind: "toString" } as unknown as VisualPlan)).toBeNull();
   });
 });
+
+describe("một vật đứng một mình", () => {
+  const plan = { topic: "Con voi có những gì?", ageBand: "5-6" as const, kind: "labeled_scene" as const, keyIdea: "Tai voi rất to.", steps: ["Đôi tai to", "Cái mũi dài"], things: ["con voi"] };
+  it("data.solo: không bày tai, mũi người cạnh con voi", () => {
+    expect(compileStage({ ...plan, data: { solo: true } })).toMatchObject({ stage: "hero", hero: { type: "thing", prop: "elephant", parts: [] }, beats: [{ items: [] }, { items: [] }] });
+  });
+  it("không có solo thì như cũ", () => expect(compileStage(plan)).toMatchObject({ hero: { parts: ["ear", "nose"] } }));
+});

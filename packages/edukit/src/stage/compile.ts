@@ -300,7 +300,8 @@ function labeled(input: Input): Draft | null {
   const body = / cơ thể /.test(` ${tokens(input.topic).join(" ")} `);
   const prop = input.things[0] ?? (body ? "girl" : propOf(input.topic));
   if (!prop) return null;
-  const mentioned = [...input.things.slice(1), ...propsOf(`${input.keyIdea} . ${input.steps.join(" . ")}`)];
+  // solo: lời có nhắc tai, chân của con vật thì cũng không bày thêm hình tai, chân người
+  const mentioned = input.data.solo === true ? [] : [...input.things.slice(1), ...propsOf(`${input.keyIdea} . ${input.steps.join(" . ")}`)];
   const parts = known(mentioned).filter((k) => k !== prop).slice(0, MAX_ITEMS);
   if (parts.length < 2) input.gaps.push("parts");
   return hero(input, { type: "thing", prop, parts }, parts.length, [...parts, prop]);

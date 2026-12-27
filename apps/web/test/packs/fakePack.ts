@@ -9,6 +9,7 @@ export const fakePack: TopicPack = {
   scope: { vi: "quả táo", en: "A curious question about apples" },
   hello: "Đây là góc quả táo!",
   invite: "Bé muốn hỏi gì về quả táo nào?",
+  which: "cái nào",
   components: { apple: { prop: "apple", names: ["quả táo", "táo"] }, tree: { prop: "tree", names: ["cái cây"] }, "gia-dolphin": { prop: "gia-dolphin", names: ["cá heo"] } },
   formats: ["compare", "process_steps"],
   lessons: {

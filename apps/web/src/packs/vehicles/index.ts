@@ -2,9 +2,9 @@
 import type { PackComponent, TopicPack } from "../types";
 import clips from "./clips.json";
 
-const ROAD = { "đi ở đâu": ["trên đường"] };
-const SKY = { "đi ở đâu": ["trên trời"] };
-const WATER = { "đi ở đâu": ["dưới nước"] };
+const ROAD = { đi: ["trên đường"] };
+const SKY = { đi: ["trên trời"] };
+const WATER = { đi: ["trên mặt nước"] };
 
 const components: Record<string, PackComponent> = {
   bike: { prop: "bike", names: ["xe đạp"], amounts: { weightKg: 15, heightCm: 100, speedKmh: 15 }, counts: { "bánh xe": 2 }, groups: ROAD, parts: [{ name: "bàn đạp", use: "đạp cho xe chạy" }, { name: "phanh", use: "giúp xe dừng lại" }] },
@@ -28,6 +28,7 @@ export const vehicles: TopicPack = {
   },
   hello: "Đây là góc xe cộ! Bé hỏi Annie về ô tô, tàu hỏa hay máy bay nhé.",
   invite: "Bé muốn hỏi gì về xe, tàu và máy bay nào?",
+  which: "cái nào",
   components,
   formats: ["compare", "sorting", "labeled_scene", "process_steps", "cycle", "timeline"],
   lessons: {},
