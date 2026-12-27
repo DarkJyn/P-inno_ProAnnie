@@ -1,5 +1,5 @@
 /** Hợp đồng của một gói chủ đề. Máy chủ cũng nhập file này nên chỉ `import type` phần 3D. */
-import type { VisualPlan } from "@proannie/contracts";
+import type { VisualKind, VisualPlan } from "@proannie/contracts";
 import type { DeskItem, Materials } from "@/world/desk/homeProps";
 import type { Sculptor } from "@/world/desk/props/types";
 import type { DeskLayout, DeskSetFactory } from "@/world/desk/set";
@@ -38,6 +38,26 @@ export interface ClipBook {
   voice: string | null;
   clips: Record<string, string>;
 }
+export type Amount = "weightKg" | "heightCm" | "lengthCm" | "speedKmh";
+/**
+ * Một vật gói mang tới, kèm những điều đã biết chắc về nó. Lõi ghép các vật này với format có sẵn để trả lời.
+ * Không chắc thì bỏ trống: thiếu số liệu còn hơn dạy sai. Mã component trùng khóa mô hình.
+ */
+export interface PackComponent {
+  prop: string;
+  /** Tên đầu là tên Annie đọc. */
+  names: string[];
+  /** Mức thường gặp của con trưởng thành; chỉ dùng để so hơn kém, không đọc con số cho bé. */
+  amounts?: Partial<Record<Amount, number>>;
+  /** { "chân": 4 }: chỉ ghi khi mô hình có chân (bánh) để bé nhìn. */
+  counts?: Record<string, number>;
+  groups?: Record<string, string[]>;
+  /** Thức ăn được phép chiếu cạnh con vật (khóa mô hình). Con ăn thịt để trống, dùng nhóm "thức ăn". */
+  eats?: string[];
+  parts?: { name: string; use: string }[];
+  /** Mã component theo tuổi, nhỏ đến lớn. */
+  stages?: string[];
+}
 export interface TopicPack {
   id: PackId;
   title: string;
@@ -45,11 +65,13 @@ export interface TopicPack {
   scope: { vi: string; en: string };
   hello: string;
   invite: string;
-  sceneHints: string;
+  components: Record<string, PackComponent>;
+  /** Format gói này dùng được. */
+  formats: readonly VisualKind[];
+  /** Hiện tượng không phải đồ vật (mưa rơi, Trái Đất quay). */
+  sceneHints?: string;
   lessons: Record<string, PackLesson>;
   games?: Record<string, PackGame>;
-  /** tên tiếng Việt → khóa mô hình. */
-  words?: Record<string, string>;
   clips: ClipBook;
   loadDesk(): Promise<PackDesk>;
 }

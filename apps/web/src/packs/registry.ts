@@ -1,11 +1,13 @@
 /** Danh sách gói có trong ứng dụng. Thêm gói mới: thêm một dòng vào PACKS. */
 import { sentencesOf } from "@/lessons/voice";
+import { animals } from "./animals";
 import coreClips from "./clips.json";
 import { nature } from "./nature";
-import type { PackId, TopicPack } from "./types";
+import type { PackComponent, PackId, TopicPack } from "./types";
+import { vehicles } from "./vehicles";
 
-export const PACKS: readonly TopicPack[] = [nature];
-export const DEFAULT_PACKS: readonly PackId[] = ["nature"];
+export const PACKS: readonly TopicPack[] = [nature, animals, vehicles];
+export const DEFAULT_PACKS: readonly PackId[] = ["nature", "animals", "vehicles"];
 
 /** Bỏ mã lạ, giữ thứ tự registry; không còn gói nào thì về mặc định. */
 export function packsOf(ids: readonly string[] | undefined, all: readonly TopicPack[] = PACKS): TopicPack[] {
@@ -13,7 +15,19 @@ export function packsOf(ids: readonly string[] | undefined, all: readonly TopicP
   return picked.length ? picked : all.filter((p) => DEFAULT_PACKS.includes(p.id));
 }
 
-export const wordsOf = (packs: readonly TopicPack[]): Record<string, string> => Object.assign({}, ...packs.map((p) => p.words));
+/** Mọi component của các gói, kèm gói của nó. */
+export function componentsOf(packs: readonly TopicPack[]): Record<string, PackComponent & { pack: PackId }> {
+  const out: Record<string, PackComponent & { pack: PackId }> = {};
+  for (const p of packs)
+    for (const [key, c] of Object.entries(p.components)) {
+      if (Object.hasOwn(out, key)) throw new Error(`component "${key}" có ở cả ${out[key]!.pack} và ${p.id}`);
+      out[key] = { ...c, pack: p.id };
+    }
+  return out;
+}
+/** Tên tiếng Việt → khóa mô hình. */
+export const wordsOf = (packs: readonly TopicPack[]): Record<string, string> =>
+  Object.fromEntries(Object.values(componentsOf(packs)).flatMap((c) => c.names.map((n) => [n, c.prop])));
 
 /** Mọi câu của gói cần thu tiếng, tách từng câu. */
 export function packLines(p: TopicPack): string[] {

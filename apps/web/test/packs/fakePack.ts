@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { TopicPack } from "@/packs/types";
 
-/** Gói giả cho test: đủ một bài, một trò chơi, một từ riêng. */
+/** Gói giả cho test: đủ một bài, một trò chơi, một mô hình riêng. */
 export const fakePack: TopicPack = {
   id: "gia",
   title: "Gói giả",
@@ -9,7 +9,8 @@ export const fakePack: TopicPack = {
   scope: { vi: "quả táo", en: "A curious question about apples" },
   hello: "Đây là góc quả táo!",
   invite: "Bé muốn hỏi gì về quả táo nào?",
-  sceneHints: "quả táo, cái cây",
+  components: { apple: { prop: "apple", names: ["quả táo", "táo"] }, tree: { prop: "tree", names: ["cái cây"] }, "gia-dolphin": { prop: "gia-dolphin", names: ["cá heo"] } },
+  formats: ["compare", "process_steps"],
   lessons: {
     tao: {
       prop: "apple",
@@ -33,7 +34,6 @@ export const fakePack: TopicPack = {
       ],
     },
   },
-  words: { "cá heo": "gia-dolphin" },
   clips: { voice: null, clips: { "Đây là góc quả táo!": "gia.mp3" } },
   loadDesk: () => Promise.resolve({ item: { label: "Góc gói giả", make: () => ({ group: new THREE.Group(), play: () => {} }) } }),
 };

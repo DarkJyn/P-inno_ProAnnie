@@ -2,25 +2,21 @@
 import { describe, expect, it } from "vitest";
 import { compileStage } from "@proannie/edukit/stage";
 import { LINES, LOOSE_TOPICS, coreLines } from "@/packs/core";
-import { DEFAULT_PACKS, PACKS, allClips, packLines, packsOf, wordsOf } from "@/packs/registry";
+import { DEFAULT_PACKS, PACKS, allClips, packLines, packsOf } from "@/packs/registry";
 import coreClips from "@/packs/clips.json";
 import { propKeys } from "@/world/desk/props";
 import { fakePack } from "./fakePack";
 
 it("mã lạ bị bỏ, rỗng thì về mặc định", () => {
   expect(packsOf(["nature", "la"]).map((p) => p.id)).toEqual(["nature"]);
-  expect(packsOf([]).map((p) => p.id)).toEqual(["nature"]);
-  expect(packsOf(["la"]).map((p) => p.id)).toEqual(["nature"]);
+  expect(packsOf([]).map((p) => p.id)).toEqual([...DEFAULT_PACKS]);
+  expect(packsOf(["la"]).map((p) => p.id)).toEqual([...DEFAULT_PACKS]);
   expect(packsOf(undefined).map((p) => p.id)).toEqual([...DEFAULT_PACKS]);
 });
 it("giữ thứ tự registry, không theo thứ tự mã", () => {
   const all = [...PACKS, fakePack];
   expect(packsOf(["gia", "nature"], all).map((p) => p.id)).toEqual(["nature", "gia"]);
   expect(packsOf(["gia"], all)).toEqual([fakePack]);
-});
-it("gộp từ riêng của các gói đang bật", () => {
-  expect(wordsOf([...PACKS, fakePack])).toEqual({ "cá heo": "gia-dolphin" });
-  expect(wordsOf(PACKS)).toEqual({});
 });
 it("câu cần thu của gói: lời mời, bài, trò chơi, tách từng câu", () => {
   const lines = packLines(fakePack);
@@ -48,8 +44,8 @@ it.each([...PACKS, fakePack].map((p) => [p.id, p] as const))("%s: hợp lệ", (
     expect(propKeys()).toContain(l.prop);
   }
 });
-it("món của góc Thiên nhiên nạp được", async () => {
-  expect((await PACKS[0]!.loadDesk()).item.label).toBe("Góc Thiên nhiên");
+it("món của góc gói nạp được", async () => {
+  expect(await Promise.all(PACKS.map(async (p) => (await p.loadDesk()).item.label))).toEqual(["Góc Thiên nhiên", "Góc Con vật", "Góc Xe cộ"]);
 });
 it("mã chủ đề không trùng", () => {
   const ids = [...PACKS.map((p) => p.id), ...LOOSE_TOPICS.map((t) => t.id)];

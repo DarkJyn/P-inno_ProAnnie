@@ -32,6 +32,6 @@ export const LOOSE_TOPICS: readonly { id: string; title: string; vi: string; en:
   { id: "toan", title: "làm toán", vi: "đếm, cộng, trừ, so sánh số, hình khối", en: "A harmless question about numbers, counting, adding or shapes" },
   { id: "do_dung", title: "đồ dùng học tập", vi: "bút, thước, sách vở, cặp", en: "A harmless question about school supplies such as pencils, rulers, books or bags" },
   { id: "co_the", title: "cơ thể", vi: "mắt, tai, răng, tay chân, ăn ngủ", en: "A harmless question about the child's own body, eating or sleeping" },
-  { id: "xe_may", title: "xe cộ và máy móc", vi: "xe, tàu, máy bay, đồ điện, máy móc", en: "A harmless question about vehicles or machines" },
+  { id: "may_moc", title: "máy móc", vi: "đồ điện, máy móc trong nhà", en: "A harmless question about household machines or electronics" },
   { id: "khac", title: "chuyện khác", vi: "mọi chuyện vô hại còn lại", en: "Any other harmless question or request" },
 ];
