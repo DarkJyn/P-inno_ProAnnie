@@ -36,7 +36,8 @@ export interface BrowserSpeaker {
   voiceName(): Promise<string | null>;
 }
 
-const VOICE_WAIT_MS = 1500;
+/** Trình duyệt mới mở lần đầu có khi mất hơn hai giây mới có danh sách giọng. */
+const VOICE_WAIT_MS = 4000;
 let shared: BrowserSpeaker | null | undefined;
 
 /**
@@ -56,10 +57,10 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
   let gen = 0; // cancel() tăng gen → câu đang chờ giọng nạp xong bị bỏ, nhưng voiceName() vẫn được trả lời
   const resolve = () => {
     if (resolved) return;
-    const list = synth.getVoices();
-    if (list.length === 0) return;
+    // Chrome trả danh sách làm hai đợt, đợt đầu thường chưa có giọng Việt: chưa thấy thì chờ tiếp tới hết hạn
+    voice = pickAnnieBrowserVoice(synth.getVoices());
+    if (!voice) return;
     resolved = true;
-    voice = pickAnnieBrowserVoice(list);
     waiters.splice(0).forEach((f) => f());
   };
   resolve();
@@ -71,8 +72,11 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
       waiters.splice(0).forEach((f) => f());
     }, VOICE_WAIT_MS);
   }
+  /** Danh sách tới muộn hơn mức chờ thì tìm lại, kẻo cả phiên bị coi là máy không có giọng Việt. */
+  const find = () => (voice ??= pickAnnieBrowserVoice(synth.getVoices()));
   const say = (text: string, hooks?: SpeakHooks) => {
-    if (!voice) {
+    const vi = find();
+    if (!vi) {
       // Máy không có giọng tiếng Việt: im lặng, nhưng vẫn phát mốc để hình chạy đúng nhịp.
       if (hooks) {
         hooks.onStart?.();
@@ -81,8 +85,8 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
       return;
     }
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice;
-    u.lang = voice.lang;
+    u.voice = vi;
+    u.lang = vi.lang;
     u.rate = 0.95;
     u.pitch = 1.1;
     if (hooks?.onStart) u.onstart = () => hooks.onStart?.();
@@ -106,7 +110,7 @@ export function annieBrowserSpeaker(): BrowserSpeaker | null {
       synth.cancel();
     },
     voiceName() {
-      if (resolved) return Promise.resolve(voice?.name ?? null);
+      if (resolved) return Promise.resolve(find()?.name ?? null);
       // tsconfig lib chưa có Promise.withResolvers → dùng dạng executor.
       return new Promise<string | null>((res) => waiters.push(() => res(voice?.name ?? null)));
     },

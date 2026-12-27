@@ -56,6 +56,7 @@ export class TurnVoiceSession implements VoiceSession {
 
   constructor(opts: TurnSessionOptions = {}) {
     this.voice = opts.voice ?? createLessonVoice({ clips: allClips() });
+    annieBrowserSpeaker(); // nạp danh sách giọng sớm, để câu đầu tiên không phải chờ
     this.fetchImpl = opts.fetchImpl ?? ((...a) => fetch(...a));
   }
 
