@@ -13,6 +13,7 @@ import type { StageChoice } from "@proannie/edukit/stage";
 import type { VoiceSession } from "@/voice";
 import { shortCaption, useTalk, type TalkError } from "@/session/useTalk";
 import { clearConsent, consentGiven, micAllowed, setMicAllowed } from "@/session/consent";
+import { turnEnabled } from "@/turn/enabled";
 import { AnnieDesk, HoldButton, type DeskAnswer } from "@/world/AnnieDesk";
 import type { DeskTap, MenuKey } from "@/world/desk/types";
 import { MENU_ASK, MENU_LESSON, childsTurn, deskView, menuFor } from "@/world/deskShot";
@@ -122,7 +123,8 @@ export function TalkScreen({ forceMock, noMic: noMicAsked = false, createSession
   // QA/chụp màn hình: /talk?mock=1&q=… tự hỏi một câu (chỉ ở chế độ thử nghiệm, không tốn lượt Gemini).
   const autoAsked = useRef(false);
   useEffect(() => {
-    const turnTrial = process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("turn") === "1";
+    // Bản công khai không tự hỏi theo link, kẻo một đường link tiêu lượt Gemini của cả nhà.
+    const turnTrial = process.env.NODE_ENV === "development" && turnEnabled();
     if (!t.ready || (t.mode !== "mock" && !turnTrial) || autoAsked.current) return;
     autoAsked.current = true;
     const q = new URLSearchParams(window.location.search).get("q");

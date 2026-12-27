@@ -9,7 +9,7 @@ import type { DeskShot } from "@/world/desk/types";
 const ASIDE: DeskShot = { type: "aside" };
 
 const POINTS = [
-  "Giọng nói được gửi tới Google (Gemini) để Annie trả lời ngay. Âm thanh do Google xử lý.",
+  "Giọng nói và chữ của câu hỏi được gửi tới Google (Gemini) để hiểu và soạn câu trả lời. Âm thanh do Google xử lý.",
   "ProAnnie KHÔNG lưu ghi âm và không lưu lời nói.",
   "Dừng Annie bất cứ lúc nào: chạm vào Annie hoặc chiếc cốc. Đang làm bài cùng Annie thì chạm ngôi nhà nhỏ.",
 ];

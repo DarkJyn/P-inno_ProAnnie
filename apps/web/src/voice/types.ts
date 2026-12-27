@@ -10,6 +10,8 @@ export interface VoiceEvents {
   showVisual: VisualPlan;
   focusStep: number;
   interrupted: void;
+  /** Annie trả lời một hai câu, không có hình: cất cảnh đang chiếu. */
+  shortAnswer: { question: string };
   /** Lượt của bé (theo lượt): true = đang ghi âm lời bé (đã bấm mic), false = đã gửi / huỷ. */
   childTurn: boolean;
   /** Model đoán bé chưa nói xong (waitingForInput / NEED_MORE_INPUT): Annie vẫn nghe, UI hiện "Annie đang chờ bé nói tiếp…". */

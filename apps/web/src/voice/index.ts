@@ -6,6 +6,7 @@
  *   button.onclick = () => session.start();        // trong user gesture
  */
 import type { LiveTokenResponse } from "@proannie/contracts";
+import { turnEnabled } from "@/turn/enabled";
 import { MockLiveSession } from "./mockSession";
 import type { VoiceSession } from "./types";
 
@@ -30,8 +31,8 @@ export interface CreateVoiceSessionOptions {
  */
 export async function createVoiceSession(opts: CreateVoiceSessionOptions = {}): Promise<VoiceSession> {
   if (opts.forceMock) return new MockLiveSession();
-  // [THỬ NGHIỆM] /talk?turn=1 khi dev: nghe → phân loại → kịch bản, không dùng Gemini Live.
-  if (process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("turn") === "1") {
+  // Nghe → hiểu → kịch bản dựng từ các gói, không dùng Gemini Live.
+  if (turnEnabled()) {
     const { TurnVoiceSession } = await import("@/turn/turnSession");
     return new TurnVoiceSession();
   }

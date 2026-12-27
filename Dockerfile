@@ -13,8 +13,11 @@ COPY apps/web apps/web
 # NEXT_PUBLIC_* are inlined into the client bundle at build time (never put secrets here).
 ARG NEXT_PUBLIC_VOICE_MODE=tap
 ARG NEXT_PUBLIC_APP_ORIGIN=
+# 1 = Annie answers turn by turn from the topic packs (/api/turn) instead of Gemini Live.
+ARG NEXT_PUBLIC_TURN=
 ENV NEXT_PUBLIC_VOICE_MODE=$NEXT_PUBLIC_VOICE_MODE \
     NEXT_PUBLIC_APP_ORIGIN=$NEXT_PUBLIC_APP_ORIGIN \
+    NEXT_PUBLIC_TURN=$NEXT_PUBLIC_TURN \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w apps/web
 

@@ -106,3 +106,14 @@ describe("useTalk: hội thoại theo lượt", () => {
     expect(r.result.current.annieState).toBe("listening");
   });
 });
+
+describe("useTalk: trả lời ngắn", () => {
+  it("cất cảnh cũ và câu đố của nó", async () => {
+    const { s, r } = await mounted();
+    act(() => s.em.emit("showVisual", { topic: "Con voi với con cá", ageBand: "5-6", kind: "compare", keyIdea: "Voi to hơn", things: ["con voi", "con cá"] }));
+    expect(r.result.current.plan).not.toBeNull();
+    act(() => s.em.emit("shortAnswer", { question: "Hươu cao cổ ăn gì?" }));
+    expect(r.result.current.plan).toBeNull();
+    expect(r.result.current.quizOpen).toBe(false);
+  });
+});

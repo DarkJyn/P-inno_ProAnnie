@@ -313,6 +313,12 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
           quiz.current = { locked: false, lockedAt: 0, reacted: false, solved: false };
         }),
         s.on("focusStep", (n) => setFocusStep(n)),
+        s.on("shortAnswer", () => {
+          stopReplay();
+          setPlan(null);
+          setFocusStep(null);
+          setQuizOpen(false);
+        }),
         // Server huỷ đúng lời gọi vẽ đang hiện (bé ngắt lời trước khi Annie kịp kể): cất hình đó đi.
         s.on("visualCancelled", () => {
           stopReplay();

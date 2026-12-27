@@ -1,6 +1,6 @@
 "use client";
 /**
- * [THỬ NGHIỆM] Phiên theo lượt, thay Gemini Live: gửi một lượt của bé tới /api/turn, nhận trọn kịch bản rồi tự phát.
+ * Phiên theo lượt, thay Gemini Live: gửi một lượt của bé tới /api/turn, nhận trọn kịch bản rồi tự phát.
  * Hình đổi bước đúng lúc đoạn lời của bước đó bắt đầu phát, nên không cần đoán nhịp như story.ts.
  * Khen, gợi ý và đọc lại câu đố đã có sẵn trong kịch bản: không gọi AI.
  */
@@ -40,6 +40,8 @@ export class TurnVoiceSession implements VoiceSession {
   private abort: AbortController | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private script: TurnScript | null = null;
+  /** Câu trả lời ngắn vừa rồi, để máy chủ hiểu "nó" trong câu sau. Có cảnh thì theo cảnh. */
+  private last: { question: string; answer: string } | null = null;
   private at = 0;
   private quizAsked = false;
   private fillers = 0;
@@ -171,7 +173,7 @@ export class TurnVoiceSession implements VoiceSession {
     const wait = this.later(FILLER_AFTER_MS, () => (filler = this.say(FILLERS[this.fillers++ % FILLERS.length]!)));
     let reply: TurnReply | null = null;
     try {
-      const r = await this.fetchImpl("/api/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, scene: this.scene() }), signal: this.abort.signal });
+      const r = await this.fetchImpl("/api/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, scene: this.scene(), last: this.last ?? undefined }), signal: this.abort.signal });
       if (r.ok) reply = (await r.json()) as TurnReply;
     } catch {
       /* mạng lỗi hoặc đã bỏ */
@@ -188,8 +190,15 @@ export class TurnVoiceSession implements VoiceSession {
       const right = compileStage(this.script!.plan)?.quiz?.choices[reply.index]?.correct;
       return this.speakAll([right ? this.script!.praise : this.script!.hint]);
     }
-    if (reply.kind === "say" && reply.redirect) this.em.emit("safetyRedirect", undefined);
-    if (reply.kind === "say" && reply.step) this.em.emit("focusStep", (this.at = reply.step));
+    if (reply.kind === "short") {
+      this.script = null;
+      this.quizAsked = false;
+      this.last = { question: reply.question, answer: reply.say };
+      this.em.emit("shortAnswer", { question: reply.question });
+      return this.speakAll([reply.say]);
+    }
+    if (reply.redirect) this.em.emit("safetyRedirect", undefined);
+    if (reply.step) this.em.emit("focusStep", (this.at = reply.step));
     return this.speakAll([reply.say]);
   }
 
@@ -197,6 +206,7 @@ export class TurnVoiceSession implements VoiceSession {
     const run = this.run;
     const alive = () => run === this.run;
     this.script = script;
+    this.last = null;
     this.quizAsked = false;
     this.em.emit("showVisual", script.plan);
     this.em.emit("focusStep", (this.at = 1));
