@@ -4,6 +4,7 @@
  */
 import type { VisualPlan } from "@proannie/contracts";
 import { componentsOf } from "@/packs/registry";
+import { realSize } from "@/world/desk/stages/sizes";
 import type { Amount, PackComponent, TopicPack } from "@/packs/types";
 
 export type AskBy = "size" | "weight" | "height" | "length" | "speed" | "group" | "eats" | "count" | "parts" | "stages" | "open";
@@ -21,6 +22,10 @@ export type Fact = { plan: VisualPlan; facts: string[] } | { gap: "missing" | "n
 
 /** Số lớn chưa tới chừng này lần số bé: coi như bằng nhau, vì số liệu chỉ là mức thường gặp. */
 export const CLOSE = 1.25;
+/** Con vật ghi tốc độ chạy hết sức, xe ghi tốc độ chạy thường: khác gói thì phải hơn hẳn chừng này lần mới dám nói. */
+const CROSS_SPEED = 3;
+/** Cân nặng hơn hẳn chừng này lần mà hình lại ngược: không nói "gần bằng nhau" được. */
+const CLEAR = 2.5;
 const PER_BASKET = 3;
 export const COMPARE: Partial<Record<AskBy, { amount: Amount; more: string; less: string }>> = {
   // to nhỏ: so theo cân nặng, và chỉ đứng cạnh nhau chứ không lên cân
@@ -61,11 +66,17 @@ export function buildFact(ask: PackAsk, packs: readonly TopicPack[]): Fact {
     const question = `${cap(named(a))} với ${named(b)}, ${which(a) === which(b) ? which(a) : "cái nào"} ${compare.more}?`;
     const intro: [string, string][] = [[cap(named(a)), `Đây là ${named(a)}.`], [cap(named(b)), `Đây là ${named(b)}.`]];
     const things = [named(a), named(b)];
-    if (Math.max(x, y) / Math.min(x, y) < CLOSE) {
+    const ratio = Math.max(x, y) / Math.min(x, y);
+    const [big, small] = x > y ? [a, b] : [b, a];
+    // xe chạy thường mà đã hơn hẳn con vật chạy hết sức thì chắc chắn đúng; ngược lại thì phải hơn rất xa
+    if (ask.by === "speed" && a.pack !== b.pack && ratio <= (packs.find((p) => p.id === big.pack)!.topSpeed ? CROSS_SPEED : CLOSE)) return { gap: "missing" };
+    const looksRight = ask.by !== "size" || realSize(big.prop) > realSize(small.prop) * CLOSE;
+    if (!looksRight && ratio >= CLEAR) return { gap: "missing" };
+    if (ratio <= CLOSE || !looksRight) {
       const same = `${cap(named(a))} và ${named(b)} gần bằng nhau, không bên nào ${compare.more} hẳn.`;
       return fact("compare", question, same, [...intro, ["Gần bằng nhau", same]], { things });
     }
-    const [win, lose] = x > y ? [a, b] : [b, a];
+    const [win, lose] = [big, small];
     const result = `${cap(named(win))} ${compare.more} ${named(lose)}.`;
     return fact("compare", question, result, [...intro, [result.slice(0, -1), `${result} ${cap(named(lose))} ${compare.less}.`]], { things, ...(ask.by === "size" ? {} : { data: { by: ask.by, amounts: [x, y] } }), ...choose(question, named(win), [named(lose)]) });
   }

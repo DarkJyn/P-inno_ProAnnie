@@ -22,6 +22,8 @@ export interface TurnInput {
   last?: { question: string; answer: string };
   /** Mã các gói đang bật; bỏ trống = gói mặc định. */
   packs?: string[];
+  /** Máy bé không có giọng tiếng Việt: chỉ trả lời bằng câu đã thu sẵn, để Annie không im. */
+  noVoice?: boolean;
 }
 
 /** Quá mức này thì không soạn lại nữa, trả lời ngắn cho kịp. */
@@ -86,18 +88,20 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
   };
 
   /** again: câu đã được viết lại một lần, không viết lại nữa. */
-  const respond = async (q: string, ctx: TurnContext, again = false): Promise<TurnReply> => {
-    const reading = understand(q, ctx, packs, ask).catch((e): Understood | null => (console.warn("[turn] understand failed:", (e as Error)?.name), null));
-    const safety: SafetyLabel = await judgeSafety(q, ctx, { ask, jev });
+  const respond = async (raw: string, ctx: TurnContext, again = false): Promise<TurnReply> => {
+    const reading = understand(raw, ctx, packs, ask).catch((e): Understood | null => (console.warn("[turn] understand failed:", (e as Error)?.name), null));
+    const safety: SafetyLabel = await judgeSafety(raw, ctx, { ask, jev });
     stats.label = safety;
     const animalLife = safety === "animal_life";
     if (safety !== "question" && !animalLife) return fixed(safety);
     const u = await reading;
-    if (!u) return short(q, animalLife);
+    if (!u) return input.noVoice ? fixed("no_voice") : short(raw, animalLife);
+    const q = u.question;
     stats.topic = u.topic;
     stats.by = u.ask.by;
     const move: Move = decide({ safety, u, ctx, packs });
     if ("gap" in move) stats.gap = move.gap;
+    if (input.noVoice && move.go !== "fixed" && move.go !== "lesson") return fixed("no_voice");
     switch (move.go) {
       case "fixed":
         return fixed(move.line);
@@ -137,7 +141,7 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
     if (inDanger(heard)) return danger();
     const { scene, last } = input;
     if (scene?.quiz) {
-      const index = heardChoice(heard, scene.quiz.choices.map((label) => ({ label })));
+      const index = heardChoice(heard, scene.quiz.choices.map((label) => ({ label })), scene.quiz.question);
       if (index >= 0) {
         stats.label = stats.via = "quiz";
         return done({ kind: "answer" as const, index });

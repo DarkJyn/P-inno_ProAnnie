@@ -66,6 +66,8 @@ export interface TopicPack {
   scope: { vi: string; en: string };
   hello: string;
   invite: string;
+  /** Tốc độ trong gói là lúc chạy hết sức, không phải lúc đi thường. */
+  topSpeed?: boolean;
   /** "con nào" hay "cái nào" khi hỏi chọn một vật trong gói. */
   which: string;
   components: Record<string, PackComponent>;

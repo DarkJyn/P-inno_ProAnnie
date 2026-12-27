@@ -155,7 +155,7 @@ async function browser(size) {
       const noGl = s.nogl ? ";const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:g.call(this,t,...a)}" : "";
       // Huy hiệu của máy chủ dev (Next, OpenUI devtools) không có trong bản production: ẩn đi cho ảnh đúng sản phẩm.
       const noDev = ';addEventListener("DOMContentLoaded",()=>document.head.insertAdjacentHTML("beforeend","<style>nextjs-portal,[data-openui-devtools-auto-mount],[aria-label*=OpenUI]{display:none!important}</style>"))';
-      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: (s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v2","audit")') + noDev + noGl })).identifier;
+      script = (await cmd("Page.addScriptToEvaluateOnNewDocument", { source: (s.fresh ? "localStorage.clear()" : 'localStorage.setItem("proannie.parentConsent.v3","audit")') + noDev + noGl })).identifier;
       await cmd("Page.navigate", { url: URL0 + s.url });
       await sleep(400);
       const drawn = s.nogl ? "document.querySelector('.dk-plain')" : "document.querySelector('.pa-talk').dataset.world==='on'";

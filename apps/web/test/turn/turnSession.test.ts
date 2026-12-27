@@ -48,6 +48,18 @@ describe("phiên theo lượt", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("đáp đúng rồi thì câu sau không còn bị coi là trả lời đố; máy không có giọng Việt thì báo máy chủ", async () => {
+    const { s, sent } = setup({ kind: "script", script, heard: "x", stats });
+    await s.start({ mic: false });
+    s.sendText("vì sao trời mưa");
+    await vi.advanceTimersByTimeAsync(5000);
+    s.sendText("[Bé chọn: Đám mây — đúng]");
+    await vi.advanceTimersByTimeAsync(300);
+    s.sendText("mây ở đâu");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(sent(1).scene).not.toHaveProperty("quiz");
+    expect(sent(1).noVoice).toBe(true);
+  });
   it("ngắt giữa chừng thì không đọc tiếp; máy chủ lỗi thì vẫn có lời", async () => {
     const a = setup({ kind: "script", script, heard: "x", stats });
     await a.s.start({ mic: false });

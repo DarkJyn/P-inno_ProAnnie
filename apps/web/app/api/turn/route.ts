@@ -23,6 +23,7 @@ const schema = z
     scene: z.object({ topic: short, steps: z.array(short).max(5), at: z.number().int().min(0).max(5), quiz: z.object({ question: short, choices: z.array(short).max(3) }).optional() }).optional(),
     last: z.object({ question: z.string().min(1).max(300), answer: z.string().min(1).max(300) }).optional(),
     packs: z.array(z.string().max(24)).max(12).optional(),
+    noVoice: z.boolean().optional(),
   })
   .refine((b) => !!b.text !== !!b.pcm);
 
@@ -39,7 +40,8 @@ export async function POST(req: Request): Promise<Response> {
   if (!apiKey) return Response.json({ error: "no_key" }, { status: 503 });
   const { pcm, ...rest } = parsed.data;
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(20_000)]);
-  const jevKey = process.env.TYPESAFE_API_KEY?.trim();
+  // Màn đồng ý chỉ nói tới Google, nên bản công khai không gửi lời bé cho Jev dù có khóa.
+  const jevKey = process.env.NODE_ENV === "production" ? undefined : process.env.TYPESAFE_API_KEY?.trim();
   // Jev chậm quá 2 giây thì Gemini xét thay; mỗi lượt một đồng hồ riêng vì câu viết lại phải xét lại.
   const jev = jevKey ? (state: object, questions: Record<string, object>) => jevAsk(jevKey, { signal: AbortSignal.any([req.signal, AbortSignal.timeout(2000)]) })(state, questions) : undefined;
   const reply = await handleTurn({ ...rest, pcm: pcm ? Buffer.from(pcm, "base64") : undefined }, { ask: geminiAsk(apiKey, signal), jev });

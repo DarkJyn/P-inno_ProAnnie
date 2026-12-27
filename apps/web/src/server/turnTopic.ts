@@ -11,6 +11,8 @@ import { COMPARE, type AskBy, type PackAsk } from "./turnFact";
 import type { TurnContext } from "./turnSafety";
 
 export interface Understood {
+  /** Lời bé, kèm chú thích "nó" là gì nếu bé nói trống. */
+  question: string;
   /** Mã gói đang bật, hoặc mã trong LOOSE_TOPICS. */
   topic: string;
   /** Bài soạn sẵn trả lời đúng điều bé hỏi (đã soát). */
@@ -136,7 +138,14 @@ export async function understand(text: string, ctx: TurnContext, packs: readonly
     const same = await ask({ step: "verify", system: VERIFY, data: { loi_be: text, cau_tra_loi: l.segments.join(" ") }, schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } }).catch(() => null);
     if (same?.json?.ok === true) lesson = { pack, id };
   }
+  // Người viết và lượt sau không thấy cảnh cũ, nên nói rõ "nó" là gì. Con bé đã gọi tên thì không phải "nó".
+  const named = mentioned(text, packs, true);
+  const context = plain(`${said} ${ctx.last?.answer ?? ""} ${(ctx.scene?.steps ?? []).join(" ")}`);
+  const it = refers ? [...components.filter((k) => !named.has(k)).map((k) => all[k]!.names[0]!), ...missing.filter((m) => context.includes(plain(m)) && !plain(text).includes(plain(m)))] : [];
+  const question = it.length ? `${text} (nó là ${it.join(", ")})`.slice(0, 300) : text;
+
   return {
+    question,
     topic: topics.includes(json.topic) ? json.topic : LOOSE,
     lesson,
     refers,

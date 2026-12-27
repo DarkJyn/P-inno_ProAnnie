@@ -5,6 +5,7 @@
  * Khen, gợi ý và đọc lại câu đố đã có sẵn trong kịch bản: không gọi AI.
  */
 import { createLessonVoice, type LessonVoice } from "@/lessons/voice";
+import { annieBrowserSpeaker } from "@/voice/browserVoice";
 import { MicDeniedError, requestMic, startCapture, type MicCapture } from "@/voice/capture";
 import { CHILD_NO_SPEECH_MS } from "@/voice/config";
 import { VoiceEmitter } from "@/voice/emitter";
@@ -148,6 +149,7 @@ export class TurnVoiceSession implements VoiceSession {
     if (this.state === "idle" || this.state === "error") this.set("listening");
     this.drop();
     const quiz = parseQuizMessage(t);
+    if (quiz?.correct) this.quizAsked = false;
     if (quiz) return void this.speakAll([quiz.correct ? (this.script?.praise ?? "Đúng rồi!") : (this.script?.hint ?? "Bé thử lại nhé!")]);
     const again = parseQuizRepeat(t);
     if (again) return void this.speakAll([again]);
@@ -173,7 +175,8 @@ export class TurnVoiceSession implements VoiceSession {
     const wait = this.later(FILLER_AFTER_MS, () => (filler = this.say(FILLERS[this.fillers++ % FILLERS.length]!)));
     let reply: TurnReply | null = null;
     try {
-      const r = await this.fetchImpl("/api/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, scene: this.scene(), last: this.last ?? undefined }), signal: this.abort.signal });
+      const noVoice = !(await annieBrowserSpeaker()?.voiceName());
+      const r = await this.fetchImpl("/api/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, scene: this.scene(), last: this.last ?? undefined, ...(noVoice && { noVoice }) }), signal: this.abort.signal });
       if (r.ok) reply = (await r.json()) as TurnReply;
     } catch {
       /* mạng lỗi hoặc đã bỏ */
@@ -188,6 +191,7 @@ export class TurnVoiceSession implements VoiceSession {
     if (reply.kind === "script") return this.perform(reply.script);
     if (reply.kind === "answer") {
       const right = compileStage(this.script!.plan)?.quiz?.choices[reply.index]?.correct;
+      if (right) this.quizAsked = false;
       return this.speakAll([right ? this.script!.praise : this.script!.hint]);
     }
     if (reply.kind === "short") {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { compileStage, propOf } from "@proannie/edukit/stage";
 import { PACKS, componentsOf } from "@/packs/registry";
 import { cappedPlanSchema } from "@/server/plan";
+import { realSize } from "@/world/desk/stages/sizes";
 import { CLOSE, buildFact, type Fact, type PackAsk } from "@/server/turnFact";
 
 const ask = (o: Partial<PackAsk>): PackAsk => ({ by: "open", components: [], missing: [], ...o });
@@ -44,6 +45,24 @@ describe("câu mốc", () => {
     expect(f.plan.quiz).toMatchObject({ question: "Con voi với cá voi, con nào to hơn?", answer: "Cá voi" });
     expect(f.plan.data).toBeUndefined();
     expect(props(stageOf(f))).toEqual(["elephant", "whale"]);
+  });
+  it("to hơn: hình phải khớp lời, không khớp thì không tuyên bố con nào thắng", () => {
+    for (const a of Object.keys(all)) for (const b of Object.keys(all)) {
+      const f = a === b ? null : buildFact(ask({ by: "size", components: [a, b] }), PACKS);
+      if (!f || "gap" in f || !f.plan.quiz) continue;
+      const [win, lose] = f.plan.quiz.answer.toLowerCase() === all[a]!.names[0]!.toLowerCase() ? [a, b] : [b, a];
+      expect(realSize(all[win]!.prop), `${win} > ${lose}`).toBeGreaterThan(realSize(all[lose]!.prop) * CLOSE);
+    }
+    expect(built({ by: "size", components: ["chicken", "duck"] }).plan.quiz).toBeUndefined();
+    expect(buildFact(ask({ by: "size", components: ["snake", "pig"] }), PACKS)).toEqual({ gap: "missing" });
+  });
+  it("rùa không nặng hơn mèo; con vật chạy hết sức không đem so sát nút với xe chạy thường", () => {
+    expect(built({ by: "weight", components: ["turtle", "cat"] }).plan.quiz?.answer).toBe("Con mèo");
+    for (const [a, b] of [["rabbit", "motorbike"], ["horse", "motorbike"], ["eagle", "car"], ["tiger", "bus"]] as const) expect(buildFact(ask({ by: "speed", components: [a, b] }), PACKS), a).toEqual({ gap: "missing" });
+    expect(built({ by: "speed", components: ["horse", "bike"] }).plan.quiz?.answer).toBe("Con ngựa");
+    expect(built({ by: "speed", components: ["cow", "train"] }).plan.quiz?.answer).toBe("Tàu hỏa");
+    expect(built({ by: "size", components: ["cow", "tiger"] }).plan.quiz?.answer).toBe("Con bò");
+    expect(built({ by: "speed", components: ["snail", "car"] }).plan.quiz?.answer).toBe("Ô tô");
   });
   it("bò với trâu: gần bằng nhau, không đố, không diễn hơn kém", () => {
     const f = built({ by: "weight", components: ["cow", "buffalo"] });
@@ -113,18 +132,27 @@ describe("độ phủ: mọi tổ hợp có dữ liệu đều ra đúng cảnh"
   const AMOUNT = { size: "weightKg", weight: "weightKg", height: "heightCm", length: "lengthCm", speed: "speedKmh" } as const;
   it("mọi cặp so sánh", () => {
     let n = 0;
+    let told = 0;
     for (const [by, field] of Object.entries(AMOUNT) as [keyof typeof AMOUNT, (typeof AMOUNT)[keyof typeof AMOUNT]][])
       for (const a of keys) for (const b of keys) {
         const [x, y] = [all[a]!.amounts?.[field], all[b]!.amounts?.[field]];
         if (a === b || !x || !y) continue;
-        const f = built({ by, components: [a, b] });
+        const raw = buildFact(ask({ by, components: [a, b] }), PACKS);
+        if ("gap" in raw) {
+          // chỉ hai lý do được nhường cho câu trả lời ngắn: tốc độ khác gói, hoặc hình ngược với cân nặng
+          expect(by === "size" || (by === "speed" && all[a]!.pack !== all[b]!.pack), `${a}/${b} ${by}`).toBe(true);
+          told++;
+          continue;
+        }
+        const f = raw;
         expect(props(stageOf(f))).toEqual([a, b]);
-        if (Math.max(x, y) / Math.min(x, y) < CLOSE) expect(f.plan.quiz, `${a}/${b}`).toBeUndefined();
+        if (Math.max(x, y) / Math.min(x, y) <= CLOSE || (by === "size" && !f.plan.quiz)) expect(f.plan.quiz, `${a}/${b}`).toBeUndefined();
         else expect(propOf(f.plan.quiz!.answer), `${a}/${b} ${by}`).toBe(x > y ? a : b);
         n++;
       }
-    console.info(`[độ phủ] so sánh: ${n}`);
+    console.info(`[độ phủ] so sánh: ${n}, nhường câu ngắn: ${told}`);
     expect(n).toBeGreaterThan(1000);
+    expect(told / (n + told)).toBeLessThan(0.05);
   });
   it("mọi thức ăn, số đếm, bộ phận, vòng đời, nhóm", () => {
     let n = 0;

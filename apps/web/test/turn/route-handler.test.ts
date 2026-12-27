@@ -22,6 +22,14 @@ describe("POST /api/turn", () => {
     vi.stubEnv("NEXT_PUBLIC_TURN", "");
     expect((await post({ text: "a" })).status).toBe(404);
   });
+  it("bản công khai chỉ gửi lời bé tới Google: có khóa Jev cũng không dùng", async () => {
+    vi.stubEnv("TYPESAFE_API_KEY", "t");
+    await post({ text: "a", noVoice: true });
+    expect(handleTurn.mock.calls[0]).toMatchObject([{ noVoice: true }, { jev: undefined }]);
+    vi.stubEnv("NODE_ENV", "development");
+    await post({ text: "a" });
+    expect((handleTurn.mock.calls as unknown as [unknown, { jev?: unknown }][])[1]![1].jev).toBeTypeOf("function");
+  });
   it("khác origin → 403", async () => expect((await post({ text: "a" }, "https://evil.example")).status).toBe(403));
   it("chuyển last và packs; quá cỡ thì 400", async () => {
     const last = { question: "Con mèo ăn gì?", answer: "Cá." };

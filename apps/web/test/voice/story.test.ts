@@ -112,6 +112,11 @@ describe("nghe bé trả lời bằng lời", () => {
     expect(heardChoice("năm ạ", n)).toBe(1);
     expect(heardChoice("bằng 5", n)).toBe(1);
   });
+  const animals = [{ label: "Con chó" }, { label: "Con mèo" }, { label: "Con hổ" }];
+  it.each(["con chó nhà con chết rồi", "con chó cắn con", "con chó ăn gì", "con chó có mấy chân", "hổ ăn thịt người không", "con mèo sợ con quá", "con mèo nặng hơn không"])("nhắc tên một đáp án mà nói chuyện khác thì không phải trả lời đố: %s", (said) => expect(heardChoice(said, animals, "Con nào nặng hơn?")).toBe(-1));
+  it.each([["con chọn con mèo", 1], ["con mèo nặng hơn ạ", 1], ["con nghĩ là con chó", 0], ["hổ", 2]])("trả lời đố bằng cả câu: %s", (said, i) => {
+    expect(heardChoice(said, animals, "Con nào nặng hơn?")).toBe(i);
+  });
   it("lời khen của Annie", () => {
     expect(praisesAnswer("Đúng rồi! Mưa rơi từ mây.")).toBe(true);
     expect(praisesAnswer("Hoan hô, chính xác!")).toBe(true);

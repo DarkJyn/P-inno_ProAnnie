@@ -61,6 +61,16 @@ describe("handleTurn: đường cũ", () => {
     expect(await handleTurn({ text: "đám mây ạ", scene: { topic: "a", steps: ["b"], at: 1, quiz: { question: "q", choices: ["Mặt Trời", "Đám mây"] } } }, { ask })).toMatchObject({ kind: "answer", index: 1 });
     expect(ask).not.toHaveBeenCalled();
   });
+  it.each(["con chó nhà con chết rồi", "con chó ăn gì"])("đang có câu đố mà bé nói chuyện khác thì vẫn xét an toàn: %s", async (text) => {
+    const scene = { topic: "Con chó với con mèo", steps: ["a"], at: 1, quiz: { question: "Con nào nặng hơn?", choices: ["Con chó", "Con mèo"] } };
+    expect(await handleTurn({ text, scene }, { ask: model({ safety: { label: "loss" }, understand: read({}) }) })).toMatchObject({ kind: "say", say: LINES.loss });
+  });
+  it("máy không có giọng Việt: câu mới ra câu thu sẵn, không gọi bước viết; an toàn vẫn đứng trước", async () => {
+    const ask = model({ safety: safe, understand: heavier, write: words, review: yes });
+    expect(await handleTurn({ text: Q, noVoice: true }, { ask })).toMatchObject({ kind: "say", say: LINES.no_voice });
+    expect(steps(ask)).not.toContain("write");
+    expect(await handleTurn({ text: Q, noVoice: true }, { ask: model({ safety: { label: "distress" }, understand: heavier }) })).toMatchObject({ say: LINES.distress });
+  });
   it("Jev hỏng thì Gemini xét an toàn thay", async () => {
     const jev = vi.fn(async () => { throw new Error("down"); });
     expect(await handleTurn({ text: Q }, { ask: model({ safety: { label: "sensitive" }, understand: heavier }), jev })).toMatchObject({ say: LINES.sensitive, redirect: true });
@@ -114,6 +124,25 @@ describe("handleTurn: format × component", () => {
   it("câu mở về con vật: không được lấy con khác thay con bé hỏi", async () => {
     const cat = { ...good, segments: ["Mèo có râu.", "Râu dò đường."], plan: { topic: "Vì sao", ageBand: "5-6", kind: "labeled_scene", keyIdea: "Mèo", steps: ["Bộ râu", "Dò đường"], things: ["con mèo"] } };
     expect(await handleTurn({ text: "sao con voi to thế" }, { ask: model({ safety: safe, understand: read({ components: ["elephant"] }), write: cat, short: { say: "Voi ăn rất nhiều lá cây nên lớn thật to." }, review: yes }) })).toMatchObject({ kind: "short" });
+  });
+});
+
+describe("handleTurn: câu trỏ trống", () => {
+  const last = { question: "Hươu cao cổ ăn gì?", answer: "Lá cây." };
+  it("con chưa có mô hình: người viết biết nó là con gì, và lượt sau vẫn biết", async () => {
+    const ask = model({ safety: safe, understand: read({ refers: true, by: "count", missing: ["hươu cao cổ"], count: "chân" }), short: { say: "Hươu cao cổ có bốn chân." }, review: yes });
+    const r = await handleTurn({ text: "nó có mấy chân", last }, { ask });
+    expect(r.kind === "short" && r.question).toContain("hươu cao cổ");
+    for (const s of ["short", "review"]) expect(JSON.stringify(ask.mock.calls.find(([a]) => a.step === s)![0].data)).toContain("hươu cao cổ");
+  });
+  it("con có mô hình, câu mở: không bị coi là đổi con vật; con bé đã gọi tên thì không phải nó", async () => {
+    const plan = { topic: "Vì sao voi to", ageBand: "5-6", kind: "labeled_scene", keyIdea: "Voi", steps: ["Ăn nhiều", "Lớn dần"], things: ["con voi"], quiz: { question: "Con nào ăn nhiều lá?", kind: "choose", answer: "Con voi", choices: ["Con voi", "Con kiến"] } };
+    const scene = { topic: "Con voi với con cá", steps: ["Con voi"], at: 1 };
+    const ask = model({ safety: safe, understand: read({ refers: true, components: ["elephant"] }), write: { ...good, segments: ["Voi ăn nhiều lá.", "Voi lớn dần lên."], plan }, review: yes });
+    expect(await handleTurn({ text: "sao nó to thế", scene }, { ask })).toMatchObject({ kind: "script", stats: { via: "written" } });
+    const two = model({ safety: safe, understand: read({ refers: true, by: "weight", components: ["elephant", "cat"] }), write: words, review: yes });
+    await handleTurn({ text: "nó với con mèo con nào nặng hơn", scene }, { ask: two });
+    expect(JSON.stringify(two.mock.calls.find(([a]) => a.step === "write")![0].data)).toMatch(/"be_hoi":"[^"]*nó là con voi\)"/);
   });
 });
 

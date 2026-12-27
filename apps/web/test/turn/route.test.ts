@@ -6,7 +6,7 @@ import { decide } from "@/server/turnRoute";
 import type { SafetyLabel } from "@/server/turnSafety";
 import type { Understood } from "@/server/turnTopic";
 
-const u = (ask: Partial<PackAsk>, o: Partial<Understood> = {}): Understood => ({ topic: "animals", lesson: null, refers: false, ask: { by: "open", components: [], missing: [], ...ask }, ...o });
+const u = (ask: Partial<PackAsk>, o: Partial<Understood> = {}): Understood => ({ question: "x", topic: "animals", lesson: null, refers: false, ask: { by: "open", components: [], missing: [], ...ask }, ...o });
 const go = (safety: SafetyLabel, x: Understood, ctx = {}, packs = PACKS) => decide({ safety, u: x, ctx, packs });
 const elephantVsFish = u({ by: "weight", components: ["elephant", "fish"] });
 const last = { last: { question: "Con mèo ăn gì?", answer: "Cá." } };

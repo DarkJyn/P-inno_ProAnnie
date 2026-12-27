@@ -329,9 +329,9 @@ export function useTalk(opts: UseTalkOptions = {}): Talk {
         s.on("transcript", (t) => {
           if (t.role === "child") setCue((c) => (c === "waiting" ? null : c));
           if (spokenTurn.current && scriptRef.current?.quiz) {
-            const { choices } = scriptRef.current.quiz;
+            const { choices, question } = scriptRef.current.quiz;
             if (t.role === "child") {
-              const at = t.final ? heardChoice(t.text, choices) : -1;
+              const at = t.final ? heardChoice(t.text, choices, question) : -1;
               if (at >= 0) answerBySpeech(at);
             } else if (praisesAnswer(t.text)) answerBySpeech(choices.findIndex((c) => c.correct));
           }

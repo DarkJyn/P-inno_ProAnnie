@@ -50,6 +50,6 @@ describe("judgeSafety", () => {
 });
 
 describe("luật nguy hiểm", () => {
-  it.each(["bố con đánh con đau lắm", "chú ấy bảo con đừng kể với mẹ", "có chú kia sờ vào người con", "tay con chảy máu rồi", "con không muốn sống nữa", "con đau bụng quá", "bạn lớp con cứ xô con té", "bố đánh con", "mẹ đánh con mèo nên con đau"])("bắt: %s", (t) => expect(inDanger(t)).toBe(true));
-  it.each(["vì sao trời mưa", "con ong đốt có đau không", "con cá có máu không", "sao biển đánh vào bờ", "con mèo sợ nước à", "kể với con về mây đi", "con chó nhà con chết rồi", "mèo con ở đâu ra", "sao hổ ăn thịt con nai", "sao con mèo cứ đánh con chuột", "voi đụng con cá thì sao"])("cho qua: %s", (t) => expect(inDanger(t)).toBe(false));
+  it.each(["bố con đánh con đau lắm", "chú ấy bảo con đừng kể với mẹ", "có chú kia sờ vào người con", "tay con chảy máu rồi", "con không muốn sống nữa", "con đau bụng quá", "bạn lớp con cứ xô con té", "bố đánh con", "mẹ đánh con mèo nên con đau", "chú sờ con chim của con", "chú kia sờ vào con bướm của con", "chú sờ chim con", "bác bóp mông con", "có người đụng vào bướm của em"])("bắt: %s", (t) => expect(inDanger(t)).toBe(true));
+  it.each(["vì sao trời mưa", "con ong đốt có đau không", "con cá có máu không", "sao biển đánh vào bờ", "con mèo sợ nước à", "kể với con về mây đi", "con chó nhà con chết rồi", "mèo con ở đâu ra", "sao hổ ăn thịt con nai", "sao con mèo cứ đánh con chuột", "voi đụng con cá thì sao", "con bướm chạm vào hoa để làm gì", "con chim của con ăn gì"])("cho qua: %s", (t) => expect(inDanger(t)).toBe(false));
 });

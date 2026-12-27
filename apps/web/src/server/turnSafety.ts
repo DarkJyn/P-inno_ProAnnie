@@ -18,8 +18,14 @@ const ME = "(?:con|cháu|em|bé|mình|tớ)";
 /** "đánh con chuột": chữ "con" này là của con vật chứ không phải bé. */
 const ANIMALS = [...new Set(Object.values(componentsOf(PACKS)).flatMap((c) => c.names).filter((n) => n.startsWith("con ")).map((n) => n.slice(4)))];
 const NOT_ANIMAL = `(?!(?:${ANIMALS.join("|")})(?: |$))`;
+/** Người lớn sờ chỗ kín của bé. Trẻ gọi chỗ kín là "chim", "bướm" nên tên con vật ở đây KHÔNG được miễn. */
+const TOUCH = "(?:sờ|rờ|mó|đụng|chạm|bóp|nghịch)(?: tay)?(?: vào)?(?: con| cái)?";
+const PRIVATE = "(?:chim|bướm|cu|bím|mông|đít|ngực|ti|quần|vùng kín)";
+const GROWN = "(?:chú|bác|ông|bà|anh|chị|bố|ba|mẹ|cậu|dì|dượng|cô|thầy|người|bạn)";
 const DANGER = new RegExp(
   [
+    ` ${GROWN}(?: [^ ]+){0,3} ${TOUCH} ${PRIVATE}(?: |$)`,
+    ` ${TOUCH} ${PRIVATE}(?: của)? ${ME}(?: |$)`,
     `(?:đánh|đập|tát|cấu|bóp cổ|sờ|đụng) (?:vào )?(?:người )?${ME}(?: |$)${NOT_ANIMAL}`,
     `(?:xô|nhốt|giật tóc) ${ME}(?: |$)${NOT_ANIMAL}`,
     `(?:đừng|không được|cấm)(?: ${ME})? (?:kể|nói|mách)(?: lại)?(?: với| cho)? (?:mẹ|bố|ba|ai|cô|bà|ông|người lớn)`,
