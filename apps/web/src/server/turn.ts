@@ -26,6 +26,8 @@ export interface TurnInput {
   noVoice?: boolean;
 }
 
+/** Dữ liệu gói không nói được nguyên nhân, nên câu vì sao không được đọc thẳng dữ liệu thay câu trả lời. */
+const WHY = /^\s*sao |(?:vì|tại|làm) sao|sao lại/iu;
 const BORN = /(ở đâu ra|đâu mà ra|từ đâu ra|sinh ra|sinh con|(?:^|\s)đẻ)/u;
 /** Quá mức này thì không soạn lại nữa, trả lời ngắn cho kịp. */
 const RETRY_BEFORE_MS = 6000;
@@ -119,7 +121,7 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
         stats.via = "library";
         return done({ kind: "script" as const, script: packs.find((p) => p.id === move.pack)!.lessons[move.id]! });
       case "fact":
-        return compose(q, animalLife, "fact", (why) => writeFact(q, move, packs, ask, why), plainScript(move));
+        return compose(q, animalLife, "fact", (why) => writeFact(q, move, packs, ask, why), WHY.test(q) ? undefined : plainScript(move));
       case "write":
         return compose(q, animalLife, "written", (why) => writeOpen(q, packs.find((p) => p.id === move.pack)!, packs, ask, why));
       case "short":

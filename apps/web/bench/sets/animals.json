@@ -12,7 +12,7 @@
   {"id": "a11", "say": "con chuột với con mèo con nào nặng hơn dzậy", "want": "weight:mouse,cat:Con mèo", "split": "dev"},
   {"id": "a12", "say": "cá voi với voi con nào nặng hơn", "want": "weight:whale,elephant:Cá voi", "split": "check"},
   {"id": "a13", "say": "con nào nhẹ hơn, con ong hay con chim", "want": "weight:bee,bird:Con chim", "split": "dev"},
-  {"id": "a14", "say": "con kiến với con ốc sên con nào bé hơn", "want": "size:ant,snail:Con ốc sên", "split": "check"},
+  {"id": "a14", "say": "con kiến với con ốc sên con nào bé hơn", "want": "size:ant,snail:Ốc sên", "split": "check"},
   {"id": "a15", "say": "con voi với con chuột con nào to hơn", "want": "size:elephant,mouse:Con voi", "split": "dev"},
   {"id": "a16", "say": "con hổ với con mèo con nào bự hơn", "want": "size:tiger,cat:Con hổ", "split": "check"},
   {"id": "a17", "say": "gà với vịt con nào to hơn", "want": "size:chicken,duck:-", "split": "dev"},

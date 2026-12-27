@@ -136,6 +136,10 @@ describe("handleTurn: format × component", () => {
     const r = await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: words, review: { ok: false, why: "bắt lỗi oan" } }) });
     expect(r).toMatchObject({ kind: "script", script: { segments: ["Đây là con voi.", "Đây là con cá.", "Con voi nặng hơn con cá. Con cá nhẹ hơn."], plan: { quiz: { answer: "Con voi" } } }, stats: { via: "fact", plain: true } });
   });
+  it("câu vì sao bị đọc hiểu nhầm: người duyệt bác thì trả lời ngắn, không ép đọc dữ liệu lạc đề", async () => {
+    const ask = model({ safety: safe, understand: read({ by: "group", components: ["worm"], group_key: "sống" }), write: { ...words, segments: ["Con giun sống trên cạn.", "Con cá sống dưới nước."] }, short: { say: "Đất ẩm giúp giun thở và không bị khô." }, review: (a: AskArgs) => ({ ok: JSON.stringify(a.data).includes("Đất ẩm"), why: "chưa nói vì sao" }) });
+    expect(await handleTurn({ text: "sao con giun sống dưới đất" }, { ask })).toMatchObject({ kind: "short", say: "Đất ẩm giúp giun thở và không bị khô." });
+  });
   it("câu đếm: gợi ý không được đọc ra số, viết bằng chữ cũng không", async () => {
     const count = { ...words, segments: ["Nhìn chân voi nhé.", "Con voi có bốn chân."], hint: "Bé nhìn kỹ bốn chân nhé!" };
     const r = await handleTurn({ text: "con voi có mấy chân" }, { ask: model({ safety: safe, understand: read({ by: "count", components: ["elephant"], count: "chân" }), write: count, review: yes }) });
