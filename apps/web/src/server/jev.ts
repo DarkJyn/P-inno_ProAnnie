@@ -63,3 +63,19 @@ export async function jevDecide(text: string, scene: TurnScene | undefined, apiK
   if (!(label in LABEL_TEXT)) throw new Error("jev bad answer");
   return { label, labels: j.answers.label.probabilities ?? {}, items: Object.fromEntries(items.map(([id]) => [id, Number(j.answers[`item_${id}`]?.noul ?? 0)])), usd: ((j.usage?.input_tokens ?? 0) * PRICE) / 1e6 };
 }
+
+/** Hỏi Jev nhiều câu về cùng một tình huống trong một lần gọi. */
+export type JevAsk = (state: object, questions: Record<string, object>) => Promise<{ answers: Record<string, any>; usd: number }>;
+export function jevAsk(apiKey: string, opts: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): JevAsk {
+  return async (state, questions) => {
+    const res = await (opts.fetchImpl ?? fetch)(URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: JEV_MODEL, state, questions }),
+      signal: opts.signal,
+    });
+    if (!res.ok) throw Object.assign(new Error(`jev ${res.status}`), { status: res.status });
+    const j = (await res.json()) as { answers?: Record<string, any>; usage?: { input_tokens?: number } };
+    return { answers: j.answers ?? {}, usd: ((j.usage?.input_tokens ?? 0) * PRICE) / 1e6 };
+  };
+}
