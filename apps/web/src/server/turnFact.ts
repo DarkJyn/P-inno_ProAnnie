@@ -22,7 +22,7 @@ export type Fact = { plan: VisualPlan; facts: string[] } | { gap: "missing" | "n
 /** Số lớn chưa tới chừng này lần số bé: coi như bằng nhau, vì số liệu chỉ là mức thường gặp. */
 export const CLOSE = 1.25;
 const PER_BASKET = 3;
-const COMPARE: Partial<Record<AskBy, { amount: Amount; more: string }>> = {
+export const COMPARE: Partial<Record<AskBy, { amount: Amount; more: string }>> = {
   // to nhỏ: so theo cân nặng, và chỉ đứng cạnh nhau chứ không lên cân
   size: { amount: "weightKg", more: "to hơn" },
   weight: { amount: "weightKg", more: "nặng hơn" },
