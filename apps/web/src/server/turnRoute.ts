@@ -22,7 +22,8 @@ export function decide({ safety, u, ctx, packs }: { safety: SafetyLabel; u: Unde
   const { lesson, ask } = u;
   if (lesson && packs.some((p) => p.id === lesson.pack && Object.hasOwn(p.lessons, lesson.id))) return { go: "lesson", ...lesson };
   if (u.refers && !ask.components.length && !ask.missing.length) return ctx.scene || ctx.last ? { go: "follow" } : { go: "fixed", line: "which" };
-  if (safety === "animal_life" && ask.by !== "eats") return { go: "short" };
+  // Ăn gì, lớn lên thế nào: cảnh do code dựng từ dữ liệu đã chọn lọc. Sinh nở, chết, ăn thịt nhau thì chỉ nói ngắn.
+  if (safety === "animal_life" && ask.by !== "eats" && ask.by !== "stages") return { go: "short" };
   const fact = buildFact(ask, packs);
   if (!("gap" in fact)) return { go: "fact", ...fact };
   if (safety === "animal_life") return { go: "short" };

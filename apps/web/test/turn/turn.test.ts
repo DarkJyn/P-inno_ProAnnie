@@ -100,6 +100,11 @@ describe("handleTurn: format × component", () => {
     const r = await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: { ...words, hint: "Bé chọn con voi nhé!" }, review: yes }) });
     expect(r.kind === "script" && r.script.hint).not.toMatch(/voi/);
   });
+  it("câu đếm: gợi ý không được đọc ra số, viết bằng chữ cũng không", async () => {
+    const count = { ...words, segments: ["Nhìn chân voi nhé.", "Con voi có bốn chân."], hint: "Bé nhìn kỹ bốn chân nhé!" };
+    const r = await handleTurn({ text: "con voi có mấy chân" }, { ask: model({ safety: safe, understand: read({ by: "count", components: ["elephant"], count: "chân" }), write: count, review: yes }) });
+    expect(r.kind === "script" && r.script.hint).toMatch(/nhìn lại/);
+  });
   it("câu mở về con vật: không được lấy con khác thay con bé hỏi", async () => {
     const cat = { ...good, segments: ["Mèo có râu.", "Râu dò đường."], plan: { topic: "Vì sao", ageBand: "5-6", kind: "labeled_scene", keyIdea: "Mèo", steps: ["Bộ râu", "Dò đường"], things: ["con mèo"] } };
     expect(await handleTurn({ text: "sao con voi to thế" }, { ask: model({ safety: safe, understand: read({ components: ["elephant"] }), write: cat, short: { say: "Voi ăn rất nhiều lá cây nên lớn thật to." }, review: yes }) })).toMatchObject({ kind: "short" });

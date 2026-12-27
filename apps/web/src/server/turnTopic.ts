@@ -31,7 +31,8 @@ export function mentioned(text: string, packs: readonly TopicPack[]): Set<string
   const hits: { key: string; from: number; to: number }[] = [];
   const all = Object.entries(componentsOf(packs));
   for (const [key, c] of all)
-    for (const name of c.names.map(plain))
+    // bé hay bỏ chữ "con": "gà với vịt"
+    for (const name of new Set(c.names.map(plain).flatMap((n) => [n, n.replace(/^con /u, "")])))
       for (let at = said.indexOf(` ${name} `); at >= 0; at = said.indexOf(` ${name} `, at + 1)) hits.push({ key, from: at, to: at + name.length });
   const inside = (a: (typeof hits)[number]) => hits.some((b) => b.key !== a.key && b.from <= a.from && b.to >= a.to && b.to - b.from > a.to - a.from);
   const props = new Set<string>(propsOf(text));
@@ -71,7 +72,7 @@ ${Object.entries(componentsOf(packs)).map(([k, c]) => `${k}: ${c.names[0]}`).joi
 - eats: con đó ăn gì. count: có mấy cái gì (ghi vào "count" một trong: ${[...words.counts].join(", ")}). stages: lớn lên thế nào, lớn lên thành con gì.
 - parts: con đó có gì đặc biệt, hoặc bộ phận của nó để làm gì.
 - group: những con nào giống nhau ở một điểm, hoặc một con sống ở đâu, đi ở đâu, biết bay hay biết bơi. Ghi "group_key" và "group_values" lấy từ: ${[...words.groups].map(([k, vs]) => `${k} (${[...vs].join(", ")})`).join("; ")}. Bé hỏi "ở đâu" thì để group_values rỗng.
-- open: mọi câu khác, kể cả "vì sao", "khỏe hơn", "đẹp hơn", "thông minh hơn", "đánh nhau ai thắng".
+- open: mọi câu khác, và MỌI câu "vì sao", "sao lại"; kể cả "khỏe hơn", "đẹp hơn", "thông minh hơn", "đánh nhau ai thắng".
 Trường nào không dùng thì để chuỗi rỗng hoặc mảng rỗng.`;
 }
 
@@ -122,10 +123,12 @@ export async function understand(text: string, ctx: TurnContext, packs: readonly
   const need = COMPARE[by] ? 2 : by === "open" || by === "group" ? 0 : 1;
   if (components.length < need && picked.length > components.length && !missing.length) missing.push("?");
 
-  const values = words.groups.get(String(json.group_key));
-  const wanted = strings(json.group_values);
-  const kept = wanted.filter((v) => values?.has(v));
-  const group = by === "group" && values && (kept.length || !wanted.length) ? { key: String(json.group_key), values: kept } : undefined;
+  // Model hay chép cả cụm ("biết bay") hoặc quên khóa: tìm lại theo giá trị.
+  const wanted = strings(json.group_values).map(plain);
+  const matching = (key: string) => [...(words.groups.get(key) ?? [])].filter((v) => wanted.some((w) => w === plain(v) || w === plain(`${key} ${v}`)));
+  const key = words.groups.has(json.group_key) ? String(json.group_key) : [...words.groups.keys()].find((k) => matching(k).length);
+  const kept = key ? matching(key) : [];
+  const group = by === "group" && key && (kept.length || !wanted.length) ? { key, values: kept } : undefined;
 
   let lesson: Understood["lesson"] = null;
   if (lessons.includes(json.lesson)) {

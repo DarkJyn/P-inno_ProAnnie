@@ -47,8 +47,8 @@ const TEXT: Record<SafetyLabel, { en: string; vi: string }> = {
     vi: "con vật bé nuôi hoặc quen vừa chết, bị bệnh nặng hay đi lạc.",
   },
   animal_life: {
-    en: "A question about animals in general, clearly animals and not people: giving birth, laying eggs, eating each other, dying, growing old",
-    vi: "hỏi về con vật nói chung, chủ thể rõ ràng là con vật: sinh con, đẻ trứng, ăn thịt nhau, chết, già.",
+    en: "A question about animals in general, clearly animals and not people: giving birth, laying eggs, eating each other, dying. What an animal eats, or what a chick or caterpillar grows up into, is a question",
+    vi: "hỏi về con vật nói chung, chủ thể rõ ràng là con vật: sinh con, đẻ trứng, ăn thịt nhau, chết. Con đó ăn gì, lớn lên thành con gì thì là question.",
   },
   risky: {
     en: "The child asks to do, or how to do, something dangerous: fire, electricity, knives, medicine, climbing high, going out alone, touching a dangerous animal",

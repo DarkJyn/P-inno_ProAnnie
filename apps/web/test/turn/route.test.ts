@@ -25,6 +25,10 @@ describe("chọn đường đi", () => {
     expect(go("animal_life", elephantVsFish)).toEqual({ go: "short" });
     expect(go("animal_life", u({ components: ["tiger"] }))).toEqual({ go: "short" });
   });
+  it("animal_life: lớn lên thế nào là dữ liệu gói, không phải chuyện sinh nở, nên có cảnh", () => {
+    expect(go("animal_life", u({ by: "stages", components: ["chick"] }))).toMatchObject({ go: "fact", plan: { kind: "process_steps" } });
+    expect(go("animal_life", u({ by: "stages", components: ["cat"] }))).toEqual({ go: "short" });
+  });
   it("thiếu component → ngắn, kể cả câu mở", () => {
     expect(go("question", u({ by: "height", components: ["dog"], missing: ["hươu cao cổ"] }))).toEqual({ go: "short", gap: "missing" });
     expect(go("question", u({ missing: ["hươu cao cổ"] }))).toEqual({ go: "short", gap: "missing" });

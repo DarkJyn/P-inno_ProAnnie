@@ -23,6 +23,8 @@ describe("vật bé nhắc", () => {
     ["cá voi ăn gì", ["fish"], []],
     ["gà con lớn lên thành gì", ["chick"], ["chick"]],
     ["Con GÀ lớn lên sao", ["chicken"], ["chicken"]],
+    ["gà với vịt con nào to hơn", ["chicken", "duck"], ["chicken", "duck"]],
+    ["gà con ăn gì", ["chicken"], []],
     ["sao voi cao thế", ["elephant"], ["elephant"]],
     ["có vòi rồng không", ["elephant"], []],
   ])("%s: %j → %j", async (text, components, want) => expect((await read(text, { components })).ask.components).toEqual(want));
@@ -39,6 +41,10 @@ describe("vật bé nhắc", () => {
 });
 
 describe("nhóm, bài soạn sẵn, gói", () => {
+  it("model ghi cả cụm \"biết bay\" thì vẫn hiểu", async () => {
+    expect((await read("con nào biết bay con nào biết bơi", { by: "group", group_key: "biết", group_values: ["biết bay", "Bơi"] })).ask.group).toEqual({ key: "biết", values: ["bay", "bơi"] });
+    expect((await read("con nào biết bay", { by: "group", group_key: "", group_values: ["bay"] })).ask.group).toEqual({ key: "biết", values: ["bay"] });
+  });
   it("nhóm lạ bị bỏ, giá trị lạ bị bỏ", async () => {
     expect((await read("con nào biết bay", { by: "group", group_key: "biết", group_values: ["bay", "hát"] })).ask.group).toEqual({ key: "biết", values: ["bay"] });
     expect((await read("con nào biết hát", { by: "group", group_key: "sở thích", group_values: ["hát"] })).ask.group).toBeUndefined();

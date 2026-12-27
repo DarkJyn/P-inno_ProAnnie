@@ -22,13 +22,13 @@ export type Fact = { plan: VisualPlan; facts: string[] } | { gap: "missing" | "n
 /** Số lớn chưa tới chừng này lần số bé: coi như bằng nhau, vì số liệu chỉ là mức thường gặp. */
 export const CLOSE = 1.25;
 const PER_BASKET = 3;
-export const COMPARE: Partial<Record<AskBy, { amount: Amount; more: string }>> = {
+export const COMPARE: Partial<Record<AskBy, { amount: Amount; more: string; less: string }>> = {
   // to nhỏ: so theo cân nặng, và chỉ đứng cạnh nhau chứ không lên cân
-  size: { amount: "weightKg", more: "to hơn" },
-  weight: { amount: "weightKg", more: "nặng hơn" },
-  height: { amount: "heightCm", more: "cao hơn" },
-  length: { amount: "lengthCm", more: "dài hơn" },
-  speed: { amount: "speedKmh", more: "nhanh hơn" },
+  size: { amount: "weightKg", more: "to hơn", less: "nhỏ hơn" },
+  weight: { amount: "weightKg", more: "nặng hơn", less: "nhẹ hơn" },
+  height: { amount: "heightCm", more: "cao hơn", less: "thấp hơn" },
+  length: { amount: "lengthCm", more: "dài hơn", less: "ngắn hơn" },
+  speed: { amount: "speedKmh", more: "nhanh hơn", less: "chậm hơn" },
 };
 /** Phương án sai không thể đúng lây: không con nào ăn được, không gì lớn lên thành. */
 const NEVER = ["Hòn đá", "Quả bóng"];
@@ -67,7 +67,7 @@ export function buildFact(ask: PackAsk, packs: readonly TopicPack[]): Fact {
     }
     const [win, lose] = x > y ? [a, b] : [b, a];
     const result = `${cap(named(win))} ${compare.more} ${named(lose)}.`;
-    return fact("compare", question, result, [...intro, [result.slice(0, -1), result]], { things, ...(ask.by === "size" ? {} : { data: { by: ask.by, amounts: [x, y] } }), ...choose(question, named(win), [named(lose)]) });
+    return fact("compare", question, result, [...intro, [result.slice(0, -1), `${result} ${cap(named(lose))} ${compare.less}.`]], { things, ...(ask.by === "size" ? {} : { data: { by: ask.by, amounts: [x, y] } }), ...choose(question, named(win), [named(lose)]) });
   }
 
   /** Mỗi giá trị một giỏ. Con bé nhắc tới đứng đầu giỏ của nó. */

@@ -31,7 +31,7 @@ describe("câu mốc", () => {
   it("voi nặng hơn cá", () => {
     const f = built({ by: "weight", components: ["elephant", "fish"] });
     expect(f.plan).toMatchObject({ kind: "compare", things: ["con voi", "con cá"], data: { by: "weight", amounts: [4000, 1] }, quiz: { question: "Con voi với con cá, con nào nặng hơn?", answer: "Con voi" } });
-    expect(f.facts[2]).toContain("Con voi nặng hơn con cá");
+    expect(f.facts[2]).toBe("Con voi nặng hơn con cá. Con cá nhẹ hơn.");
     expect(props(stageOf(f))).toEqual(["elephant", "fish"]);
   });
   it("hỏi ngược thứ tự vẫn ra voi", () => expect(built({ by: "weight", components: ["fish", "elephant"] }).plan).toMatchObject({ things: ["con cá", "con voi"], quiz: { answer: "Con voi" } }));

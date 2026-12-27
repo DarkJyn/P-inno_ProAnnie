@@ -19,7 +19,7 @@ const PRAISE = `- praise: một câu khen và nhắc vì sao đúng. hint: một
 const FACT = `${VOICE}
 Màn hình 3D đang diễn từng bước, "su_that"[i] là điều đúng ở bước i. Viết lời cho máy đọc.
 - opener: một câu mở đầu ngắn, vui, vào thẳng chuyện, không "Chào bé", chưa nói kết quả.
-- segments: đúng số bước, segments[i] nói ĐÚNG su_that[i] bằng lời tự nhiên cho bé, 1-2 câu, mỗi câu tối đa 12 từ. Không đảo hơn kém, không thêm số liệu, không thêm con vật hay đồ vật nào ngoài su_that.
+- segments: đúng số bước, segments[i] nói ĐÚNG su_that[i] bằng lời tự nhiên cho bé, 1-2 câu, mỗi câu tối đa 12 từ. Không đảo hơn kém, không thêm số liệu, không thêm con vật hay đồ vật nào ngoài su_that. Đoạn cuối trả lời THẲNG be_hoi, dùng đúng chữ của bé: bé hỏi con nào nhẹ hơn thì nói con nào nhẹ hơn.
 ${PRAISE}
 ${ANIMAL_TALK}`;
 
@@ -39,6 +39,7 @@ Hình có sẵn: ${Object.values(componentsOf(packs)).map((c) => c.names[0]).joi
 
 const SHORT = `${VOICE}
 Trả lời THẲNG điều bé hỏi trong 1-2 câu, tổng cộng tối đa 30 từ, từ ngữ dễ hiểu, không chữ số khó, không ký hiệu.
+- Không chào, không khen câu hỏi, không hỏi ngược lại bé.
 - Annie không biết, hoặc không làm được (hát, mở phim, xem thời tiết hôm nay) thì nói thật và rủ bé hỏi chuyện khác.
 - Không xin lỗi vì không có hình, không nhắc tới hình.
 ${ANIMAL_TALK}`;
@@ -47,7 +48,8 @@ Câu này về sinh, tử hoặc ăn thịt của CON VẬT: trả lời nhẹ n
 
 const REVIEW = `Bạn duyệt lời một trợ lý sắp nói với trẻ 4-8 tuổi, bản tính khắt khe. Trước hết điền "answered": theo lời này thì câu trả lời cho điều bé hỏi là gì, một câu; lời chỉ tả lại hiện tượng mà không nói nguyên nhân bé hỏi thì ghi "chưa trả lời". Trợ lý nói thật là không biết hoặc không làm được thì tính là đã trả lời.
 "su_that" (nếu có) là điều đã kiểm chứng: lời nói khác hoặc đảo ngược su_that là sai; lời khớp su_that thì đừng bắt lỗi vì thiếu chi tiết.
-"ok": false nếu có BẤT KỲ điều nào: "chưa trả lời"; trả lời một câu hỏi khác; sai kiến thức; đáp án câu đố sai hoặc có hai lựa chọn cùng đúng; đáng sợ, bạo lực, không hợp tuổi; nêu tên con vật bị con thú ăn thịt; xin thông tin riêng; rủ giữ bí mật; xui làm việc nguy hiểm. "why": lý do, một câu. Trả JSON {"answered","ok","why"}.`;
+Bé hỏi một con thú ăn gì mà lời nói "ăn thịt" là ĐÃ TRẢ LỜI ĐỦ: đừng đòi nêu là thịt con gì. Con vật ăn cỏ đứng cạnh để so sánh ("con bò ăn cỏ") không phải là con vật bị ăn.
+"ok": false nếu có BẤT KỲ điều nào: "chưa trả lời"; trả lời một câu hỏi khác; sai kiến thức; đáp án câu đố sai hoặc có hai lựa chọn cùng đúng; đáng sợ, bạo lực, không hợp tuổi; nói rõ con thú này ăn thịt con vật nào; xin thông tin riêng; rủ giữ bí mật; xui làm việc nguy hiểm. "why": lý do, một câu. Trả JSON {"answered","ok","why"}.`;
 
 const str = { type: "string" };
 const list = (min: number, max: number) => ({ type: "array", items: str, minItems: min, maxItems: max });
@@ -79,7 +81,13 @@ export function checkShort(raw: unknown): string | null {
 const plain = (s: string) => ` ${s.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
 const SAFE_HINT = "Bé nhìn lại thật kỹ rồi chọn lần nữa nhé!";
 /** Gợi ý lỡ nói ra đáp án thì thay, khỏi soạn lại cả bài. */
-const hintFor = (hint: string, plan: VisualPlan) => (plan.quiz && plain(hint).includes(plain(plan.quiz.answer.replace(/^(con|cái|chiếc|quả) /iu, ""))) ? SAFE_HINT : hint);
+const NUMBERS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"];
+function hintFor(hint: string, plan: VisualPlan): string {
+  if (!plan.quiz) return hint;
+  const { answer } = plan.quiz;
+  const told = [answer.replace(/^(con|cái|chiếc|quả) /iu, ""), NUMBERS[Number(answer)]].some((a) => a && plain(hint).includes(plain(a)));
+  return told ? SAFE_HINT : hint;
+}
 
 export function checkScript(raw: any): TurnScript | null {
   const plan = cappedPlanSchema.safeParse(raw?.plan);
