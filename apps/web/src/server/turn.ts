@@ -5,7 +5,7 @@
 import { heardChoice } from "@/voice/heard";
 import { LINES, type LineKey } from "@/packs/core";
 import { PACKS, packsOf } from "@/packs/registry";
-import type { TopicPack } from "@/packs/types";
+import type { TopicPack, TurnScript } from "@/packs/types";
 import type { TurnReply, TurnScene, TurnStats } from "@/turn/protocol";
 import type { JevAsk } from "./jev";
 import { toWav } from "./lessonCommand";
@@ -13,7 +13,7 @@ import type { Ask } from "./turnAsk";
 import { decide, type Move } from "./turnRoute";
 import { inDanger, judgeSafety, type SafetyLabel, type TurnContext } from "./turnSafety";
 import { understand, type Understood } from "./turnTopic";
-import { followUp, writeFact, writeOpen, writeShort, type Written } from "./turnWrite";
+import { followUp, plainScript, writeFact, writeOpen, writeShort, type Written } from "./turnWrite";
 
 export interface TurnInput {
   text?: string;
@@ -73,12 +73,16 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
     return done({ kind: "short" as const, question: q, say });
   };
   /** Soạn, hỏng thì làm lại đúng một lần kèm lý do nếu còn kịp, vẫn hỏng thì trả lời ngắn. */
-  const compose = async (q: string, animalLife: boolean, by: "fact" | "written", write: (why?: string) => Promise<Written>) => {
+  const compose = async (q: string, animalLife: boolean, by: "fact" | "written", write: (why?: string) => Promise<Written>, sure?: TurnScript) => {
     let r = await write().catch((): Written => ({ why: "" }));
     if ("why" in r && Date.now() - t0 < RETRY_BEFORE_MS) {
       stats.retried = true;
       const { why } = r;
       r = await write(why).catch((): Written => ({ why: "" }));
+    }
+    if ("why" in r && sure) {
+      stats.plain = true;
+      r = { script: sure };
     }
     if ("why" in r) {
       stats.gap ??= "stage";
@@ -115,7 +119,7 @@ export async function handleTurn(input: TurnInput, via: { ask: Ask; jev?: JevAsk
         stats.via = "library";
         return done({ kind: "script" as const, script: packs.find((p) => p.id === move.pack)!.lessons[move.id]! });
       case "fact":
-        return compose(q, animalLife, "fact", (why) => writeFact(q, move, packs, ask, why));
+        return compose(q, animalLife, "fact", (why) => writeFact(q, move, packs, ask, why), plainScript(move));
       case "write":
         return compose(q, animalLife, "written", (why) => writeOpen(q, packs.find((p) => p.id === move.pack)!, packs, ask, why));
       case "short":

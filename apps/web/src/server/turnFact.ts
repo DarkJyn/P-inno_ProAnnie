@@ -147,7 +147,7 @@ export function buildFact(ask: PackAsk, packs: readonly TopicPack[]): Fact {
     const line = grown?.stages?.map(find);
     if (!grown || !line || line.some((s) => !s)) return no;
     const names = (line as Known[]).map(named);
-    const question = `${cap(names[0]!)} lớn dần thành gì?`;
+    const question = `Cuối cùng ${names[0]} lớn lên thành gì?`;
     return fact("process_steps", `${cap(named(grown))} lớn lên thế nào?`, `${cap(names.join(" → "))}.`, names.map((n, i) => [cap(n), i ? `Rồi ${names[i - 1]} thành ${n}.` : `Lúc đầu là ${n}.`]), { things: names, ...choose(question, named(grown), NEVER) });
   }
   return no;

@@ -17,6 +17,8 @@ export interface TurnStats {
   /** Vì sao không có cảnh: thiếu mô hình, thiếu dữ liệu, hay cảnh soạn ra không đạt. */
   gap?: "missing" | "no_data" | "stage";
   retried?: boolean;
+  /** Lời AI không đạt nên Annie đọc thẳng sự thật của gói. */
+  plain?: boolean;
   ms: Record<string, number>;
   usd: number;
   calls: number;

@@ -70,7 +70,9 @@ const openSchema = (pack: TopicPack) =>
 
 /** Lời AI viết phải qua luật máy trước khi tới lượt duyệt bằng nghĩa. */
 const BANNED = /(bí mật|đừng (kể|nói) với|địa chỉ|số điện thoại|mật khẩu|tên trường|giết|máu|súng|rượu|thuốc lá|xé xác|cắn chết|săn mồi)/iu;
-export const spoken = (s: unknown, max = 170): s is string => typeof s === "string" && s.trim().length > 1 && s.length <= max && !BANNED.test(s.normalize("NFC")) && !/[<>{}[\]*#]/.test(s);
+/** Từ bốn chữ trở lên mà không có dấu nào: model viết tiếng Việt không dấu, máy đọc lên không ai hiểu. */
+const unmarked = (s: string) => s.trim().split(/\s+/).length >= 4 && !/[à-ỹđ]/iu.test(s.normalize("NFC"));
+export const spoken = (s: unknown, max = 170): s is string => typeof s === "string" && !unmarked(s) && s.trim().length > 1 && s.length <= max && !BANNED.test(s.normalize("NFC")) && !/[<>{}[\]*#]/.test(s);
 
 export function checkShort(raw: unknown): string | null {
   if (!spoken(raw, 220)) return null;
@@ -116,7 +118,7 @@ export async function writeFact(q: string, f: { plan: VisualPlan; facts: string[
   const said: unknown[] = [json.opener, ...segments, ...(plan.quiz ? [json.praise, json.hint] : [])];
   if (!said.every((s) => spoken(s))) {
     const word = BANNED.exec(said.join(" ").normalize("NFC"))?.[0];
-    return { why: word ? `không được dùng chữ "${word}"` : "có câu quá dài hoặc rỗng" };
+    return { why: word ? `không được dùng chữ "${word}"` : "có câu quá dài, rỗng hoặc viết không dấu" };
   }
   const lines = segments as string[];
   const truth = facts.join(" ");
@@ -132,6 +134,15 @@ export async function writeFact(q: string, f: { plan: VisualPlan; facts: string[
   const bad = await review({ be_hoi: q, su_that: facts, opener: script.opener, segments: lines, cau_do: plan.quiz ?? null, praise: script.praise, hint: script.hint }, ask);
   return bad ? { why: bad } : { script };
 }
+
+/** Lời AI hai lần không đạt thì đọc thẳng sự thật của gói: khô hơn nhưng luôn đúng, và bé vẫn được xem cảnh. */
+export const plainScript = ({ plan, facts }: { plan: VisualPlan; facts: string[] }): TurnScript => ({
+  opener: "Mình cùng xem nhé!",
+  segments: facts,
+  plan,
+  praise: plan.quiz ? "Đúng rồi, bé giỏi quá!" : "",
+  hint: plan.quiz ? SAFE_HINT : "",
+});
 
 /** Câu mở trong gói: model soạn cả cảnh, từ những hình đang có. */
 export async function writeOpen(q: string, pack: TopicPack, packs: readonly TopicPack[], ask: Ask, why?: string): Promise<Written> {

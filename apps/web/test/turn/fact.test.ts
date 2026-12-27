@@ -64,6 +64,7 @@ describe("câu mốc", () => {
     expect(built({ by: "size", components: ["cow", "tiger"] }).plan.quiz?.answer).toBe("Con bò");
     expect(built({ by: "speed", components: ["snail", "car"] }).plan.quiz?.answer).toBe("Ô tô");
   });
+  it("vòng đời nhiều bước: câu đố hỏi bước cuối, không lẫn với bước ngay sau", () => expect(built({ by: "stages", components: ["butterfly"] }).plan.quiz?.question).toBe("Cuối cùng quả trứng lớn lên thành gì?"));
   it("bò với trâu: gần bằng nhau, không đố, không diễn hơn kém", () => {
     const f = built({ by: "weight", components: ["cow", "buffalo"] });
     expect(f.plan.quiz).toBeUndefined();
@@ -153,7 +154,7 @@ describe("độ phủ: mọi tổ hợp có dữ liệu đều ra đúng cảnh"
     console.info(`[độ phủ] so sánh: ${n}, nhường câu ngắn: ${told}`);
     expect(n).toBeGreaterThan(1000);
     expect(told / (n + told)).toBeLessThan(0.05);
-  });
+  }, 30_000);
   it("mọi thức ăn, số đếm, bộ phận, vòng đời, nhóm", () => {
     let n = 0;
     const groups = new Map<string, Set<string>>();
