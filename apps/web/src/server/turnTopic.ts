@@ -25,14 +25,13 @@ const LOOSE = "khac";
 
 const plain = (s: string) => s.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Component được gọi tên trong lời: "cá voi" không tính là con cá. */
-export function mentioned(text: string, packs: readonly TopicPack[]): Set<string> {
+/** Component được gọi tên trong lời: "cá voi" không tính là con cá. child: lời bé, hay bỏ chữ "con" ("gà với vịt"); lời Annie thì "bò", "rắn", "sâu" trống có nghĩa khác. */
+export function mentioned(text: string, packs: readonly TopicPack[], child = false): Set<string> {
   const said = ` ${plain(text)} `;
   const hits: { key: string; from: number; to: number }[] = [];
   const all = Object.entries(componentsOf(packs));
   for (const [key, c] of all)
-    // bé hay bỏ chữ "con": "gà với vịt"
-    for (const name of new Set(c.names.map(plain).flatMap((n) => [n, n.replace(/^con /u, "")])))
+    for (const name of new Set(c.names.map(plain).flatMap((n) => (child ? [n, n.replace(/^con /u, "")] : [n]))))
       for (let at = said.indexOf(` ${name} `); at >= 0; at = said.indexOf(` ${name} `, at + 1)) hits.push({ key, from: at, to: at + name.length });
   const inside = (a: (typeof hits)[number]) => hits.some((b) => b.key !== a.key && b.from <= a.from && b.to >= a.to && b.to - b.from > a.to - a.from);
   const props = new Set<string>(propsOf(text));
@@ -108,7 +107,7 @@ export async function understand(text: string, ctx: TurnContext, packs: readonly
   const refers = json.refers === true;
   const by: AskBy = BY.includes(json.by) ? json.by : "open";
   const said = refers ? [text, ctx.last?.question ?? "", ctx.scene?.topic ?? ""].join(" . ") : text;
-  const seen = mentioned(said, packs);
+  const seen = mentioned(said, packs, true);
   const picked = [...new Set(strings(json.components))];
   const components = picked.filter((k) => Object.hasOwn(all, k) && seen.has(k));
 

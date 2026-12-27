@@ -25,6 +25,9 @@ describe("chọn đường đi", () => {
     expect(go("animal_life", elephantVsFish)).toEqual({ go: "short" });
     expect(go("animal_life", u({ components: ["tiger"] }))).toEqual({ go: "short" });
   });
+  it("animal_life: xếp nhóm theo thức ăn, nơi sống cũng là dữ liệu gói, nên có cảnh", () => {
+    expect(go("animal_life", u({ by: "group", group: { key: "ăn", values: ["cỏ"] } }))).toMatchObject({ go: "fact", plan: { kind: "sorting" } });
+  });
   it("animal_life: lớn lên thế nào là dữ liệu gói, không phải chuyện sinh nở, nên có cảnh", () => {
     expect(go("animal_life", u({ by: "stages", components: ["chick"] }))).toMatchObject({ go: "fact", plan: { kind: "process_steps" } });
     expect(go("animal_life", u({ by: "stages", components: ["cat"] }))).toEqual({ go: "short" });

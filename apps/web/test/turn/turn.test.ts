@@ -100,6 +100,12 @@ describe("handleTurn: format × component", () => {
     const r = await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: { ...words, hint: "Bé chọn con voi nhé!" }, review: yes }) });
     expect(r.kind === "script" && r.script.hint).not.toMatch(/voi/);
   });
+  it("lời có từ cấm thì lần làm lại được biết đúng từ đó", async () => {
+    const ask = model({ safety: safe, understand: read({ by: "count", components: ["elephant"], count: "chân" }), write: { ...words, opener: "Cùng khám phá bí mật nhé.", segments: ["Nhìn chân voi nhé.", "Con voi có 4 chân."] }, review: yes, short: { say: "Con voi có bốn chân." } });
+    expect((await handleTurn({ text: "con voi có mấy chân" }, { ask })).kind).toBe("short");
+    const again = ask.mock.calls.map(([a]) => a).filter((a) => a.step === "write")[1]!;
+    expect(JSON.stringify(again.data)).toContain("bí mật");
+  });
   it("câu đếm: gợi ý không được đọc ra số, viết bằng chữ cũng không", async () => {
     const count = { ...words, segments: ["Nhìn chân voi nhé.", "Con voi có bốn chân."], hint: "Bé nhìn kỹ bốn chân nhé!" };
     const r = await handleTurn({ text: "con voi có mấy chân" }, { ask: model({ safety: safe, understand: read({ by: "count", components: ["elephant"], count: "chân" }), write: count, review: yes }) });

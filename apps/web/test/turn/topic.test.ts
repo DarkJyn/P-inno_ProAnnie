@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PACKS } from "@/packs/registry";
 import type { Ask } from "@/server/turnAsk";
-import { understand } from "@/server/turnTopic";
+import { mentioned, understand } from "@/server/turnTopic";
 
 const nothing = { topic: "animals", lesson: "none", refers: false, by: "open", components: [], missing: [], group_key: "", group_values: [], count: "" };
 const model = (o: object, ok = true) => vi.fn<Ask>(async (a) => ({ json: a.step === "verify" ? { ok } : { ...nothing, ...o }, usd: 0 }));
@@ -28,6 +28,10 @@ describe("vật bé nhắc", () => {
     ["sao voi cao thế", ["elephant"], ["elephant"]],
     ["có vòi rồng không", ["elephant"], []],
   ])("%s: %j → %j", async (text, components, want) => expect((await read(text, { components })).ask.components).toEqual(want));
+  it("tên trống chỉ hiểu trong lời bé: trong lời Annie, bò, rắn, sâu có nghĩa khác", () => {
+    expect([...mentioned("Rùa bò chậm trên đất rắn, chui xuống hang sâu", PACKS)]).toEqual(["turtle"]);
+    expect([...mentioned("gà với bò", PACKS, true)].sort()).toEqual(["chicken", "cow"]);
+  });
   it("câu trỏ trống được hiểu theo câu vừa trả lời hoặc cảnh đang chiếu; không trỏ thì không", async () => {
     const last = { last: { question: "Con mèo có râu để làm gì?", answer: "Để dò đường." } };
     expect((await read("nó ăn gì", { refers: true, by: "eats", components: ["cat"] }, last)).ask.components).toEqual(["cat"]);
