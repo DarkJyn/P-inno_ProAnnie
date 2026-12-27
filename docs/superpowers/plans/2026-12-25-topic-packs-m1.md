@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Đổi thứ tự 2026-12-27:** làm `2026-12-27-format-component.md` trước. Kế hoạch đó làm Task 3 của bản này, thay Task 4 và 5. Task 2 dời tới lúc có mô hình mới. Task 6 tới 10 rà lại sau mốc xem thử nguyên tắc.
+
 **Goal:** Lõi đọc danh sách gói; `/talk` chạy luồng theo lượt với gói Thiên nhiên có cảnh, câu ngoài gói được trả lời ngắn, và ba mẹ bật/tắt gói ở `/parents`.
 
 **Architecture:** Mỗi gói là một thư mục trong `apps/web/src/packs/` (dữ liệu thuần + phần three.js nạp động). Máy chủ chạy song song hai lời gọi: an toàn (không biết gói nào) và chủ đề/bài khớp; một hàm thuần quyết định phát bài, soạn bài, trả lời ngắn hay câu cố định. Trình duyệt phát bài và trò chơi của góc gói ngay trên máy.
