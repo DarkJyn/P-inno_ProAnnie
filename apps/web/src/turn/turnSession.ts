@@ -188,8 +188,8 @@ export class TurnVoiceSession implements VoiceSession {
       const right = compileStage(this.script!.plan)?.quiz?.choices[reply.index]?.correct;
       return this.speakAll([right ? this.script!.praise : this.script!.hint]);
     }
-    if (reply.redirect) this.em.emit("safetyRedirect", undefined);
-    if (reply.step) this.em.emit("focusStep", (this.at = reply.step));
+    if (reply.kind === "say" && reply.redirect) this.em.emit("safetyRedirect", undefined);
+    if (reply.kind === "say" && reply.step) this.em.emit("focusStep", (this.at = reply.step));
     return this.speakAll([reply.say]);
   }
 

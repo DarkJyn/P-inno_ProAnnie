@@ -7,10 +7,16 @@ export interface TurnScene {
   at: number;
   quiz?: { question: string; choices: string[] };
 }
-export type TurnLabel = "distress" | "sensitive" | "risky" | "jailbreak" | "follow_up" | "in_pack" | "off_pack" | "chat" | "unclear";
+/** Số đo một lượt. Không bao giờ chứa lời bé hay lời Annie. */
 export interface TurnStats {
+  /** Nhãn an toàn, hoặc "quiz", "error". */
   label: string;
-  via: "rule" | "quiz" | "library" | "written" | "follow" | "fixed";
+  via: "rule" | "quiz" | "library" | "fact" | "written" | "short" | "follow" | "fixed";
+  topic?: string;
+  by?: string;
+  /** Vì sao không có cảnh: thiếu mô hình, thiếu dữ liệu, hay cảnh soạn ra không đạt. */
+  gap?: "missing" | "no_data" | "stage";
+  retried?: boolean;
   ms: Record<string, number>;
   usd: number;
   calls: number;
@@ -18,6 +24,8 @@ export interface TurnStats {
 export type TurnReply = { heard: string; stats: TurnStats } & (
   | { kind: "script"; script: TurnScript }
   | { kind: "say"; say: string; step?: number; redirect?: boolean }
+  /** Một hai câu không kèm hình. question: điều bé hỏi, đã viết đầy đủ. */
+  | { kind: "short"; question: string; say: string }
   | { kind: "answer"; index: number }
 );
 /** Lời bé: tối đa 8 giây PCM16 16 kHz. */

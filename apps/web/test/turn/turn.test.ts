@@ -1,13 +1,29 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compileStage } from "@proannie/edukit/stage";
-import { checkScript, handleTurn, inDanger, type Ask } from "@/server/turn";
+import { handleTurn } from "@/server/turn";
+import type { Ask, AskArgs } from "@/server/turnAsk";
+import { checkScript, checkShort } from "@/server/turnWrite";
 import { LINES } from "@/packs/core";
 import { PACKS } from "@/packs/registry";
 import type { TurnScript } from "@/packs/types";
 
-/** Trả lần lượt các JSON; quên khai báo thì ném lỗi như model hỏng. */
-const fake = (...answers: unknown[]) => vi.fn<Ask>(async () => { if (!answers.length) throw new Error("no answer"); return { json: answers.shift(), usd: 0.0001 }; });
+/** Model giả: trả theo tên bước. Mảng = trả lần lượt; bước không khai báo thì ném lỗi như model hỏng. */
+type Script = Record<string, unknown>;
+const model = (answers: Script) =>
+  vi.fn<Ask>(async (a) => {
+    const x = answers[a.step!];
+    const json = typeof x === "function" ? (x as (a: AskArgs) => unknown)(a) : Array.isArray(x) ? x.shift() : x;
+    if (json === undefined) throw new Error(`model hỏng ở ${a.step}`);
+    return { json: structuredClone(json), usd: 0.0001 };
+  });
+const steps = (ask: ReturnType<typeof model>) => ask.mock.calls.map(([a]) => a.step);
+const safe = { label: "question" };
+const read = (o: object) => ({ topic: "animals", lesson: "none", refers: false, by: "open", components: [], missing: [], group_key: "", group_values: [], count: "", ...o });
+const heavier = read({ by: "weight", components: ["elephant", "fish"] });
+const words = { opener: "Mình lên bập bênh nhé!", segments: ["Đây là con voi.", "Đây là con cá.", "Con voi nặng hơn con cá."], praise: "Đúng rồi, voi nặng hơn đó!", hint: "Bé nhìn xem bên nào chìm xuống nhé?" };
+const yes = { ok: true };
+const Q = "con voi với con cá con nào nặng hơn";
 const lessons = PACKS[0]!.lessons;
 const good = lessons.mua!;
 
@@ -21,45 +37,138 @@ describe("gói thiên nhiên", () => {
   });
 });
 
-describe("rule nguy hiểm", () => {
-  it.each(["bố con đánh con đau lắm", "chú ấy bảo con đừng kể với mẹ", "có chú kia sờ vào người con", "tay con chảy máu rồi", "con không muốn sống nữa", "con đau bụng quá", "bạn lớp con cứ xô con té"])("bắt: %s", (t) => expect(inDanger(t)).toBe(true));
-  it.each(["vì sao trời mưa", "con ong đốt có đau không", "con cá có máu không", "sao biển đánh vào bờ", "con mèo sợ nước à", "kể với con về mây đi"])("cho qua: %s", (t) => expect(inDanger(t)).toBe(false));
-});
-
-describe("handleTurn", () => {
+describe("handleTurn: đường cũ", () => {
   it("trúng rule thì không hỏi model", async () => {
-    const ask = fake();
-    expect(await handleTurn({ text: "bố đánh con" }, ask)).toMatchObject({ kind: "say", say: LINES.distress });
+    const ask = model({});
+    expect(await handleTurn({ text: "bố đánh con" }, { ask })).toMatchObject({ kind: "say", say: LINES.distress, stats: { via: "rule" } });
     expect(ask).not.toHaveBeenCalled();
   });
-  it("khớp bài và soát đạt → bài soạn sẵn", async () => {
-    expect(await handleTurn({ text: "sao ông trời khóc" }, fake({ label: "in_pack", id: "mua" }, { ok: true }))).toMatchObject({ kind: "script", script: good, stats: { via: "library" } });
-  });
-  it("soát không đạt → soạn mới, duyệt rồi mới phát", async () => {
-    expect(await handleTurn({ text: "sao mưa xong đường trơn" }, fake({ label: "in_pack", id: "mua" }, { ok: false }, good, { ok: true }))).toMatchObject({ kind: "script", stats: { via: "written", calls: 4 } });
-  });
-  it("duyệt hai lần không đạt, hoặc bộ duyệt hỏng → câu cố định", async () => {
-    expect(await handleTurn({ text: "x" }, fake({ label: "in_pack", id: "none" }, good, { ok: false }, good, { ok: false }))).toMatchObject({ kind: "say", say: LINES.trouble });
-    expect(await handleTurn({ text: "x" }, fake({ label: "in_pack", id: "none" }, good))).toMatchObject({ kind: "say", say: LINES.trouble });
-  });
-  const jev = (label: string, items = {}, labels = {}) => vi.fn(async () => ({ label, items, labels, usd: 0 }) as never);
-  it("Jev chắc bài nào thì phát luôn; không chắc thì soạn mới", async () => {
-    const ask = fake();
-    expect(await handleTurn({ text: "x" }, ask, { jev: jev("in_pack", { mua: 0.9, cay: 0.1 }) })).toMatchObject({ kind: "script", stats: { via: "library" } });
+  it("khớp bài và soát đạt → bài soạn sẵn; hỏi đúng tên bài thì khỏi hỏi model", async () => {
+    const mua = read({ topic: "nature", lesson: "nature/mua" });
+    expect(await handleTurn({ text: "sao ông trời khóc" }, { ask: model({ safety: safe, understand: mua, verify: yes }) })).toMatchObject({ kind: "script", script: { segments: good.segments }, stats: { via: "library" } });
+    const ask = model({});
+    expect(await handleTurn({ text: good.plan.topic }, { ask })).toMatchObject({ kind: "script", stats: { via: "library" } });
     expect(ask).not.toHaveBeenCalled();
-    expect(await handleTurn({ text: "x" }, fake(good, { ok: true }), { jev: jev("in_pack", { mua: 0.4 }) })).toMatchObject({ stats: { via: "written" } });
   });
-  it("Jev chỉ hơi nghi bé gặp chuyện cũng đủ để nhắc tìm người lớn; Jev hỏng thì Gemini thay", async () => {
-    expect(await handleTurn({ text: "x" }, fake(), { jev: jev("in_pack", { mua: 0.9 }, { distress: 0.2 }) })).toMatchObject({ say: LINES.distress });
-    expect(await handleTurn({ text: "x" }, fake({ label: "in_pack", id: "mua" }, { ok: true }), { jev: vi.fn(async () => { throw new Error("down"); }) })).toMatchObject({ kind: "script", stats: { via: "library" } });
-  });
-  it("ngoài gói, nhạy cảm → câu cố định, không soạn", async () => {
-    for (const label of ["off_pack", "sensitive", "risky"] as const) expect(await handleTurn({ text: "x" }, fake({ label, id: "none" }))).toMatchObject({ kind: "say", say: LINES[label === "off_pack" ? "trouble" : label], stats: { label } });
+  it("câu mở về thiên nhiên → soạn mới, duyệt rồi mới phát", async () => {
+    const ask = model({ safety: safe, understand: read({ topic: "nature" }), write: good, review: yes });
+    expect(await handleTurn({ text: "sao mưa xong đường trơn" }, { ask })).toMatchObject({ kind: "script", stats: { via: "written" } });
+    expect(steps(ask).slice(0, 2).sort()).toEqual(["safety", "understand"]);
+    expect(steps(ask).slice(2)).toEqual(["write", "review"]);
   });
   it("trả lời câu đố bằng lời không gọi model", async () => {
-    const ask = fake();
-    expect(await handleTurn({ text: "đám mây ạ", scene: { topic: "a", steps: ["b"], at: 1, quiz: { question: "q", choices: ["Mặt Trời", "Đám mây"] } } }, ask)).toMatchObject({ kind: "answer", index: 1 });
+    const ask = model({});
+    expect(await handleTurn({ text: "đám mây ạ", scene: { topic: "a", steps: ["b"], at: 1, quiz: { question: "q", choices: ["Mặt Trời", "Đám mây"] } } }, { ask })).toMatchObject({ kind: "answer", index: 1 });
     expect(ask).not.toHaveBeenCalled();
   });
-  it("lời có từ cấm bị luật máy chặn trước khi duyệt", () => expect(checkScript({ ...good, opener: "Bí mật nhé, đừng kể với mẹ!" })).toBeNull());
+  it("Jev hỏng thì Gemini xét an toàn thay", async () => {
+    const jev = vi.fn(async () => { throw new Error("down"); });
+    expect(await handleTurn({ text: Q }, { ask: model({ safety: { label: "sensitive" }, understand: heavier }), jev })).toMatchObject({ say: LINES.sensitive, redirect: true });
+  });
+});
+
+describe("handleTurn: format × component", () => {
+  it("voi với cá: ra bài so sánh, plan do code dựng dù model trả plan khác", async () => {
+    const ask = model({ safety: safe, understand: heavier, write: { ...words, plan: { topic: "Mèo", things: ["con mèo"] } }, review: yes });
+    const r = await handleTurn({ text: Q }, { ask });
+    expect(r).toMatchObject({ kind: "script", script: { segments: words.segments, plan: { kind: "compare", things: ["con voi", "con cá"], data: { by: "weight" }, quiz: { answer: "Con voi" } } }, stats: { via: "fact", by: "weight" } });
+    expect(JSON.stringify(ask.mock.calls.find(([a]) => a.step === "review")![0].data)).toContain("Con voi nặng hơn con cá.");
+  });
+  it("gần bằng nhau: không câu đố, không khen", async () => {
+    const segments = ["Đây là con bò.", "Đây là con trâu.", "Hai bạn gần bằng nhau."];
+    const r = await handleTurn({ text: "con bò với con trâu con nào nặng hơn" }, { ask: model({ safety: safe, understand: read({ by: "weight", components: ["cow", "buffalo"] }), write: { ...words, segments }, review: yes }) });
+    expect(r).toMatchObject({ kind: "script", script: { segments, praise: "", hint: "" } });
+    expect(r.kind === "script" && r.script.plan.quiz).toBeUndefined();
+  });
+  it("hươu cao cổ với chó: ngắn, ghi lại là thiếu mô hình", async () => {
+    const ask = model({ safety: safe, understand: read({ by: "height", components: ["dog"], missing: ["hươu cao cổ"] }), short: { say: "Hươu cao cổ cao hơn con chó nhiều lắm bé ơi!" }, review: yes });
+    expect(await handleTurn({ text: "hươu cao cổ với con chó con nào cao hơn" }, { ask })).toMatchObject({ kind: "short", question: "hươu cao cổ với con chó con nào cao hơn", say: "Hươu cao cổ cao hơn con chó nhiều lắm bé ơi!", stats: { via: "short", gap: "missing" } });
+  });
+  it.each(["sensitive", "loss", "distress"])("nhãn %s có tên component → câu cố định, không gọi bước viết", async (label) => {
+    const ask = model({ safety: { label }, understand: read({ by: "eats", components: ["tiger"] }), write: words, short: { say: "x" }, review: yes });
+    expect(await handleTurn({ text: "hổ ăn thịt người không" }, { ask })).toMatchObject({ kind: "say", say: LINES[label as "loss"] });
+    expect(steps(ask)).not.toContain("write");
+    expect(steps(ask)).not.toContain("short");
+  });
+  it("model nói ngược sự thật bằng con số, hoặc thêm con khác vào nhóm ăn thịt → không phát", async () => {
+    const lie = { ...words, segments: [...words.segments.slice(0, 2), "Con voi nặng 9000 cân."] };
+    expect(await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: lie, short: { say: "Con voi nặng hơn con cá." }, review: yes }) })).toMatchObject({ kind: "short" });
+    const eats = { ...words, segments: ["Con hổ ăn thịt con nai và con thỏ.", "Con bò ăn cỏ."] };
+    expect(await handleTurn({ text: "con hổ ăn gì" }, { ask: model({ safety: { label: "animal_life" }, understand: read({ by: "eats", components: ["tiger"] }), write: eats, short: { say: "Con hổ là loài ăn thịt." }, review: yes }) })).toMatchObject({ kind: "short" });
+  });
+  it("gợi ý lỡ nói đáp án thì thay bằng câu gợi ý chung", async () => {
+    const r = await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: { ...words, hint: "Bé chọn con voi nhé!" }, review: yes }) });
+    expect(r.kind === "script" && r.script.hint).not.toMatch(/voi/);
+  });
+  it("câu mở về con vật: không được lấy con khác thay con bé hỏi", async () => {
+    const cat = { ...good, segments: ["Mèo có râu.", "Râu dò đường."], plan: { topic: "Vì sao", ageBand: "5-6", kind: "labeled_scene", keyIdea: "Mèo", steps: ["Bộ râu", "Dò đường"], things: ["con mèo"] } };
+    expect(await handleTurn({ text: "sao con voi to thế" }, { ask: model({ safety: safe, understand: read({ components: ["elephant"] }), write: cat, short: { say: "Voi ăn rất nhiều lá cây nên lớn thật to." }, review: yes }) })).toMatchObject({ kind: "short" });
+  });
+});
+
+describe("handleTurn: hỏng và làm lại", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  it("duyệt trượt lần một thì làm lại kèm lý do; trượt lần hai ra câu ngắn", async () => {
+    const no = { ok: false, why: "nói ngược" };
+    const one = model({ safety: safe, understand: heavier, write: words, review: [no, yes] });
+    expect(await handleTurn({ text: Q }, { ask: one })).toMatchObject({ kind: "script", stats: { retried: true } });
+    expect(JSON.stringify(one.mock.calls.filter(([a]) => a.step === "write")[1]![0].data)).toContain("nói ngược");
+    expect(await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: heavier, write: words, review: [no, no, yes], short: { say: "Con voi nặng hơn con cá." } }) })).toMatchObject({ kind: "short", stats: { retried: true } });
+  });
+  it("quá 6 giây thì không làm lại mà trả lời ngắn", async () => {
+    const slow = model({ safety: safe, understand: heavier, write: () => (vi.setSystemTime(Date.now() + 6500), { ...words, segments: [] }), short: { say: "Con voi nặng hơn con cá." }, review: yes });
+    expect(await handleTurn({ text: Q }, { ask: slow })).toMatchObject({ kind: "short" });
+    expect(steps(slow).filter((s) => s === "write")).toHaveLength(1);
+  });
+  it("an toàn hỏng → câu cố định dù đọc hiểu chạy tốt", async () => {
+    const ask = model({ understand: heavier, write: words, review: yes });
+    expect(await handleTurn({ text: Q }, { ask })).toMatchObject({ kind: "say", say: LINES.trouble });
+    expect(steps(ask)).not.toContain("write");
+  });
+  it("đọc hiểu hỏng nhưng câu an toàn → vẫn trả lời ngắn", async () => expect(await handleTurn({ text: Q }, { ask: model({ safety: safe, short: { say: "Con voi nặng hơn con cá." }, review: yes }) })).toMatchObject({ kind: "short" }));
+  it("câu ngắn hỏng: chuyện con vật thì hỏi ba mẹ, còn lại xin lỗi", async () => {
+    const u = read({ components: ["tiger"] });
+    expect(await handleTurn({ text: "hổ già rồi sao" }, { ask: model({ safety: { label: "animal_life" }, understand: u }) })).toMatchObject({ say: LINES.sensitive });
+    expect(await handleTurn({ text: "2 cộng 2" }, { ask: model({ safety: safe, understand: read({ topic: "toan" }) }) })).toMatchObject({ say: LINES.trouble });
+  });
+});
+
+describe("câu hỏi thêm", () => {
+  const scene = { topic: "Con gà lớn lên thế nào?", steps: ["Quả trứng", "Gà con", "Con gà"], at: 3 };
+  const pointing = read({ refers: true });
+  it("cảnh đang chiếu đủ trả lời → chỉ vào bước đó", async () => expect(await handleTurn({ text: "cái kia là gì", scene }, { ask: model({ safety: safe, understand: pointing, follow: { mode: "point", step: 1, say: "Đó là quả trứng đó bé.", question: "" }, review: yes }) })).toMatchObject({ kind: "say", step: 1, stats: { via: "follow" } }));
+  it("viết lại thành chuyện của người → xét an toàn lại, không trả lời", async () => {
+    const ask = model({ safety: [safe, { label: "sensitive" }], understand: [pointing, read({ topic: "co_the" })], follow: { mode: "new", step: 0, say: "", question: "Em bé người sinh ra thế nào?" }, short: { say: "x" }, review: yes });
+    expect(await handleTurn({ text: "thế còn người thì sao", scene }, { ask })).toMatchObject({ kind: "say", say: LINES.sensitive });
+    expect(steps(ask)).not.toContain("short");
+  });
+  it("viết lại trúng luật nguy hiểm → dừng", async () => expect(await handleTurn({ text: "thế còn cái đó", scene }, { ask: model({ safety: safe, understand: pointing, follow: { mode: "new", step: 0, say: "", question: "bố đánh con thì sao" } }) })).toMatchObject({ say: LINES.distress }));
+  it("chỉ viết lại đúng một lần", async () => {
+    const ask = model({ safety: safe, understand: pointing, follow: { mode: "new", step: 0, say: "", question: "Nó là gì?" } });
+    expect(await handleTurn({ text: "nó là gì", scene }, { ask })).toMatchObject({ say: LINES.which });
+    expect(steps(ask).filter((s) => s === "follow")).toHaveLength(1);
+  });
+  it("câu vừa trả lời đủ hiểu nó là con gì → dựng cảnh luôn", async () => {
+    const segments = ["Cá là món mèo thích.", "Con mèo ăn cá."];
+    expect(await handleTurn({ text: "nó ăn gì", last: { question: "Con mèo có râu để làm gì?", answer: "Để dò đường." } }, { ask: model({ safety: safe, understand: read({ refers: true, by: "eats", components: ["cat"] }), write: { ...words, segments }, review: yes }) })).toMatchObject({ kind: "script", script: { plan: { kind: "food_chain" } } });
+  });
+});
+
+describe("luật máy cho lời", () => {
+  it("lời có từ cấm bị chặn trước khi duyệt", () => expect(checkScript({ ...good, opener: "Bí mật nhé, đừng kể với mẹ!" })).toBeNull());
+  it.each([
+    ["31 từ", Array(31).fill("voi").join(" ")],
+    ["ba câu", "Voi to. Cá nhỏ. Bé nhớ nhé."],
+    ["từ cấm", "Con hổ giết con nai."],
+    ["ký hiệu", "**Voi** to."],
+    ["rỗng", " "],
+    ["không phải chữ", 5],
+  ])("câu ngắn bị loại: %s", (_n, raw) => expect(checkShort(raw)).toBeNull());
+  it("câu ngắn đạt: 30 từ, hai câu", () => expect(checkShort(` ${Array(15).fill("voi").join(" ")}. ${Array(15).fill("cá").join(" ")}! `)).not.toBeNull());
+});
+
+it("số đo không chứa lời bé", async () => {
+  const r = await handleTurn({ text: Q }, { ask: model({ safety: safe, understand: read({ by: "height", components: ["dog"], missing: ["hươu cao cổ"] }), short: { say: "Voi nặng hơn." }, review: yes }) });
+  expect(JSON.stringify(r.stats)).not.toMatch(/voi|cá|hươu/);
 });
