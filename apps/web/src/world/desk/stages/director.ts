@@ -33,7 +33,7 @@ export function framing(content: THREE.Box3, front: THREE.Box3 | null): THREE.Bo
 export function direct(shot: StageShot & { script: StageScript }, ctx: DeskSetContext, make: ShowFactory): DeskSet {
   const { script } = shot;
   const lofty =
-    (script.stage === "lineup" && script.items.every((i) => i.units === 0)) ||
+    (script.stage === "lineup" && script.items.every((i) => i.units === 0) && script.by !== "speed" && script.by !== "length") ||
     (script.stage === "groups" && script.layout === "stacks") || (script.stage === "hero" && (script.hero.type === "clock" || script.hero.type === "thing")) || (script.stage === "blocks" && script.prop !== null);
   const area: Area = lofty && ctx.layout !== "wide" ? BESIDE[ctx.layout] : AREAS[ctx.layout];
   const M = stageMaterials();

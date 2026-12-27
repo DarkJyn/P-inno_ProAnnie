@@ -69,10 +69,13 @@ export interface NatureStage {
   place: DioramaPlace;
   loop: boolean;
 }
+export type CompareBy = "weight" | "speed" | "height" | "length";
 export interface LineupStage {
   stage: "lineup";
-  /** units 0 = cỡ tự nhiên của vật. */
-  items: { prop: PropKey; units: number }[];
+  /** So sánh có số liệu: chọn cách diễn (bập bênh, chạy đua, cột vạch, thước). Không có = hai bục như thường. */
+  by?: CompareBy;
+  /** units 0 = cỡ tự nhiên của vật. amount: số đo thật, có khi `by` có. */
+  items: { prop: PropKey; units: number; amount?: number }[];
 }
 export interface HeroStage {
   stage: "hero";

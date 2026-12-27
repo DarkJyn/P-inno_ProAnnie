@@ -7,7 +7,7 @@ import { DIORAMA_FX, resolveFx, type DioramaPlace } from "../diorama/vocab";
 import { PICTURE_CATEGORIES } from "../pictures/keys";
 import { asInt, numbersIn, pick, str } from "./numbers";
 import { buildQuiz, type QuizScene } from "./quiz";
-import type { BlocksStage, Beat, Gap, GroupsStage, HeroStage, LineupStage, NatureStage, PropKey, StageScript, TrailStage } from "./types";
+import type { BlocksStage, Beat, CompareBy, Gap, GroupsStage, HeroStage, LineupStage, NatureStage, PropKey, StageScript, TrailStage } from "./types";
 import { namesUnknownThing, propOf, propsOf, tokens } from "./vocab";
 
 /** Đếm tối đa. */
@@ -231,8 +231,19 @@ function compare(input: Input): Draft | null {
   if (props.length < 2) props = propsOf(input.topic);
   if (props.length < 2) props = propsOf(`${input.topic} . ${input.keyIdea}`);
   if (props.length < 2) return null;
-  const items = props.slice(0, 2).map((prop) => ({ prop, units: 0 }));
-  return { body: { stage: "lineup", items }, beats: spread(input, items.length), onStage: items.map((i) => i.prop) };
+  const plain = props.slice(0, 2).map((prop) => ({ prop, units: 0 }));
+  const measured = input.things.length === 2 && known(input.things).length === 2 ? amountsIn(input.data) : null;
+  const items = measured ? plain.map((it, i) => ({ ...it, amount: measured.amounts[i]! })) : plain;
+  return { body: { stage: "lineup", ...(measured && { by: measured.by }), items }, beats: spread(input, items.length), onStage: items.map((i) => i.prop) };
+}
+
+const COMPARE_BY: readonly CompareBy[] = ["weight", "speed", "height", "length"];
+/** Hai số đo khác nhau, cùng thứ tự với hai vật. Thiếu hay lạ thì null: thà không diễn hơn kém còn hơn diễn sai. */
+function amountsIn(data: Record<string, unknown>): { by: CompareBy; amounts: number[] } | null {
+  const by = COMPARE_BY.find((b) => b === data.by);
+  const { amounts } = data;
+  if (!by || !Array.isArray(amounts) || amounts.length !== 2 || amounts[0] === amounts[1]) return null;
+  return amounts.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0) ? { by, amounts } : null;
 }
 
 function measure(input: Input): Draft | null {

@@ -1,6 +1,6 @@
 /** Phần chung của các sân khấu câu trả lời: bố cục theo khổ máy, vật liệu, khối gỗ dựng sẵn và giao diện một màn diễn. */
 import * as THREE from "three";
-import type { StageScript } from "@proannie/edukit/stage";
+import type { LineupStage, StageBase, StageScript } from "@proannie/edukit/stage";
 import { C, Parts, V, craft, lathe, rbox, type PartTransform } from "../kit";
 import type { DeskLayout, DeskSetContext, DeskStaging, DeskTouchable } from "../set";
 import type { Reel } from "./reel";
@@ -58,6 +58,8 @@ export interface Stagehand {
   /** Annie nhìn và chỉ vào điểm này (toạ độ thế giới); null = nhìn bé. */
   focus(p: THREE.Vector3 | null): void;
 }
+
+export type LineupHand = Stagehand & { script: StageBase & LineupStage };
 
 /** Một màn diễn: chỉ lo đồ của mình. Nhịp, câu đố, khung hình do director.ts giữ. */
 export interface Show {

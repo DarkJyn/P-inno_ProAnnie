@@ -191,3 +191,25 @@ describe("một vật đứng một mình", () => {
   });
   it("không có solo thì như cũ", () => expect(compileStage(plan)).toMatchObject({ hero: { parts: ["ear", "nose"] } }));
 });
+
+describe("so sánh có số liệu", () => {
+  const plan2 = (data?: Record<string, unknown>, things = ["con voi", "con cá"]) => plan("compare", { topic: "Con voi với con cá, con nào nặng hơn?", steps: ["Con voi", "Con cá", "Voi nặng hơn"], things, ...(data ? { data } : {}) } as Extra);
+  const old = compileStage(plan2());
+  it("không có by thì kết quả y như cũ", () => {
+    expect(old).toMatchObject({ stage: "lineup", beats: [{ items: [0] }, { items: [1] }, { items: [0, 1] }] });
+    expect((old as { items: unknown }).items).toEqual([{ prop: "elephant", units: 0 }, { prop: "fish", units: 0 }]);
+    expect(old).not.toHaveProperty("by");
+  });
+  it.each(["weight", "speed", "height", "length"])("%s: giữ số liệu theo đúng thứ tự vật", (by) =>
+    expect(compileStage(plan2({ by, amounts: [4000, 1] }))).toMatchObject({ by, items: [{ prop: "elephant", units: 0, amount: 4000 }, { prop: "fish", units: 0, amount: 1 }] }));
+  it.each([
+    ["by lạ", { by: "smell", amounts: [4000, 1] }],
+    ["thiếu amounts", { by: "weight" }],
+    ["một số", { by: "weight", amounts: [4000] }],
+    ["ba số", { by: "weight", amounts: [1, 2, 3] }],
+    ["số không dương", { by: "weight", amounts: [4000, 0] }],
+    ["không phải số", { by: "weight", amounts: ["nặng", 1] }],
+    ["bằng nhau", { by: "weight", amounts: [5, 5] }],
+  ])("%s thì bỏ by, ra cảnh cũ", (_n, data) => expect(compileStage(plan2(data))).toEqual(old));
+  it("ba vật thì không biết số nào của vật nào: bỏ by", () => expect(compileStage(plan2({ by: "weight", amounts: [4000, 1] }, ["con voi", "con cá", "con mèo"]))).not.toHaveProperty("by"));
+});
